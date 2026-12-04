@@ -26,7 +26,7 @@ export function interceptRanking(m,recent=[]){
  return m.players.filter(p=>p.t===0&&!p.sentOff&&p.n!==0&&p.id!==m.active).map(p=>{
  const cap=runSpeed(p,true,false),v=p.velocity||{x:Math.sin(p.anim?.heading||0)*(p.anim?.pace||0),y:Math.cos(p.anim?.heading||0)*(p.anim?.pace||0)},skill=p.brain?.interceptions??.65;
  const recovery=Math.max(p.recovery||0,p.slide?.left||0);let best=null;
- for(const f of samples){if(f.z>1.15)continue;const dx=f.x-p.x,dy=f.y-p.y,d=Math.hypot(dx,dy),toward=(v.x*dx+v.y*dy)/(d||1),turn=Math.max(0,cap-toward)/32,eta=recovery+turn*.55+Math.max(0,d-.78)/cap,behind=def&&owner&&p.x>f.x+1.5,penalty=behind?.32+Math.min(.55,(p.x-f.x)*.04):0;
+ for(const f of samples){if(f.z>1.15)continue;const dx=f.x-p.x,dy=f.y-p.y,d=Math.hypot(dx,dy),toward=(v.x*dx+v.y*dy)/(d||1),turn=Math.max(0,cap-toward)/32,eta=recovery+turn*.55+Math.max(0,d-.78)/cap,behind=def&&owner&&p.x>f.x+1.5,penalty=behind?.65+Math.min(.8,(p.x-f.x)*.09):0;
  const arrival=Math.max(f.t,eta),cost=arrival+Math.max(0,eta-f.t)*.28+penalty+(1-skill)*.22;if(!best||cost<best.cost)best={cost,eta:arrival,point:f,between:p.x<=f.x+1.5};
  }
  best??={cost:10+distance(p,b)/cap,eta:10+distance(p,b)/cap,point:b,between:p.x<=b.x+1.5};

@@ -10,7 +10,7 @@ export function offsideFrame(m,p,exempt=false){
 export function offsideInvolvement(frame,p){return !!frame&&frame.team===p.t&&frame.ids.includes(p.id)}
 export function penaltyArea(team,x,y){return (team===0?x<=16.5:x>=88.5)&&Math.abs(y-34)<=20.16}
 export function evaluateDuel(m,p,q,kind){
- const d=dist(p,q),slide=kind==='slide',skill=(p.def??65)/100,heading=q.anim?.heading??(q.t?-Math.PI/2:Math.PI/2),vx=Math.sin(heading),vy=Math.cos(heading);
+ const d=dist(p,q),slide=kind==='slide',skill=clamp((p.def??65)/100+((p.physical??65)-(q.physical??65))*.0018,.15,.99),heading=q.anim?.heading??(q.t?-Math.PI/2:Math.PI/2),vx=Math.sin(heading),vy=Math.cos(heading);
  const rear=d>.15?((p.x-q.x)*vx+(p.y-q.y)*vy)/d:0,back=rear<-.45,pace=clamp(((p.anim?.pace||0)+(q.anim?.pace||0))/18,0,1);
  const reach=(slide?2.45:1.55)*(p.body?.reach||1);if(d>reach+.55)return {contact:false,foul:false,won:false,card:null,rear:back};
  // At possession, ball lies on the carrier's forward side. Evaluate

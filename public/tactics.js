@@ -46,7 +46,7 @@ function planDefense(m,t,profile,field,targets){
  const line=clamp(ballP-14,6,42),mid=clamp(line+12,13,57),front=clamp(mid+14,25,76),shift=clamp((f.y-34)*.35,-10,10);
  // A single presser. Other players own lanes, goalside marks and cover.
  for(const p of field){const r=role(p),a=skills(p);let x,y,job='cover';
-  if(r==='CB'||r==='FB'){x=line+(r==='FB'&&wide?2:0);y=clamp(p.homeY+shift,5,63);const close=enemy.filter(q=>!assigned.has(q.id)&&Math.abs(q.y-y)<14&&progress(q.x,t)<line+12).sort((a,b)=>dist(a,{x:world(x,t),y})-dist(b,{x:world(x,t),y}))[0];if(close){assigned.add(close.id);const qp=progress(close.x,t);x=mix(x,clamp(qp-2.8,line-6,line+3),.45+.3*a.awareness);y=mix(y,close.y,.48+.22*profile.read);job='mark'}if(danger)x=clamp(x,2,Math.max(2,ballP-1.6));}
+  if(r==='CB'||r==='FB'){x=line+(r==='FB'&&wide?2:0);y=clamp(p.homeY+shift,5,63);const close=enemy.filter(q=>!assigned.has(q.id)&&Math.abs(q.y-y)<14&&progress(q.x,t)<line+12).sort((a,b)=>dist(a,{x:world(x,t),y})-dist(b,{x:world(x,t),y}))[0];if(close){assigned.add(close.id);const v=motion(close),anticipation=.35+.35*profile.read,qp=progress(close.x+v.x*anticipation,t);x=mix(x,clamp(qp-2.8,line-6,line+3),.45+.3*a.awareness);y=mix(y,clamp(close.y+v.y*anticipation,2,66),.48+.22*profile.read);job='mark'}if(danger)x=clamp(x,2,Math.max(2,ballP-1.6));}
   else if(['DM','CM','AM'].includes(r)){x=mid+(r==='DM'?-3:r==='AM'?5:0);y=clamp(p.homeY+shift*.7,6,62);const lanes=enemy.filter(q=>!assigned.has(q.id)&&progress(q.x,t)<ballP+9&&Math.abs(q.y-y)<18).sort((a,b)=>dist(a,{x:world(x,t),y})-dist(b,{x:world(x,t),y}));const q=lanes[0];if(q){assigned.add(q.id);const lane={x:mix(q.x,f.x,.28),y:mix(q.y,f.y,.28)};x=mix(x,clamp(progress(lane.x,t)-1.5,line+4,mid+7),.55);y=mix(y,lane.y,.7);job='lane'}if(danger)x=Math.min(x,line+13);}
   else{x=front+(r==='ST'?3:0);y=clamp(p.homeY+shift*.55,6,62);if(ballP<30)x=Math.min(x,ballP+14);}
   if(primary?.id===p.id){x=clamp(ballP-(loose?0:danger||wide||poorTouch?.65:mix(1.7,.85,profile.press)),2,W-2);y=f.y;job=loose?'intercept':'press'}
@@ -54,7 +54,7 @@ function planDefense(m,t,profile,field,targets){
  }
 }
 function planAttack(m,t,profile,field,targets){
- const b=m.ball,owner=b.owner===null?null:m.players[b.owner],ballP=progress(b.x,t),enemies=m.players.filter(q=>!q.sentOff&&q.t!==t).sort((a,b)=>progress(b.x,t)-progress(a.x,t)),offside=progress(enemies[1]?.x??world(100,t),t),limit=Math.max(52,offside-1.7,ballP+.5),counter=m.ai?.owner===t&&m.ai?.transition[t]<2.2;
+ const b=m.ball,owner=b.owner===null?null:m.players[b.owner],ballP=progress(b.x,t),enemies=m.players.filter(q=>!q.sentOff&&q.t!==t).sort((a,b)=>progress(b.x,t)-progress(a.x,t)),offside=progress(enemies[1]?.x??world(100,t),t),limit=Math.max(52.4,offside-1.7,ballP-.4),counter=m.ai?.owner===t&&m.ai?.transition[t]<2.2;
  for(const p of field){const r=role(p),a=skills(p);let x,y,job='support';const home=progress(p.homeX,t),side=p.homeY<34?-1:1;
   if(r==='CB'){x=clamp(ballP-32,15,51);y=34+side*9;job='rest'}
   else if(r==='FB'){const flank=owner&&Math.sign(owner.y-34)===side&&ballP>45;x=clamp(ballP-(flank?1:19),16,flank?limit:65);y=side<0?6:62;job=flank?'overlap':'rest'}
@@ -62,7 +62,7 @@ function planAttack(m,t,profile,field,targets){
   else if(r==='CM'||r==='AM'){x=clamp(ballP+(r==='CM'?-4:7),27,limit);y=clamp(34+side*(r==='CM'?13:5)+(b.y-34)*.18,8,60);}
   else{const run=counter?17:10;x=clamp(Math.max(home,ballP+run),45,Math.min(101,limit));y=r==='WG'?(side<0?7:61):34+clamp((b.y-34)*-.2,-5,5);job='run';if(ballP>77&&Math.abs(b.y-34)>16){x=Math.min(limit,r==='ST'?96:90);y=r==='ST'?34:side===Math.sign(b.y-34)?25:43}}
   if(owner?.id===p.id){const g={x:world(101,t),y:34},forward=world(clamp(ballP+9,3,101),t),options=[{x:forward,y:p.y},{x:forward,y:clamp(p.y-8,3,65)},{x:forward,y:clamp(p.y+8,3,65)}];options.sort((a,b)=>carrierSpace(b,enemies,g)-carrierSpace(a,enemies,g));targets[p.id]={...options[0],job:'carry'};continue}
-  if(r!=='CB'&&r!=='DM'){const options=[y,y-4,y+4].map(Y=>({x:world(x,t),y:clamp(Y,3,65)}));options.sort((u,v)=>space(v,enemies)-space(u,enemies));y=mix(y,options[0].y,.4+a.vision*.35)}
+  if(r!=='CB'&&r!=='DM'){const options=[y,y-4,y+4].map(Y=>({x:world(x,t),y:clamp(Y,3,65)}));const value=q=>space(q,enemies)+(owner&&['CM','AM'].includes(r)?clearance(owner,q,enemies)*.65-Math.abs(dist(owner,q)-12)*.17:0);options.sort((u,v)=>value(v)-value(u));y=mix(y,options[0].y,.4+a.vision*.35)}
   targets[p.id]={x:world(clamp(x,2,102),t),y:clamp(y,2,66),job};
  }
  if(owner&&owner.t===t){const proposals=[];for(const p of field){if(p.id===owner.id||p.id===(m.activeFor?.(t)??-1))continue;const r=role(p),candidate=runOpportunity(m,p,owner,enemies,Math.min(101,limit),r,targets[p.id]);if(candidate)proposals.push({p,candidate})}proposals.sort((a,b)=>b.candidate.score-a.candidate.score||a.p.id-b.p.id);for(const {p,candidate} of proposals.slice(0,counter?3:2))targets[p.id]=candidate;}

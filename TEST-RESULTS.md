@@ -1,0 +1,2 @@
+# Local verification
+Six automated core and HTTP tests passed on original local source. HTTP tests use an in-memory test double, not PostgreSQL. Actual PostgreSQL recovery, persistence across restart, restore tests and browser performance remain unverified. Render build runs tests again.

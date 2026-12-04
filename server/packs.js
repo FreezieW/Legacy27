@@ -44,7 +44,7 @@ export async function packs(c,id,d){
   const card=await pendingCard(c,id,d.id);
   if(a==='assign')await c.query("UPDATE cards SET data=data-'unassigned' WHERE owner=$1 AND id=$2",[id,d.id]);
   if(a==='quickSell'){const value=quickSell(card);await c.query('DELETE FROM cards WHERE id=$1 AND owner=$2',[d.id,id]);await coins(c,id,value);result.proceeds=value}
-  if(a==='list'){if(card.tradeable===false)throw bad('Unhandelbar');await c.query("UPDATE cards SET data=data-'unassigned' WHERE owner=$1 AND id=$2",[id,d.id]);await market(c,id,{action:'listCard',id:d.id,start:d.start,buyout:d.buyout,hours:d.hours,request:d.request})}
+  if(a==='list'){if(card.tradeable===false)throw bad('Unhandelbar');await c.query("UPDATE cards SET data=data-'unassigned' WHERE owner=$1 AND id=$2",[id,d.id]);await market(c,id,{action:'listCard',id:d.id,start:d.start,buyout:d.buyout,hours:d.hours,request:randomUUID()})}
  }
  result.coins=(await state(c,id)).coins;await c.query('INSERT INTO pack_ops(owner,request,action,response) VALUES($1,$2,$3,$4)',[id,d.request,a,JSON.stringify(result)]);return result
 }

@@ -57,7 +57,7 @@ export function eventAt(model,u){let lo=0,hi=model.events.length-1;while(lo<hi){
 export const secureRandom=()=>randomInt(0,2**48-1)/(2**48-1);
 const cached=new Map();
 export function modelFor(id,now=Date.now()){const active=Object.entries(SPECIALS).filter(([,s])=>now>=s.start&&now<s.end).map(([k])=>k).join(','),key=id+':'+active;if(!cached.has(key))cached.set(key,compile(id,now));return cached.get(key)}
-export function packInfo(id,now=Date.now()){const {pack,displayed,specialOdds,version}=modelFor(id,now);return {...pack,description:pack.count+' Spieler · '+pack.rare+' selten · '+pack.tier,probabilities:displayed.map(x=>({rating:x.rating,probability:x.probability})),activeSpecials:Object.entries(specialOdds).map(([id,p])=>({id,label:SPECIALS[id].label,probability:p})),version}}
+export function packInfo(id,now=Date.now()){const {pack,displayed,specialOdds,version}=modelFor(id,now);const {special,odds,...visible}=pack;return {...visible,description:pack.count+' Spieler · '+pack.rare+' selten · '+pack.tier,probabilities:displayed.map(x=>({rating:x.rating,probability:x.probability})),activeSpecials:Object.entries(specialOdds).map(([id,p])=>({id,label:SPECIALS[id].label,probability:p})),version}}
 // Same sampler used by real draws and simulations. Scratch array avoids
 // allocation in statistical tests; no account or database access.
 export function samplePack(model,random=secureRandom,out=[]){

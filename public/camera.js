@@ -1,8 +1,9 @@
+import {presentationCamera,SEQUENCES} from './presentation.js';
 // Canonical simulation remains unchanged. Rotate the presentation and input
 // together in half two so screen-right always means screen-right.
 export const GRAPHICS=Object.freeze({
  low:{scale:.72,dpr:1,shadow:0,texture:64,segments:6,light:.9,antialias:false},
- medium:{scale:.9,dpr:1.25,shadow:0,texture:128,segments:8,light:1,antialias:true},
+ medium:{scale:.9,dpr:1.25,shadow:512,texture:128,segments:8,light:1,antialias:true},
  high:{scale:1,dpr:1.6,shadow:1024,texture:256,segments:10,light:1.15,antialias:true},
  ultra:{scale:1,dpr:2,shadow:2048,texture:512,segments:14,light:1.25,antialias:true}
 });
@@ -14,8 +15,9 @@ export function screenInput(x,y,half){const s=halfSign(half);return {moveX:x*s,m
 export function settings(quality,camera){return {quality:Object.hasOwn(GRAPHICS,quality)?quality:'high',camera:Object.hasOwn(CAMERAS,camera)?camera:'standard'}}
 export function cameraTarget(m,preset='standard',aspect=16/9){
  const c=CAMERAS[preset]||CAMERAS.standard,b=m.ball,p=m.players[m.active]||m.players[0],s=halfSign(m.half),a=fieldPoint(p.x,p.y,m.half);
- if(m.phase==='celebration'&&m.goal){const q=m.players[m.goal.scorer],v=fieldPoint(q.x,q.y,m.half),t=m.phaseTime;return {x:v.x,z:v.z,height:3.3,back:7.6,fov:43,side:s,offsetX:Math.sin(t*.65)*2.8}}
- if(m.phase==='replay'){const v=fieldPoint(b.x,b.y,m.half);return {x:v.x*.7+a.x*.3,z:v.z*.7+a.z*.3,height:9,back:17,fov:47,side:s,offsetX:-10}}
+ if(Object.hasOwn(SEQUENCES,m.phase))return presentationCamera(m.phase,m.phaseTime,s);
+ if(m.phase==='celebration'&&m.goal){const q=m.players[m.goal.scorer],v=fieldPoint(q.x,q.y,m.half),t=m.phaseTime;return {x:v.x,z:v.z,height:4.7,back:9.1,fov:51,side:s,offsetX:Math.sin(t*.65)*2.8}}
+ if(m.phase==='replay'){const v=fieldPoint(b.x,b.y,m.half);return {x:v.x*.7+a.x*.3,z:v.z*.7+a.z*.3,height:11,back:20,fov:49,side:s,offsetX:-10}}
  if(['goalKick','corner','throw'].includes(m.phase)){const v=fieldPoint(b.x,b.y,m.half);return {x:v.x*.8,z:v.z*.7,height:16,back:23,fov:48,side:s,offsetX:0}}
  const flight=b.owner===null?clamp(Math.hypot(b.vx,b.vy)/35,0,1):0,look=fieldPoint(clamp(b.x+b.vx*flight*.32,0,105),clamp(b.y+b.vy*flight*.32,0,68),m.half);
  const separation=Math.hypot(look.x-a.x,look.z-a.z),zoom=1+clamp(separation/65,0,.25)+flight*.08+clamp((1.45-aspect)*.35,0,.25);

@@ -1,19 +1,16 @@
+import {grassTexture,createStadium} from './stadium.js';
 import {bodyProfile,poseFor} from './animation.js';
 // Three.js scene construction. No DOM, WebGL context or simulation writes.
 import {GRAPHICS} from './camera.js';
-export function createWorld(T,quality='high'){
+export function createWorld(T,quality='high',stadium='legacy',time='afternoon'){
  const cfg=GRAPHICS[quality]||GRAPHICS.high,scene=new T.Scene();scene.background=new T.Color(0x9ab8c5);scene.fog=new T.Fog(0x9ab8c5,105,225);
  const material=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.88,...extra});
  const groundMat=material(0x397547),grassMat=material(0xffffff),white=new T.MeshBasicMaterial({color:0xe9f1dc});
- // Seeded repeatable grass microtexture; GPU quality only, never physics.
- const size=cfg.texture,data=new Uint8Array(size*size*4);let seed=271;
- for(let y=0;y<size;y++)for(let x=0;x<size;x++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const shade=220+(seed>>>27),i=(y*size+x)*4;data[i]=shade;data[i+1]=Math.min(255,shade+7);data[i+2]=shade-8;data[i+3]=255}
- const grass=new T.DataTexture(data,size,size,T.RGBAFormat);grass.colorSpace=T.SRGBColorSpace;grass.wrapS=grass.wrapT=T.RepeatWrapping;grass.magFilter=T.LinearFilter;grass.minFilter=T.LinearMipmapLinearFilter;grass.generateMipmaps=true;grass.repeat.set(4,28);grass.needsUpdate=true;grassMat.map=grass;
+ const grass=grassTexture(T,quality);grassMat.map=grass;
  function mesh(geo,mat,x,y,z,cast=false,receive=false){const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=cast;m.receiveShadow=receive;scene.add(m);return m}
  function box(w,h,d,mat,x,y,z,cast=false){return mesh(new T.BoxGeometry(w,h,d),mat,x,y,z,cast,true)}
  box(145,.22,108,groundMat,0,-.15,0);
- const stripeGeo=new T.PlaneGeometry(7.5,68),stripes=new T.InstancedMesh(stripeGeo,grassMat,14),dummy=new T.Object3D();
- for(let i=0;i<14;i++){dummy.position.set(-52.5+3.75+i*7.5,.005,0);dummy.rotation.set(-Math.PI/2,0,0);dummy.scale.set(1,1,1);dummy.updateMatrix();stripes.setMatrixAt(i,dummy.matrix);stripes.setColorAt(i,new T.Color(i%2?0x39864a:0x347b43))}stripes.receiveShadow=true;scene.add(stripes);
+ const pitch=mesh(new T.PlaneGeometry(105,68),grassMat,0,.005,0,false,true);pitch.rotation.x=-Math.PI/2;
  // Markings are thin solid ground-plane triangles, not 2D screen artwork.
  const verts=[];function segment(x,z,X,Z,width=.105){const dx=X-x,dz=Z-z,l=Math.hypot(dx,dz)||1,a=-dz/l*width/2,b=dx/l*width/2;verts.push(x+a,.022,z+b,x-a,.022,z-b,X+a,.022,Z+b,x-a,.022,z-b,X-a,.022,Z-b,X+a,.022,Z+b)}
  function rect(x,z,w,h){segment(x,z,x+w,z);segment(x+w,z,x+w,z+h);segment(x+w,z+h,x,z+h);segment(x,z+h,x,z)}
@@ -24,7 +21,7 @@ export function createWorld(T,quality='high'){
  for(const x of [-41.5,0,41.5]){const dot=mesh(new T.CircleGeometry(.12,12),white,x,.023,0);dot.rotation.x=-Math.PI/2}
  const post=material(0xf4f7f4,{roughness:.5}),netMat=new T.LineBasicMaterial({color:0xd9e6db,transparent:true,opacity:.65});
  function bar(a,b,r=.06){const A=new T.Vector3(...a),B=new T.Vector3(...b),v=B.clone().sub(A),m=mesh(new T.CylinderGeometry(r,r,v.length(),8),post,0,0,0,true);m.position.copy(A.add(B).multiplyScalar(.5));m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),v.normalize())}
- for(const s of [-1,1]){
+ const nets=[];for(const s of [-1,1]){
   const x=s*52.5,back=x+s*2.15,lo=-3.66,hi=3.66,h=2.44;
   for(const z of [lo,hi]){bar([x,0,z],[x,h,z]);bar([x,h,z],[back,h,z],.035);bar([back,h,z],[back,0,z],.035)}
   bar([x,h,lo],[x,h,hi]);bar([back,h,lo],[back,h,hi],.035);
@@ -32,23 +29,16 @@ export function createWorld(T,quality='high'){
   for(let i=0;i<=24;i++){const z=lo+(hi-lo)*i/24;ln(back,0,z,back,h,z);ln(x,h,z,back,h,z)}
   for(let i=0;i<=8;i++){const y=h*i/8;ln(back,y,lo,back,y,hi);for(const z of [lo,hi])ln(x,y,z,back,y,z)}
   for(let i=0;i<=8;i++){const X=x+(back-x)*i/8;ln(X,h,lo,X,h,hi);for(const z of [lo,hi])ln(X,0,z,X,h,z)}
-  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(a,3));scene.add(new T.LineSegments(g,netMat));
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(a,3));const net=new T.LineSegments(g,netMat);scene.add(net);nets.push({side:s,geometry:g,base:Float32Array.from(a)});
  }
- // Stadium foundation: low advertising boundary and tiered distant stands.
- const concrete=material(0x445861),seats=[material(0x264452),material(0x395d69),material(0x607d83)],boards=material(0x112f37);
- for(const z of [-40,40])box(115,1.05,.25,boards,0,.5,z);
- for(const x of [-59,59])box(.25,1.05,76,boards,x,.5,0);
- for(let i=0;i<6;i++){box(127,.85,2.4,seats[i%3],0,.43+i*.78,-45-i*2.4);for(const side of [-1,1])box(2.4,.85,89,seats[(i+1)%3],side*(64+i*2.4),.43+i*.78,0)}
- box(140,1,2.5,concrete,0,.5,-43);box(140,.45,2,concrete,0,.2,44);
- const hemi=new T.HemisphereLight(0xe4f3ff,0x557147,2.05*cfg.light);scene.add(hemi);
- const sun=new T.DirectionalLight(0xfff0d7,2.1*cfg.light);sun.position.set(-38,62,20);scene.add(sun);sun.castShadow=cfg.shadow>0;sun.shadow.mapSize.set(cfg.shadow||512,cfg.shadow||512);Object.assign(sun.shadow.camera,{left:-65,right:65,top:58,bottom:-58,near:1,far:150});sun.shadow.bias=-.0002;sun.shadow.normalBias=.035;
+ const venue=createStadium(T,scene,quality,stadium,time,cfg),sun=venue.sun;
  const ballMat=material(0xf7f7f0,{roughness:.52});const ball=new T.Group();const sphere=new T.Mesh(new T.SphereGeometry(.11,Math.max(12,cfg.segments*2),12),ballMat);sphere.castShadow=cfg.shadow>0;ball.add(sphere);
  // Raised black panels on the actual sphere, not a screen sprite.
  const panelMat=material(0x17252b),panelGeo=new T.CircleGeometry(.036,5);for(const [x,y,z] of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1],[1,1,1],[-1,-1,1],[-1,1,-1],[1,-1,-1]]){const n=new T.Vector3(x,y,z).normalize(),p=new T.Mesh(panelGeo,panelMat);p.position.copy(n.clone().multiplyScalar(.112));p.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),n);ball.add(p)}scene.add(ball);
  const shadowMat=new T.MeshBasicMaterial({color:0x0b2913,transparent:true,opacity:.34,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
  const ballShadow=mesh(new T.CircleGeometry(.18,20),shadowMat,0,.031,0);ballShadow.rotation.x=-Math.PI/2;
  const ring=mesh(new T.RingGeometry(.48,.57,32),new T.MeshBasicMaterial({color:0xe2ff55,side:T.DoubleSide,depthWrite:false}),0,.032,0);ring.rotation.x=-Math.PI/2;
- return {scene,ball,ballShadow,ring,cfg,sun};
+ return {scene,ball,ballShadow,ring,cfg,sun,venue,nets,pitch};
 }
 // Original articulated bone rigs with shared instanced mesh parts.
 // No external models or licenses required. Geometry resolution follows graphics tier.

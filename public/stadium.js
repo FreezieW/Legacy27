@@ -19,7 +19,7 @@ export function grassTexture(T,quality){
  // Full-pitch map: micro-structure, muted mowing direction and localized wear.
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){const u=x/(size-1),v=y/(size-1),X=(u-.5)*105,Z=(v-.5)*68;
   const stripe=Math.floor(u*14)%2,noise=(random()-.5)*13+Math.sin(x*.49+y*.13)*2.8+Math.sin(u*48+v*19)*2.2;
-  const wear=.32*Math.exp(-((X/8)**2+(Z/7)**2))+.60*Math.exp(-(((Math.abs(X)-48)/5)**2+(Z/8)**2))+.14*Math.exp(-((Math.abs(Z)-33)/1.8)**2);
+  const wear=.32*Math.exp(-((X/8)**2+(Z/7)**2))+.60*Math.exp(-(((Math.abs(X)-48)/5)**2+(Z/8)**2))+.14*Math.exp(-(((Math.abs(Z)-33)/1.8)**2));
   const i=(y*size+x)*4;data[i]=clamp(53+stripe*7+noise+wear*34,0,255);data[i+1]=clamp(104+stripe*10+noise-wear*17,0,255);data[i+2]=clamp(53+stripe*5+noise+wear*14,0,255);data[i+3]=255;
  }
  const tex=new T.DataTexture(data,size,size,T.RGBAFormat);tex.colorSpace=T.SRGBColorSpace;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.generateMipmaps=true;tex.anisotropy=quality==='ultra'?8:quality==='high'?4:1;tex.needsUpdate=true;return tex;

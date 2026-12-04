@@ -1,10 +1,11 @@
+import {ECONOMY} from '../public/reward-config.js';import {quickSell} from './pack-probabilities.js';
 import {randomUUID} from 'node:crypto';
 import {generatedCard,FORMATIONS,normalize,publicState} from '../public/modes.js';
-export const MARKET={rotationMs:300000,initialCoins:5000,feeBps:0,durations:[1,3,6,12,24],min:100,max:1000000};
+export const MARKET={rotationMs:300000,initialCoins:5000,feeBps:ECONOMY.feeBps,durations:[1,3,6,12,24],min:100,max:1000000};
 const err=(m,status=400)=>Object.assign(new Error(m),{status});
 export function wallet(state,name){const p=normalize(state,name);if(!p.marketInitialized){p.coins+=MARKET.initialCoins;p.marketInitialized=true}return p}
 const catalog=Array.from({length:160},(_,i)=>generatedCard('catalog-v11-'+i,FORMATIONS['4-3-3'].positions[i%11],i<96?63:i<140?76:i<156?83:89,4));
-export function price(card){return Math.max(100,Math.round((180*Math.pow(1.115,card.rating-58)*(card.tier==='special'?2:1))/50)*50)}
+export function price(card){return Math.max(100,Math.ceil((quickSell(card)+1)/50)*50,Math.round((180*Math.pow(1.115,card.rating-58)*(card.tier==='special'?2:1))/50)*50)}
 export function rotation(now=Date.now()){const epoch=Math.floor(now/MARKET.rotationMs),used=new Set(),offers=[];let seed=epoch|0;for(let i=0;i<20;i++){let n;do{seed=(Math.imul(seed,1664525)+1013904223)|0;const r=(seed>>>0)/4294967296;seed=(Math.imul(seed,1664525)+1013904223)|0;const q=(seed>>>0)/4294967296;n=r<.70?Math.floor(q*96):r<.95?96+Math.floor(q*44):r<.995?140+Math.floor(q*16):156+Math.floor(q*4)}while(used.has(n));used.add(n);const card=catalog[n];offers.push({id:epoch+':'+n,card,buyout:price(card),start:price(card),bid:0,ends:(epoch+1)*MARKET.rotationMs,status:'active'})}return {epoch,ends:(epoch+1)*MARKET.rotationMs,offers}}
 export const increment=n=>n<1000?50:n<10000?100:500;
 export function validatePrices(start,buyout,hours){if(![start,buyout].every(x=>Number.isSafeInteger(x)&&x>=MARKET.min&&x<=MARKET.max)||buyout<start||!MARKET.durations.includes(hours))throw err('Ungültige Preise oder Dauer')}

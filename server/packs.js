@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto';
-import {PACKS,packInfo,drawPack,quickSell,cardIdentity,VERSION} from './pack-probabilities.js';
+import {STORE_PACKS,PACKS,packInfo,drawPack,quickSell,cardIdentity,VERSION} from './pack-probabilities.js';
 import {lockEconomy,wallet,market} from './market.js';import {publicState} from '../public/modes.js';
 export const packSchema="CREATE TABLE IF NOT EXISTS pack_inventory(id uuid PRIMARY KEY,owner uuid NOT NULL REFERENCES accounts(id),type text NOT NULL,source text NOT NULL,source_key text,price int NOT NULL CHECK(price>=0),tradeable boolean NOT NULL,created_at timestamptz NOT NULL DEFAULT now(),opened_at timestamptz,UNIQUE(owner,source_key)); CREATE INDEX IF NOT EXISTS pack_unopened ON pack_inventory(owner) WHERE opened_at IS NULL; CREATE TABLE IF NOT EXISTS pack_history(id uuid PRIMARY KEY,owner uuid NOT NULL REFERENCES accounts(id),pack_id uuid UNIQUE NOT NULL REFERENCES pack_inventory(id),opened_at timestamptz NOT NULL DEFAULT now(),data jsonb NOT NULL); CREATE INDEX IF NOT EXISTS pack_history_owner ON pack_history(owner,opened_at DESC); CREATE TABLE IF NOT EXISTS pack_ops(owner uuid NOT NULL REFERENCES accounts(id),request uuid NOT NULL,action text NOT NULL,response jsonb NOT NULL,PRIMARY KEY(owner,request));";
 const bad=(message,status=400)=>Object.assign(Error(message),{status});
@@ -16,7 +16,7 @@ async function overview(c,id){
  const {rows:owned}=await c.query('SELECT id,type,source,price,tradeable,created_at FROM pack_inventory WHERE owner=$1 AND opened_at IS NULL ORDER BY created_at,id',[id]);
  const {rows}=await c.query('SELECT data FROM cards WHERE owner=$1',[id]),seen=new Map();for(const {data} of rows){const key=cardIdentity(data);seen.set(key,(seen.get(key)||0)+1)}
  const pending=rows.filter(r=>r.data.unassigned===true).map(({data})=>({...data,duplicate:seen.get(cardIdentity(data))>1,quickSell:quickSell(data)}));
- return {store:Object.keys(PACKS).map(k=>packInfo(k)),owned,pending,coins:(await state(c,id)).coins}
+ return {store:Object.keys(STORE_PACKS).map(k=>packInfo(k)),catalog:Object.keys(PACKS).map(k=>packInfo(k)),owned,pending,coins:(await state(c,id)).coins}
 }
 async function pendingCard(c,id,cardId){if(!uuid(cardId))throw bad('Ungültige Karte');const {rows:[r]}=await c.query("SELECT data FROM cards WHERE id=$1 AND owner=$2 AND data->>'unassigned'='true' FOR UPDATE",[cardId,id]);if(!r)throw bad('Karte bereits zugewiesen oder nicht vorhanden',409);return r.data}
 export async function packs(c,id,d){
@@ -27,7 +27,7 @@ export async function packs(c,id,d){
  const {rows:[prior]}=await c.query('SELECT action,response FROM pack_ops WHERE owner=$1 AND request=$2',[id,d.request]);if(prior){if(prior.action!==a)throw bad('Request-ID bereits verwendet',409);return prior.response}
  let result={ok:true};
  if(a==='buy'){
-  if(!Object.hasOwn(PACKS,d.type))throw bad('Unbekanntes Pack');const p=PACKS[d.type];await coins(c,id,-p.price);
+  if(!Object.hasOwn(STORE_PACKS,d.type))throw bad('Unbekanntes Pack');const p=PACKS[d.type];await coins(c,id,-p.price);
   result.packId=await grantPack(c,id,p.id,{source:'store',sourceKey:'store:'+d.request,price:p.price,tradeable:true});
   if(!result.packId)throw bad('Kauf bereits verarbeitet',409)
  }else if(a==='open'){

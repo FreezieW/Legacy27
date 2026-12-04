@@ -1,8 +1,9 @@
+import {REWARD_PACKS} from '../public/reward-config.js';
 import {randomInt,randomUUID} from 'node:crypto';
 import {generatedCard,FORMATIONS} from '../public/modes.js';
 export const VERSION='12.0.0-odds.1';
 const make=(id,name,price,count,rare,tier,thresholds,odds,special={})=>Object.freeze({id,name,price,count,rare,tier,thresholds,odds,special});
-export const PACKS=Object.freeze({
+export const STORE_PACKS=Object.freeze({
  bronze:make('bronze','Bronze Pack',400,3,1,'bronze',[45,60,63,64],[1,.5,.15,.05]),
  premiumBronze:make('premiumBronze','Premium Bronze Pack',750,4,2,'bronze',[45,60,63,64],[1,.7,.3,.1]),
  silver:make('silver','Silber Pack',2500,3,1,'silver',[65,70,73,74],[1,.4,.1,.03]),
@@ -10,6 +11,8 @@ export const PACKS=Object.freeze({
  gold:make('gold','Gold Pack',5000,3,1,'gold',[75,80,83,85,87,90],[1,.25,.05,.01,.003,.0005],{totw:.0015,icon:.00005}),
  premiumGold:make('premiumGold','Premium Gold Pack',7500,4,2,'gold',[75,80,83,85,87,90],[1,.4,.1,.03,.008,.001],{totw:.004,icon:.00015})
 });
+// Effective opportunity count weights rares more than commons. Preserve V12 store models exactly.
+export const PACKS=Object.freeze({...STORE_PACKS,...Object.fromEntries(REWARD_PACKS.map(([id,name,count,rare])=>{const exponent=Math.max(1,(rare+(count-rare)*.25)/1.5),base=STORE_PACKS.gold,boost=p=>1-Math.pow(1-p,exponent);return [id,{...make(id,name,0,count,rare,'gold',base.thresholds,base.odds.map(boost),Object.fromEntries(Object.entries(base.special).map(([k,p])=>[k,boost(p)]))),rewardOnly:true}]}))});
 export const WEIGHT={regular:.48,special:.60,filler:.44};
 export const SPECIALS={
  totw:{label:'TOTW',start:Date.parse('2026-12-04T00:00:00Z'),end:Date.parse('2026-12-11T00:00:00Z'),bands:[[75,79,.4],[80,82,.35],[83,84,.17],[85,86,.06],[87,88,.016],[89,90,.0035],[91,99,.0005]],max:94,animation:'totw'},
@@ -67,5 +70,5 @@ export function samplePack(model,random=secureRandom,out=[]){
 export function drawPack(id,{now=Date.now(),random=secureRandom,uuid=randomUUID,tradeable=true}={}){
  return samplePack(modelFor(id,now),random).map(c=>({...c,id:uuid(),tradeable,unassigned:true}))
 }
-export function quickSell(c){if(c.tradeable===false)return 0;const r=c.rating;return c.tier==='special'?500:r<65?Math.min(40,10+Math.floor((r-45)*1.5)):r<75?70+(r-65)*7:Math.min(450,200+(r-75)*10)}
+export function quickSell(c){if(c.tradeable===false)return 0;const r=c.rating,range=(lo,hi,a,b)=>Math.round(a+(b-a)*Math.max(0,Math.min(1,(r-lo)/(hi-lo))));if(c.variant==='totw')return range(75,94,2500,5000);if(c.variant==='icon')return range(85,97,8000,15000);if(r<65)return c.rare?range(45,64,25,40):range(45,64,10,20);if(r<75)return c.rare?range(65,74,100,175):range(65,74,50,100);if(r>=90)return range(90,99,900,1200);if(r>=85)return range(85,89,650,900);return c.rare?range(75,84,350,650):range(75,84,200,350)}
 export const cardIdentity=c=>c.playerKey||[c.name,c.position,c.nation,c.club,c.rating,c.variant||'base'].join('|');

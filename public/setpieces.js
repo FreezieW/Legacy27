@@ -1,4 +1,5 @@
 import {clamp,livePlayers} from './football.js';
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 export const FK_TYPES={inside:{label:'Innenspann',spin:5.7,lift:1.05,speed:1},outside:{label:'Außenspann',spin:-5.7,lift:1,speed:.98},knuckle:{label:'Flatterball',spin:0,lift:.82,speed:1.12},power:{label:'Vollspann',spin:0,lift:.85,speed:1.2},low:{label:'Unter der Mauer',spin:0,lift:.045,speed:1.02},dip:{label:'Hohe Flugbahn',spin:2.5,lift:1.3,speed:.86}};
 export const timingCircle=t=>.28+.72*(.5+.5*Math.cos(t*Math.PI*2/1.35));
 export const timingQuality=(t,skill)=>clamp(1-(timingCircle(t)-.28)/( .72+skill*.23),0,1);

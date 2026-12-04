@@ -21,18 +21,18 @@ export function forecast(m,t){
  for(let a=0;a<t-1e-8;){const dt=Math.min(.05,t-a);vy+=spin*dt;spin*=Math.pow(.82,dt);x+=vx*dt;y+=vy*dt;z+=vz*dt;vz-=9.81*dt;if(z<0){z=0;vz=Math.abs(vz)>.7?-vz*.35:0}const drag=Math.pow(z>.05?.94:.54,dt);vx*=drag;vy*=drag;a+=dt}
  return {x:clamp(x,.2,104.8),y:clamp(y,.2,67.8),z};
 }
-export function interceptRanking(m,recent=[]){
- const b=m.ball,def=m.controlsMode()==='defense',owner=b.owner===null?null:m.players[b.owner],samples=Array.from({length:26},(_,i)=>({t:i*.12,...forecast(m,i*.12)}));
- return m.players.filter(p=>p.t===0&&!p.sentOff&&p.n!==0&&p.id!==m.active).map(p=>{
+export function interceptRanking(m,recent=[],team=0){
+ const b=m.ball,def=m.controlsMode(team)==='defense',owner=b.owner===null?null:m.players[b.owner],samples=Array.from({length:26},(_,i)=>({t:i*.12,...forecast(m,i*.12)}));
+ return m.players.filter(p=>p.t===team&&!p.sentOff&&p.n!==0&&p.id!==(m.activeFor?m.activeFor(team):m.active)).map(p=>{
  const cap=runSpeed(p,true,false),v=p.velocity||{x:Math.sin(p.anim?.heading||0)*(p.anim?.pace||0),y:Math.cos(p.anim?.heading||0)*(p.anim?.pace||0)},skill=p.brain?.interceptions??.65;
  const recovery=Math.max(p.recovery||0,p.slide?.left||0);let best=null,fallback=null;
  for(const f of samples){if(f.z>1.15)continue;const dx=f.x-p.x,dy=f.y-p.y,d=Math.hypot(dx,dy),toward=clamp((v.x*dx+v.y*dy)/(d||1),-cap,cap),need=Math.max(0,d-.78),acc=32,accelerate=(cap-toward)/acc,accDistance=(toward+cap)*accelerate*.5;
- const eta=recovery+(need===0?0:need<=accDistance?(-toward+Math.sqrt(toward*toward+2*acc*need))/acc:accelerate+(need-accDistance)/cap),behind=def&&owner&&p.x>f.x+1.5,penalty=behind?.65+Math.min(.8,(p.x-f.x)*.09):0;
- const arrival=Math.max(f.t,eta),cost=arrival+penalty+(1-skill)*.22,entry={cost,eta:arrival,point:f,between:p.x<=f.x+1.5};
+ const eta=recovery+(need===0?0:need<=accDistance?(-toward+Math.sqrt(toward*toward+2*acc*need))/acc:accelerate+(need-accDistance)/cap),behind=def&&owner&&(team?f.x-p.x:p.x-f.x)>1.5,penalty=behind?.65+Math.min(.8,Math.abs(p.x-f.x)*.09):0;
+ const arrival=Math.max(f.t,eta),cost=arrival+penalty+(1-skill)*.22,entry={cost,eta:arrival,point:f,between:team?p.x>=f.x-1.5:p.x<=f.x+1.5};
  if(eta<=f.t+.035&&(!best||cost<best.cost))best=entry;
  const late={...entry,cost:cost+Math.max(0,eta-f.t)*2+1};if(!fallback||late.cost<fallback.cost)fallback=late;
  }
- best??=fallback??{cost:10+distance(p,b)/cap,eta:10+distance(p,b)/cap,point:b,between:p.x<=b.x+1.5};
+ best??=fallback??{cost:10+distance(p,b)/cap,eta:10+distance(p,b)/cap,point:b,between:team?p.x>=b.x-1.5:p.x<=b.x+1.5};
  const history=recent.includes(p.id)?Math.max(.35,1.45-recent.indexOf(p.id)*.35):0;
  return {id:p.id,score:-best.cost-history,eta:best.eta,point:best.point,between:best.between};
  }).sort((a,b)=>b.score-a.score||a.id-b.id);

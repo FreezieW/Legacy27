@@ -25,7 +25,7 @@ const goal=t=>({x:t?W:0,y:H/2});
 export function motion(p){const a=p.anim||{},v=clamp(a.pace||0,0,10),heading=a.heading||0;return {x:Math.sin(heading)*v,y:Math.cos(heading)*v}}
 export function predictBall(m,seconds=.6){const b=m.ball;if(b.owner!==null){const p=m.players[b.owner],v=motion(p);return {x:clamp(p.x+v.x*seconds,1,W-1),y:clamp(p.y+v.y*seconds,1,H-1)}}const f=(1-Math.exp(-.6*seconds))/.6;return {x:clamp(b.x+b.vx*f,1,W-1),y:clamp(b.y+b.vy*f,1,H-1)}}
 export function lineDistance(p,a,b){const x=b.x-a.x,y=b.y-a.y,d=x*x+y*y||1,t=clamp(((p.x-a.x)*x+(p.y-a.y)*y)/d,0,1);return Math.hypot(p.x-a.x-t*x,p.y-a.y-t*y)}
-export function switchRanking(m,recent=[]){return interceptRanking(m,recent)}
+export function switchRanking(m,recent=[],team=0){return interceptRanking(m,recent,team)}
 function keeperTarget(m,p,profile){
  const b=m.ball,t=p.t,g=goal(t),px=progress(b.x,t),central=Math.abs(b.y-H/2),owner=b.owner===null?null:m.players[b.owner],danger=owner&&owner.t!==t&&px<20&&central<15;
  let depth=clamp(2.2+(20-px)*.11,1.7,4.7),y=H/2+(b.y-H/2)*clamp(7/(px+7),.12,.8);
@@ -38,7 +38,7 @@ function keeperTarget(m,p,profile){
 function pressScore(p,target,t){const a=skills(p),behind=Math.max(0,progress(p.x,t)-progress(target.x,t));return dist(p,target)/(0.8+a.reactions*.3)+behind*.85-(role(p)==='DM'||role(p)==='CM'?2:0)-(a.aggression+a.awareness)*2}
 function planDefense(m,t,profile,field,targets){
  const b=m.ball,loose=b.owner===null&&!m.lastShot,f=predictBall(m,.35+profile.read*.5),ballP=progress(f.x,t),danger=ballP<23,wide=f.y<9||f.y>59,poorTouch=loose&&Math.hypot(b.vx,b.vy)<10;
- const controlled=t===0?m.players[m.active]:null,available=field.filter(p=>p.id!==controlled?.id);
+ const controlled=m.players[m.activeFor?m.activeFor(t):t===0?m.active:-1],available=field.filter(p=>p.id!==controlled?.id);
  const sorted=available.slice().sort((a,b)=>pressScore(a,f,t)-pressScore(b,f,t)||a.id-b.id);
  let primary=sorted[0];if(controlled&&dist(controlled,f)<4&&progress(controlled.x,t)<ballP+2)primary=null;if(primary&&dist(primary,f)>20&&!danger&&!wide&&!poorTouch)primary=null;
  const enemy=m.players.filter(q=>!q.sentOff&&q.t!==t&&q.n>0&&q.id!==b.owner),assigned=new Set();
@@ -78,7 +78,7 @@ export function tacticalPlan(m,t,profile=t===0?OWN:DIFFICULTIES[difficultyKey(m.
 export class TacticalAI{
  constructor(difficulty){this.difficulty=difficultyKey(difficulty);this.next=[-1,-1];this.targets={};this.owner=null;this.transition=[99,99];this.updates=[0,0];this.contacts=new Map()}
  reset(){this.next=[-1,-1];this.targets={};this.owner=null;this.transition=[99,99];this.contacts.clear()}
- update(m,dt){const owner=m.ball.owner===null?m.lastTeam:m.players[m.ball.owner].t;if(owner!==this.owner){this.owner=owner;this.transition=[0,0];this.next=[-1,-1]}for(let t=0;t<2;t++){this.transition[t]+=dt;const profile=t===0?OWN:DIFFICULTIES[this.difficulty];if(m.time>=this.next[t]){Object.assign(this.targets,tacticalPlan(m,t,profile));this.next[t]=m.time+profile.interval;this.updates[t]++}}}
+ update(m,dt){const owner=m.ball.owner===null?m.lastTeam:m.players[m.ball.owner].t;if(owner!==this.owner){this.owner=owner;this.transition=[0,0];this.next=[-1,-1]}for(let t=0;t<2;t++){this.transition[t]+=dt;const profile=t===0||m.online?OWN:DIFFICULTIES[this.difficulty];if(m.time>=this.next[t]){Object.assign(this.targets,tacticalPlan(m,t,profile));this.next[t]=m.time+profile.interval;this.updates[t]++}}}
 }
 // Directional target selection. Prediction uses measured player movement,
 // with a forward bias only when a through pass is deliberately requested.
@@ -103,8 +103,8 @@ export function cpuDecision(m,p){
  return null;
 }
 export function attemptPress(m,dt){
- const b=m.ball;if(b.owner===null)return null;const p=m.players[b.owner],t=1-p.t,profile=t===0?OWN:DIFFICULTIES[difficultyKey(m.difficulty)],target=m.ai.targets;
- const candidates=m.players.filter(q=>!q.sentOff&&q.t===t&&q.n!==0&&q.id!==m.active&&target[q.id]?.job==='press'&&dist(q,p)<1.25*q.body.reach&&progress(q.x,t)<=progress(p.x,t)+.7);
+ const b=m.ball;if(b.owner===null)return null;const p=m.players[b.owner],t=1-p.t,profile=t===0||m.online?OWN:DIFFICULTIES[difficultyKey(m.difficulty)],target=m.ai.targets;
+ const candidates=m.players.filter(q=>!q.sentOff&&q.t===t&&q.n!==0&&q.id!==(m.activeFor?m.activeFor(q.t):m.active)&&target[q.id]?.job==='press'&&dist(q,p)<1.25*q.body.reach&&progress(q.x,t)<=progress(p.x,t)+.7);
  for(const q of candidates){const a=skills(q),key=q.id,elapsed=(m.ai.contacts.get(key)||0)+dt;m.ai.contacts.set(key,elapsed);const hold=profile.interval+.12+(1-a.reactions)*.18;if(elapsed>=hold){m.ai.contacts.delete(key);return q}}
  for(const key of m.ai.contacts.keys())if(!candidates.some(q=>q.id===key))m.ai.contacts.delete(key);
  return null;

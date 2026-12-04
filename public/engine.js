@@ -1,3 +1,4 @@
+import {celebrationStep} from './celebration.js';
 import {passFlight,receiveTarget,controlContact} from './attacking.js';
 import {runSpeed,movePlayer,clearVelocity,keeperMotion,keeperContact,keeperSkill,goalFrameContact} from './balance.js';
 import {offsideFrame,offsideInvolvement,evaluateDuel,applyCard,livePlayers,MatchClock} from './football.js';
@@ -12,7 +13,7 @@ export class Match{constructor(cards=[],duration=240,difficulty='professional'){
  activeFor(t){return t===0?this.active:this.online?.active??-1}
  selectFor(t,id){if(t===0)this.active=id;else if(this.online)this.online.active=id}
  enableOnline(){this.online={active:20,dir:[-1,0],cool:0,history:[]};this.ai.reset();return this}
- stepOnline(dt,inputs){if(!this.online)this.enableOnline();this.online.inputs=inputs;const t=this.phase==='play'&&this.setFlight?.kind==='penalty'?1-this.setFlight.team:this.restart?.team??0;this.step(dt,inputs[t]||{});this.online.inputs=null}
+ stepOnline(dt,inputs){if(!this.online)this.enableOnline();this.online.inputs=inputs;const t=this.phase==='play'&&this.setFlight?.kind==='penalty'?1-this.setFlight.team:this.phase==='celebration'?this.goal.team:this.restart?.team??0;this.step(dt,this.phase==='replay'?{...inputs[t],skip:inputs.some(i=>i?.skip)}:inputs[t]||{});this.online.inputs=null}
  switch(t=0){const history=t?this.online.history:this.switchHistory,rank=switchRanking(this,history,t);if(!rank.length)return;history.unshift(this.activeFor(t));if(history.length>3)history.length=3;this.selectFor(t,rank[0].id)}
 
  controlsMode(t=0){return (this.ball.owner===null?this.lastTeam:this.players[this.ball.owner].t)===t?'offense':'defense';}
@@ -133,7 +134,7 @@ export class Match{constructor(cards=[],duration=240,difficulty='professional'){
   if(this.advantage){if(this.advantage.team!==team){this.finishAdvantage(false);return}this.finishAdvantage(true)}this.flushCards();this.offside=null;this.setFlight=null;this.indirect=null;this.clock.interruption(this.half,3);this.score[team]++;const b=this.ball,scorer=this.players[this.lastTouch]||this.players[team*11+9],shot=this.lastShot&&this.lastShot.id===scorer.id?this.lastShot:null;
   this.replayBuffer.push(snapshot(this));const history=this.replayBuffer.take(),start=Math.min(this.time-4,(shot?.time??this.time)-2);const frames=history.filter(f=>f.time>=Math.max(this.time-8,start));
   this.goal={team,scorer:scorer.id,minute:this.minutes,shot,frames,celebration:this.celebrationChoice??((this.score[0]+this.score[1]-1)%CELEBRATIONS.length),replayTime:frames[0]?.time??this.time};
-  this.phase='celebration';this.phaseTime=0;this.event='TOR!';b.owner=null;b.vx=b.vy=b.vz=b.spin=0;this.restart=null;
+  this.goal.celebrator=scorer.t===team&&!scorer.sentOff?scorer.id:(livePlayers(this).find(q=>q.t===team&&q.n===9)||livePlayers(this).find(q=>q.t===team)).id;this.goal.animationAt=null;for(const q of this.players)clearVelocity(q);this.phase='celebration';this.phaseTime=0;this.event='TOR!';b.owner=null;b.vx=b.vy=b.vz=b.spin=0;this.restart=null;
  }
  startRestart(out){
   this.flushCards();this.offside=null;this.setFlight=null;this.indirect=null;this.ai.reset();if(['freeKick','penalty','indirect'].includes(out.kind)){this.beginSetPiece(out);return;}this.switchHistory=[];this.phase=out.kind;this.phaseTime=0;this.pendingRestart=null;this.throwMotion=null;this.keeperHeld=null;this.lastShot=null;this.receive=null;this.cool=0;this.aiCool=0;
@@ -153,9 +154,7 @@ export class Match{constructor(cards=[],duration=240,difficulty='professional'){
   if(this.phase==='card'||this.phase==='offsideReplay'){if(input.skip||this.phaseTime>=2.4){const out=this.decision.out;this.decision=null;this.startRestart(out)}return}
   if(['freeKick','penalty','indirect'].includes(this.phase)){this.advanceSetPiece(dt,input);return}
   if(this.phase==='celebration'){
-   const g=this.goal,p=this.players[g.scorer],destX=clamp(p.x+(p.t?-1:1)*.7*dt,2,W-2);p.x=destX;
-   for(const q of this.players.filter(q=>q.t===g.team&&q.id!==p.id&&q.n!==0)){const d=distance(q,p);if(d>2.2){const [x,y]=norm(p.x-q.x,p.y-q.y),move=Math.min(d-2.2,5.5*dt);q.x+=x*move;q.y+=y*move}}
-   if(input.skip||this.phaseTime>=4){this.phase='replay';this.phaseTime=0;g.replayTime=g.frames[0]?.time??this.time;this.event='Wiederholung'}return;
+   const g=this.goal;if(celebrationStep(this,dt,input)){this.phase='replay';this.phaseTime=0;g.replayTime=g.frames[0]?.time??this.time;this.event='Wiederholung'}return;
   }
   if(this.phase==='replay'){const g=this.goal,last=g.frames.at(-1)?.time??this.time;const shotTime=g.shot?.time??last-1.2;g.replayTime+=dt*(g.replayTime>=shotTime-.18&&g.replayTime<Math.min(last,shotTime+1.6)?.38:g.replayTime>last-.7?.55:1.6);if(input.skip||g.replayTime>=last||this.phaseTime>=14){this.reset(1-g.team);this.event='Anstoß'}return;}
   if(this.phase==='kickoff'){if(this.phaseTime>=.9){this.phase='play';this.phaseTime=0;this.pause=0;this.event='Anstoß';this.replayBuffer.push(snapshot(this));}return;}

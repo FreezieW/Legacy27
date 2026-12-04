@@ -14,7 +14,7 @@ export function action(state,username,data,now=Date.now(),uuid=randomUUID){
   else {if(!Number.isInteger(data.index)||data.index<0||data.index>4)throw bad('Gegner ungültig');enemy=opponent(week(now),0,data.index)}
   p.ticket={id:uuid(),mode:data.mode,index:data.index,difficulty:data.difficulty,started:now,expires:now+1800000,week:p.battle.week,round:p.battle.round};return {state:p,response:{...publicState(p),enemy,ticketId:p.ticket.id}}
  }else if(a==='finish'||a==='cancel'){const t=p.ticket;if(!t||t.id!==data.id)throw bad('Spiel bereits beendet oder ungültig');if(a==='finish'){if(!Array.isArray(data.score)||data.score.length!==2||data.score.some(x=>!Number.isInteger(x)||x<0||x>99)||now-t.started<180000)throw bad('Ungültiges Spielergebnis');const score=data.score;
-   if(t.mode==='battles'){if(t.week!==p.battle.week||t.round!==p.battle.round)throw bad('Wettbewerbsrunde abgelaufen');p.battle.points+=points(score,t.difficulty);p.battle.matches++;p.battle.played.push(t.index)}
+   if(t.mode==='battles'){if(t.week!==p.battle.week||t.round!==p.battle.round)throw bad('Wettbewerbsrunde abgelaufen. Spiel bitte abbrechen.');p.battle.points+=points(score,t.difficulty);p.battle.matches++;p.battle.played.push(t.index)}
    if(t.mode==='draft'){if(score[0]>score[1])p.draft.wins++;else p.draft.ended=true;if(p.draft.wins>=CONFIG.draftMax)p.draft.ended=true}
   }else if(t.mode==='draft')p.draft.ended=true;p.ticket=null
  }else throw bad('Unbekannte Aktion');

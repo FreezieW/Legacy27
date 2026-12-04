@@ -27,5 +27,5 @@ export function draftOffers(d){const index=d.picks.length,pos=FORMATIONS[d.forma
 export function draftOrder(){return [9,0,1,2,3,4,5,6,7,8,10,...Array.from({length:12},(_,i)=>i+11)]}
 export function draftCards(d){const cards=Array(23).fill(null);d.picks.forEach((c,i)=>cards[d.order[i]]=c);return cards}
 export function defaults(username){return {name:username,formation:'4-3-3',coins:0,xp:0,level:1,battle:{week:week(),round:0,played:[],points:0,matches:0},draft:null,rivals:{division:10,stage:0,weeklyWins:0,qualification:0},champions:{phase:'qualification',wins:0,losses:0},ticket:null}}
-export function normalize(state,username,now=Date.now()){const p={...defaults(username),...state};if(p.battle.week!==week(now))p.battle={week:week(now),round:0,played:[],points:0,matches:0};if(p.ticket&&p.ticket.expires<now)p.ticket=null;return p}
+export function normalize(state,username,now=Date.now()){const p=structuredClone({...defaults(username),...state});if(p.battle.week!==week(now))p.battle={week:week(now),round:0,played:[],points:0,matches:0};if(p.ticket&&p.ticket.expires<now){if(p.ticket.mode==='draft'&&p.draft)p.draft.ended=true;p.ticket=null;}return p}
 export function publicState(p){const {ticket,...state}=p;return {...state,activeMatch:ticket?{id:ticket.id,mode:ticket.mode}:null}}

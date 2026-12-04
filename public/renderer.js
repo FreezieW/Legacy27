@@ -9,7 +9,7 @@ export function createRenderer(canvas,radar,label,cards,quality,cameraMode,optio
  try{renderer=new THREE.WebGLRenderer({canvas,antialias:cfg.antialias,alpha:false,powerPreference:prefs.quality==='low'?'low-power':'high-performance'})}
  catch(e){disposeScene(scene);throw new Error('WebGL 2 ist auf diesem Gerät nicht verfügbar.')}
  renderer.shadowMap.enabled=!!cfg.shadow;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
- const camera=new THREE.PerspectiveCamera(43,1,.3,260),players=createPlayers(THREE,world,cards),radarCtx=radar.getContext('2d'),proj=new THREE.Vector3(),axis=new THREE.Vector3(),delta=new THREE.Quaternion();
+ const camera=new THREE.PerspectiveCamera(43,1,.3,260),players=createPlayers(THREE,world,cards,options.opponent?.cards),radarCtx=radar.getContext('2d'),proj=new THREE.Vector3(),axis=new THREE.Vector3(),delta=new THREE.Quaternion();
  // Small jersey number plates. Textures shared between the two teams.
  const nums=[];for(let i=0;i<11;i++){const c=document.createElement('canvas');c.width=64;c.height=64;const ctx=c.getContext('2d');ctx.clearRect(0,0,64,64);ctx.font='bold 46px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.fillText(String(i+1),32,34);const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;nums.push(new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,side:THREE.DoubleSide}))}
  const numberGeo=new THREE.PlaneGeometry(.23,.23);

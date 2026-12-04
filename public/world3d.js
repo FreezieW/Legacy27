@@ -43,7 +43,7 @@ export function createWorld(T,quality='high',stadium='legacy',time='afternoon'){
 }
 // Original articulated bone rigs with shared instanced mesh parts.
 // No external models or licenses required. Geometry resolution follows graphics tier.
-export function createPlayers(T,world,cards=[]){
+export function createPlayers(T,world,cards=[],opponents=[]){
  const {scene,cfg}=world,seg=Math.max(6,cfg.segments),batches={},roots=[];
  const mat=new T.MeshStandardMaterial({roughness:.83});
  const clothMat=new T.MeshStandardMaterial({roughness:.94});
@@ -73,7 +73,7 @@ export function createPlayers(T,world,cards=[]){
  function bone(parent,x,y,z){const o=new T.Bone();o.position.set(x,y,z);parent.add(o);return o}
  function part(r,k,index,parent,x,y,z,color,sx=1,sy=1,sz=1){const o=new T.Object3D();o.position.set(x,y,z);o.scale.set(sx,sy,sz);parent.add(o);batches[k].setColorAt(index,new T.Color(color));r.parts.push({k,index,o});return o}
  for(let i=0;i<22;i++){
-  const t=+(i>=11),n=i%11,b=bodyProfile(t===0?cards[n]:null,i),root=new T.Group();scene.add(root);root.scale.set(b.build*b.scale,b.scale,b.scale);
+  const t=+(i>=11),n=i%11,b=bodyProfile(t===0?cards[n]:opponents[n],i),root=new T.Group();scene.add(root);root.scale.set(b.build*b.scale,b.scale,b.scale);
   const pelvis=bone(root,0,.92,0),spine=bone(pelvis,0,.28,0),head=bone(spine,0,.46,0),r={root,pelvis,spine,head,parts:[],legs:[],arms:[],body:b};roots.push(r);
   const shirt=n===0?keepers[t]:jersey[t],short=n===0?0x273b30:pants[t],socks=n===0?keepers[t]:sock[t];
   part(r,'shorts',i,pelvis,0,0,0,short);part(r,'torso',i,spine,0,.07,0,shirt);part(r,'neck',i,head,0,-.125,0,b.skin);part(r,'head',i,head,0,.015,0,b.skin);

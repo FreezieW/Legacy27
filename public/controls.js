@@ -13,7 +13,7 @@ export function actionFor(mode,role,dir){
  if(role==='through')return dir==='up'?'highThrough':'through';
  return null;
 }
-export function analog(dx,dy,radius){const len=Math.hypot(dx,dy);if(len<radius*.07||radius<=0)return [0,0];const strength=Math.min(1,(len/radius-.07)/.93);return [dx/len*strength,dy/len*strength]}
+export function analog(dx,dy,radius){const len=Math.hypot(dx,dy);if(len<radius*.07||radius<=0)return [0,0];const strength=len>=radius?1:Math.max(0,(len/radius-.07)/.93);return [dx/len*strength,dy/len*strength]}
 export class InputState{
  constructor(){this.gestures=new Map();this.sprints=new Set();this.actions=[];this.stick=null;this.move=[0,0];this.skillGesture=null}
  begin(id,role,mode,x,y,threshold){if(this.gestures.has(id)||[...this.gestures.values()].some(g=>g.role===role))return false;this.gestures.set(id,{role,mode,x,y,threshold,dir:'tap',swiped:false});if(role==='sprint')this.sprints.add(id);return true}

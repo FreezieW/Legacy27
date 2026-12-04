@@ -1,8 +1,9 @@
+import {copyMotion,interpolateMotion} from './animation.js';
 // Canonical field: 105 x 68 m. Ball coordinates describe its centre.
 export const R=.11,W=105,H=68;
 export const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export const SHOTS=['shoot','lob','power','low','finesse','header','volley'];
-export const CELEBRATIONS=['Arme ausbreiten','Fäuste nach oben','Sprungjubel','Herzjubel','Siegerpose'];
+export const CELEBRATIONS=['Arme ausbreiten','Fäuste nach oben','Sprungjubel','Knierutscher','Mannschaftsjubel'];
 export function chargeFor(ms){return clamp((Math.max(0,ms)-60)/940,0,1)}
 export function shotProfile(kind,power,distance,attribute){
  const q=clamp(power,0,1),skill=attribute/100;
@@ -32,7 +33,7 @@ export function boundary(prev,b,lastTeam){
  if(lastTeam===defending)return {kind:'corner',team:1-defending,x:h.sign<0?.3:W-.3,y:y<H/2?.3:H-.3};
  return {kind:'goalKick',team:defending,x:h.sign<0?5.5:W-5.5,y:y<H/2?H/2-6:H/2+6};
 }
-export function snapshot(m){return {time:m.time,half:m.half,active:m.active,ball:{...m.ball},players:m.players.map(p=>({id:p.id,t:p.t,n:p.n,x:p.x,y:p.y})),score:[...m.score],throwMotion:m.throwMotion?{...m.throwMotion}:null}}
+export function snapshot(m){return {time:m.time,half:m.half,active:m.active,ball:{...m.ball},players:m.players.map(p=>({id:p.id,t:p.t,n:p.n,x:p.x,y:p.y,anim:copyMotion(p.anim)})),score:[...m.score],throwMotion:m.throwMotion?{...m.throwMotion}:null}}
 export class ReplayBuffer{
  constructor(capacity=300){this.frames=new Array(capacity);this.capacity=capacity;this.count=0;this.cursor=0}
  push(frame){this.frames[this.cursor]=frame;this.cursor=(this.cursor+1)%this.capacity;this.count=Math.min(this.count+1,this.capacity)}
@@ -42,5 +43,5 @@ export class ReplayBuffer{
 export function sampleReplay(frames,t){
  if(!frames.length)return null;let hi=frames.findIndex(f=>f.time>=t);if(hi<0)return frames.at(-1);if(hi===0)return frames[0];
  const a=frames[hi-1],b=frames[hi],q=clamp((t-a.time)/Math.max(.000001,b.time-a.time),0,1),lerp=(x,y)=>x+(y-x)*q;
- return {...a,time:t,active:q<.5?a.active:b.active,ball:{...a.ball,x:lerp(a.ball.x,b.ball.x),y:lerp(a.ball.y,b.ball.y),z:lerp(a.ball.z,b.ball.z)},players:a.players.map((p,i)=>({...p,x:lerp(p.x,b.players[i].x),y:lerp(p.y,b.players[i].y)}))};
+ return {...a,time:t,active:q<.5?a.active:b.active,ball:{...a.ball,x:lerp(a.ball.x,b.ball.x),y:lerp(a.ball.y,b.ball.y),z:lerp(a.ball.z,b.ball.z)},players:a.players.map((p,i)=>({...p,x:lerp(p.x,b.players[i].x),y:lerp(p.y,b.players[i].y),anim:interpolateMotion(p.anim,b.players[i].anim,q,t)}))};
 }

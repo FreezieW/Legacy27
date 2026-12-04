@@ -1,5 +1,5 @@
 // Real database verification isolated from all live user rows.
-import assert from 'node:assert/strict';import {randomUUID,randomBytes} from 'node:crypto';import {packSchema,packs,grantPack} from './packs.js';import {schema as marketSchema,market,wallet,lockEconomy} from './market.js';import {PACKS,quickSell} from './pack-probabilities.js';
+import assert from 'node:assert/strict';import {randomUUID,randomBytes} from 'node:crypto';import {packSchema,packs,grantPack} from './packs.js';import {schema as marketSchema,market,wallet,lockEconomy} from './market.js';import {STORE_PACKS as PACKS,quickSell} from './pack-probabilities.js';
 export async function verifyPacks(pool){
  const name='v12_check_'+randomBytes(8).toString('hex'),q='"'+name+'"';let created=false;
  const tx=async fn=>{const c=await pool.connect();try{await c.query('BEGIN');await c.query('SET LOCAL search_path TO '+q);const v=await fn(c);await c.query('COMMIT');return v}catch(e){try{await c.query('ROLLBACK')}catch{}throw e}finally{c.release()}};

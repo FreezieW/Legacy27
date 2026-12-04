@@ -28,7 +28,7 @@ export function switchRanking(m,recent=[]){
  const b=m.ball,owner=b.owner===null?null:m.players[b.owner],target=predictBall(m,.65),g=goal(0),def=m.controlsMode()==='defense';
  return m.players.filter(p=>p.t===0&&p.n!==0&&p.id!==m.active).map(p=>{
  const v=motion(p),a=skills(p),between=p.x<=target.x+1.5,behind=Math.max(0,p.x-target.x),d=dist(p,target),lane=lineDistance(p,target,g),towards=(target.x-p.x)*v.x+(target.y-p.y)*v.y;
- const score=def? (between?13:-12)-behind*1.1-d*.75-lane*.52+8*a.awareness+4*a.interceptions+clamp(towards/(d+1),-5,5)*.8+(p.n<8?3:0) : -d+.5*a.vision;
+ const score=def? (between?13:-12)-behind*1.1-d*.75-lane*.52+8*a.awareness+4*a.interceptions+clamp(towards/(d+1),-5,5)*.8+(p.n<8?3:0)-Math.max(0,p.x-target.x)*.15 : -d+.5*a.vision;
  return {id:p.id,score:score-(recent.includes(p.id)?25-3*recent.indexOf(p.id):0),between};
  }).sort((a,b)=>b.score-a.score||a.id-b.id);
 }
@@ -43,10 +43,10 @@ function keeperTarget(m,p,profile){
 }
 function pressScore(p,target,t){const a=skills(p),behind=Math.max(0,progress(p.x,t)-progress(target.x,t));return dist(p,target)/(0.8+a.reactions*.3)+behind*.85-(role(p)==='DM'||role(p)==='CM'?2:0)-(a.aggression+a.awareness)*2}
 function planDefense(m,t,profile,field,targets){
- const b=m.ball,f=predictBall(m,.35+profile.read*.5),ballP=progress(f.x,t),danger=ballP<23,wide=f.y<9||f.y>59;
+ const b=m.ball,loose=b.owner===null&&!m.lastShot,f=predictBall(m,.35+profile.read*.5),ballP=progress(f.x,t),danger=ballP<23,wide=f.y<9||f.y>59,poorTouch=loose&&Math.hypot(b.vx,b.vy)<10;
  const controlled=t===0?m.players[m.active]:null,available=field.filter(p=>p.id!==controlled?.id);
  const sorted=available.slice().sort((a,b)=>pressScore(a,f,t)-pressScore(b,f,t)||a.id-b.id);
- let primary=sorted[0];if(controlled&&dist(controlled,f)<4&&progress(controlled.x,t)<ballP+2)primary=null;
+ let primary=sorted[0];if(controlled&&dist(controlled,f)<4&&progress(controlled.x,t)<ballP+2)primary=null;if(primary&&dist(primary,f)>20&&!danger&&!wide&&!poorTouch)primary=null;
  const enemy=m.players.filter(q=>q.t!==t&&q.n>0&&q.id!==b.owner),assigned=new Set();
  const line=clamp(ballP-14,6,42),mid=clamp(line+12,13,57),front=clamp(mid+14,25,76),shift=clamp((f.y-34)*.35,-10,10);
  // A single presser. Other players own lanes, goalside marks and cover.
@@ -54,7 +54,7 @@ function planDefense(m,t,profile,field,targets){
   if(r==='CB'||r==='FB'){x=line+(r==='FB'&&wide?2:0);y=clamp(p.homeY+shift,5,63);const close=enemy.filter(q=>!assigned.has(q.id)&&Math.abs(q.y-y)<14&&progress(q.x,t)<line+12).sort((a,b)=>dist(a,{x:world(x,t),y})-dist(b,{x:world(x,t),y}))[0];if(close){assigned.add(close.id);const qp=progress(close.x,t);x=mix(x,clamp(qp-2.8,line-6,line+3),.45+.3*a.awareness);y=mix(y,close.y,.48+.22*profile.read);job='mark'}if(danger)x=clamp(x,2,Math.max(2,ballP-1.6));}
   else if(['DM','CM','AM'].includes(r)){x=mid+(r==='DM'?-3:r==='AM'?5:0);y=clamp(p.homeY+shift*.7,6,62);const lanes=enemy.filter(q=>!assigned.has(q.id)&&progress(q.x,t)<ballP+9&&Math.abs(q.y-y)<18).sort((a,b)=>dist(a,{x:world(x,t),y})-dist(b,{x:world(x,t),y}));const q=lanes[0];if(q){assigned.add(q.id);const lane={x:mix(q.x,f.x,.28),y:mix(q.y,f.y,.28)};x=mix(x,clamp(progress(lane.x,t)-1.5,line+4,mid+7),.55);y=mix(y,lane.y,.7);job='lane'}if(danger)x=Math.min(x,line+13);}
   else{x=front+(r==='ST'?3:0);y=clamp(p.homeY+shift*.55,6,62);if(ballP<30)x=Math.min(x,ballP+14);}
-  if(primary?.id===p.id){x=clamp(ballP-(danger?1.1:2.0),2,W-2);y=f.y;job='press'}
+  if(primary?.id===p.id){x=clamp(ballP-(loose?0:danger||wide||poorTouch?.65:mix(1.7,.85,profile.press)),2,W-2);y=f.y;job=loose?'intercept':'press'}
   targets[p.id]={x:world(clamp(x,2,W-2),t),y:clamp(y,2,H-2),job};
  }
 }
@@ -77,8 +77,8 @@ export function tacticalPlan(m,t,profile=t===0?OWN:DIFFICULTIES[difficultyKey(m.
  const targets={},field=m.players.filter(p=>p.t===t&&p.n>0),owner=m.ball.owner===null?m.lastTeam:m.players[m.ball.owner].t;
  if(owner===t)planAttack(m,t,profile,field,targets);else planDefense(m,t,profile,field,targets);
  const k=m.players[t*11];targets[k.id]=keeperTarget(m,k,profile);
+ for(let i=0;i<field.length;i++)for(let j=i+1;j<field.length;j++){const a=targets[field[i].id],b=targets[field[j].id];if(!a||!b||a.job==='press'||b.job==='press'||a.job==='intercept'||b.job==='intercept'||a.job==='carry'||b.job==='carry')continue;const d=dist(a,b);if(d<2.4){const offset=(2.4-d)/2;a.y=clamp(a.y-offset,2,66);b.y=clamp(b.y+offset,2,66)}}
  if(m.receive&&m.ball.owner===null){const p=m.players[m.receive.id];if(p.t===t){const forecast=predictBall(m,.35);targets[p.id]={x:mix(m.receive.x,forecast.x,.26),y:mix(m.receive.y,forecast.y,.26),job:'receive'}}}
- if(m.ball.owner===null&&!m.lastShot&&owner!==t){const f=predictBall(m,.45+profile.read*.35),p=field.filter(p=>p.id!==m.active).sort((a,b)=>pressScore(a,f,t)-pressScore(b,f,t))[0];if(p){for(const v of Object.values(targets))if(v.job==='press')v.job='cover';targets[p.id]={...f,job:'intercept'}}}
  return targets;
 }
 export class TacticalAI{

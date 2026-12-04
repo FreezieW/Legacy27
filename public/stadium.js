@@ -30,7 +30,7 @@ export function createStadium(T,scene,quality,stadium,time,cfg){
  scene.background=new T.Color(t.sky);scene.fog=new T.Fog(t.fog,115,280);
  const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.88,...extra}),concrete=mat(0x69767a),seat=mat(s.seat),roofMat=mat(0x8c999d,{side:T.DoubleSide}),steel=mat(0x414d53),glass=mat(0x344c50,{roughness:.35});
  function box(w,h,d,x,y,z,material,cast=false){const a=new T.Mesh(new T.BoxGeometry(w,h,d),material);a.position.set(x,y,z);a.castShadow=cast&&cfg.shadow>0;a.receiveShadow=true;scene.add(a);return a}
- const standGroups=[],spectators=[],flags=[],boards=[],root=new T.Object3D();
+ const standGroups=[],spectators=[],flags=[],boards=[],occluders=[],root=new T.Object3D();
  // Near stands intentionally stay beyond the touchline and behind the normal camera.
  for(const side of [-1,1])for(const axis of ['z','x']){
   const rows=axis==='z'?s.rows:s.ends,span=axis==='z'?116:78,start=axis==='z'?34+s.offset:52.5+s.offset,step=1.12,rise=.65;
@@ -39,9 +39,9 @@ export function createStadium(T,scene,quality,stadium,time,cfg){
   for(let i=0;i<rows;i++){const out=side*(start+i*step);root.position.set(axis==='z'?0:out,i*rise+.39,axis==='z'?out:0);root.rotation.set(0,0,0);root.scale.set(1,1,1);root.updateMatrix();tier.setMatrixAt(i,root.matrix);tier.setColorAt(i,new T.Color(i%4===0?0xc2c8c0:0xffffff));
    const count=Math.floor(span/.72*detail.crowd);for(let k=0;k<count;k++){const along=-span/2+1+(k+.5)*(span-2)/count+(random()-.5)*.24;if(Math.abs(along%18)<.8)continue;const col=[0x304b60,0xe0e4db,0x44634e,0x922f3b,0x4b4d51,0xc0ad76][Math.floor(random()*6)];spectators.push({x:axis==='z'?along:out,y:i*rise+.83,z:axis==='z'?out:along,col,phase:random()*6.28,dir:axis==='z'?(side>0?Math.PI:0):side>0?-Math.PI/2:Math.PI/2})}
   }tier.receiveShadow=true;scene.add(tier);standGroups.push(tier);
-  const outer=side*(start+rows*step);box(axis==='z'?span:1.2,rows*rise+1,axis==='z'?1.2:span,axis==='z'?0:outer,rows*rise*.5,axis==='z'?outer:0,concrete,true);
+  const outer=side*(start+rows*step);const wall=box(axis==='z'?span:1.2,rows*rise+1,axis==='z'?1.2:span,axis==='z'?0:outer,rows*rise*.5,axis==='z'?outer:0,concrete,true);occluders.push({mesh:wall,axis,side,start:Math.abs(outer)-1,h:rows*rise+1});
   // Roof positioned on the outer portion, not above playable grass.
-  if(s.roof&&detail.roof&&(axis==='z'||s.closed)){const depth=rows*step*.67,mid=side*(start+rows*step-depth*.5),h=rows*rise+4.4;box(axis==='z'?span+2:depth,.45,axis==='z'?depth:span+2,axis==='z'?0:mid,h,axis==='z'?mid:0,roofMat,true);
+  if(s.roof&&detail.roof&&(axis==='z'||s.closed)){const depth=rows*step*.67,mid=side*(start+rows*step-depth*.5),h=rows*rise+4.4;const roof=box(axis==='z'?span+2:depth,.45,axis==='z'?depth:span+2,axis==='z'?0:mid,h,axis==='z'?mid:0,roofMat,true);occluders.push({mesh:roof,axis,side,start,h:h+12});
    const posts=Math.ceil(span/16);for(let i=0;i<posts;i++){const along=-span/2+4+i*(span-8)/Math.max(1,posts-1);box(.35,h,.35,axis==='z'?along:outer,h/2,axis==='z'?outer:along,steel,true)}}
  }
  if(s.closed){for(const x of [-1,1])for(const z of [-1,1]){const xx=x*(52.5+s.offset+s.ends*.56),zz=z*(34+s.offset+s.rows*.56);box(s.ends*1.12,s.rows*.65+1,s.rows*1.12,xx,s.rows*.325,zz,concrete,true);if(detail.roof)box(s.ends*1.15,.45,s.rows*.9,xx,s.rows*.65+4.4,zz,roofMat,true)}}
@@ -61,12 +61,12 @@ export function createStadium(T,scene,quality,stadium,time,cfg){
  for(const x of [-52.5,52.5])for(const z of [-34,34]){box(.045,1.5,.045,x,.75,z,pole);const f=new T.Mesh(new T.PlaneGeometry(.45,.32,5,2),flagmat);f.position.set(x+.225,1.3,z);scene.add(f);flags.push({mesh:f,base:Array.from(f.geometry.attributes.position.array)})}
  for(const x of [-13,13]){box(8,.17,2.1,x,2.1,-38.5,glass);box(8,1.8,.12,x,.9,-39.55,glass);for(let j=0;j<7;j++)box(.75,.55,.65,x-3+j, .37,-38.7,seat)}
  box(6,3,.8,0,1.5,-(34+s.offset+s.rows*1.12+.6),steel);box(4.5,2.5,.85,0,1.25,-(34+s.offset+s.rows*1.12),mat(0x121d22));
- for(const side of [-1,1]){const f=new T.Mesh(new T.PlaneGeometry(9,1.15),new T.MeshBasicMaterial({map:led,side:T.DoubleSide}));f.position.set(side*21,s.rows*.35+1,-(34+s.offset+2));scene.add(f)}
+ for(const side of [-1,1]){const f=new T.Mesh(new T.PlaneGeometry(9,1.15),new T.MeshBasicMaterial({map:led,side:T.DoubleSide}));f.position.set(side*21,s.rows*.35+1,-(34+s.offset+2));scene.add(f);for(let j=0;j<3;j++){const x=side*20+j*3,z=-(34+s.offset+4),h=2.2+s.rows*.35;box(.055,2.4,.055,x,h,z,pole);const fanFlag=new T.Mesh(new T.PlaneGeometry(1.25,.78,6,3),flagmat);fanFlag.position.set(x+.625,h+.8,z);scene.add(fanFlag);flags.push({mesh:fanFlag,base:Array.from(fanFlag.geometry.attributes.position.array)})}}
  const lightPanel=new T.MeshBasicMaterial({color:chosen.time==='night'?0xe0edff:0xc4d0d5});
  for(const x of [-62,62])for(const z of [-45,45]){const h=s.closed?25:s.roof?20:15;box(.46,h,.46,x,h/2,z,steel,true);box(5.2,1.2,.7,x,h,z,steel);box(4.8,.83,.76,x,h,z,lightPanel);if(t.flood>.1){const light=new T.DirectionalLight(0xdbe8ff,t.flood*.31);light.position.set(x,h,z);scene.add(light)}}
  const hemi=new T.HemisphereLight(t.hemi,t.ground,t.ambient);scene.add(hemi);
  const sun=new T.DirectionalLight(t.sun,t.intensity);sun.position.set(...t.pos);scene.add(sun);sun.castShadow=cfg.shadow>0;sun.shadow.mapSize.set(cfg.shadow||512,cfg.shadow||512);Object.assign(sun.shadow.camera,{left:-75,right:75,top:65,bottom:-65,near:1,far:180});sun.shadow.bias=-.0002;sun.shadow.normalBias=.035;
  let last=-Infinity,mood=.2;
- function update(m,elapsed,dt){mood+=(crowdMood(m)-mood)*Math.min(1,dt*3);if(elapsed-last>=1/detail.rate){last=elapsed;crowdUpdate(elapsed,mood);led.offset.x=(elapsed*.055)%1;for(const f of flags){const a=f.mesh.geometry.attributes.position;for(let i=0;i<a.count;i++){const x=f.base[i*3];a.setZ(i,Math.sin(elapsed*3+x*9)*.055*(x+.225)/.45)}a.needsUpdate=true}}}
+ function update(m,elapsed,dt,camera=null){for(const o of occluders)o.mesh.visible=!camera||camera.position[o.axis]*o.side<o.start-1||camera.position.y>o.h;mood+=(crowdMood(m)-mood)*Math.min(1,dt*3);if(elapsed-last>=1/detail.rate){last=elapsed;crowdUpdate(elapsed,mood);led.offset.x=(elapsed*.055)%1;for(const f of flags){const a=f.mesh.geometry.attributes.position;for(let i=0;i<a.count;i++){const x=f.base[i*3];a.setZ(i,Math.sin(elapsed*3+x*9)*.055*Math.max(0,x/f.mesh.geometry.parameters.width+.5))}a.needsUpdate=true}}}
  return {stadium:chosen.stadium,time:chosen.time,capacity:s.capacity,spectatorCount:spectators.length,body,heads,standGroups,flags,boards,sun,update};
 }

@@ -46,7 +46,7 @@ export async function mountMatch(root,cards,quality,exit,cameraMode='standard',o
   powerUI.hidden=!charge||cinema||paused||controlLayer.hidden;if(!powerUI.hidden){const pct=Math.round(charge.power*100);powerUI.querySelector('i').style.width=pct+'%';powerUI.querySelector('b').textContent=pct+'%'}
  }
  function loop(t){if(stopped)return;if(last===null)last=t;const dt=Math.min(.1,(t-last)/1000);last=t;
- if(!paused){if(presentation.kind){const before=presentation.kind;presentation.step(dt,skip);skip=false;acc=0;if(before!==presentation.kind){clear();lastPhase='';}}
+ if(!paused){if(presentation.kind){const before=presentation.kind;presentation.step(dt,skip);skip=false;acc=0;if(before!==presentation.kind){clear();lastPhase='';if(before==='intro')audio.sound('whistle');}}
  else if(!m.finished){acc+=dt;while(acc>=1/60){const phase=m.phase;m.step(1/60,input());audio.update(m,1/60);acc-=1/60;presentation.observe(m);if(presentation.kind){clear();acc=0;break}if(phase!==m.phase){clear();sync();phaseUI(t)}}}
  if(presentation.kind)audio.update({...m,phase:presentation.kind},dt);
  sync();phaseUI(t);visual.draw(presentation.view(m),dt,t);score.textContent='LEG '+m.score.join(' : ')+' CPU';clock.textContent=m.minutes+'′ | H'+m.half;event.textContent=m.event}

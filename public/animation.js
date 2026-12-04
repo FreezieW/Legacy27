@@ -53,7 +53,7 @@ export function poseFor(p,m){
   else if(clip.defense){pose.hip[1]=-.7*w;pose.knee[1]=.3*w;pose.lean+=.17*w;pose.armZ=[-.42,.42]}
   if(clip.keeper){const dive=ev.kind!=='catch';pose.drop=dive?.55*w:.12*w;pose.roll=dive?side*1.14*w:0;pose.lift+=ev.kind==='diveHigh'?.42*w:0;pose.arm=[-1.7*w,-1.7*w];pose.armZ=dive?[-.9*w,.9*w]:[-.3,.3];pose.elbow=[-.45,-.45]}
  }}
- if(m.restart?.wall?.includes(p.id)&&m.restart.wallJump!==undefined){const t=m.phaseTime-m.restart.wallJump;if(t>=0&&t<.65){pose.lift+=Math.sin(t/.65*Math.PI)*.52;pose.knee=[.35,.35];pose.arm=[-.25,-.25]}}
+ const wall=m.restart||m.setFlight;if(wall?.wall?.includes(p.id)&&wall.wallJump!==undefined){const t=(m.restart?m.phaseTime:wall.releaseAt+m.time-wall.start)-wall.wallJump;if(t>=0&&t<.65){pose.lift+=Math.sin(t/.65*Math.PI)*.52;pose.knee=[.35,.35];pose.arm=[-.25,-.25]}}
  if(m.phase==='throw'&&m.restart?.taker===p.id){pose.arm=[-2.75,-2.75];pose.elbow=[-.35,-.35]}
  if(m.phase==='celebration'&&m.goal&&p.t===m.goal.team){const g=m.goal,t=m.phaseTime,scorer=p.id===g.scorer,near=Math.hypot(p.x-m.players[g.scorer].x,p.y-m.players[g.scorer].y)<4;if(scorer||near){const v=scorer?g.celebration:4,w=clamp(t*5,0,1)*clamp((4-t)*5,0,1);if(v===0){pose.armZ=[-1.5*w,1.5*w];pose.arm=[0,0];pose.elbow=[0,0]}if(v===1){pose.armZ=[-2.4*w,2.4*w];pose.elbow=[-.9+Math.sin(t*7)*.4,-.9+Math.cos(t*7)*.4]}if(v===2){pose.lift+=Math.max(0,Math.sin(t*6))*.45*w;pose.armZ=[-2.2*w,2.2*w];pose.knee=[.5*w,.5*w]}if(v===3){pose.drop=.57*w;pose.hip=[.62*w,.62*w];pose.knee=[1.55*w,1.55*w];pose.lean=-.3*w;pose.armZ=[-1.3*w,1.3*w]}if(v===4){pose.armZ=[-1.2*w,1.2*w];pose.arm=[-.45*w,-.45*w];pose.elbow=[-.5*w,-.5*w]}}}
  return pose;

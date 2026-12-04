@@ -33,7 +33,7 @@ export function boundary(prev,b,lastTeam){
  if(lastTeam===defending)return {kind:'corner',team:1-defending,x:h.sign<0?.3:W-.3,y:y<H/2?.3:H-.3};
  return {kind:'goalKick',team:defending,x:h.sign<0?5.5:W-5.5,y:y<H/2?H/2-6:H/2+6};
 }
-export function snapshot(m){return {time:m.time,half:m.half,active:m.active,ball:{...m.ball},players:m.players.map(p=>({id:p.id,t:p.t,n:p.n,x:p.x,y:p.y,sentOff:p.sentOff,yellow:p.yellow,anim:copyMotion(p.anim)})),score:[...m.score],throwMotion:m.throwMotion?{...m.throwMotion}:null}}
+export function snapshot(m){return {time:m.time,half:m.half,active:m.active,ball:{...m.ball},players:m.players.map(p=>({id:p.id,t:p.t,n:p.n,x:p.x,y:p.y,sentOff:p.sentOff,yellow:p.yellow,originalNumber:p.originalNumber,anim:copyMotion(p.anim)})),score:[...m.score],throwMotion:m.throwMotion?{...m.throwMotion}:null}}
 export class ReplayBuffer{
  constructor(capacity=300){this.frames=new Array(capacity);this.capacity=capacity;this.count=0;this.cursor=0}
  push(frame){const last=(this.cursor-1+this.capacity)%this.capacity;if(this.count&&this.frames[last].time===frame.time){this.frames[last]=frame;return}this.frames[this.cursor]=frame;this.cursor=(this.cursor+1)%this.capacity;this.count=Math.min(this.count+1,this.capacity)}

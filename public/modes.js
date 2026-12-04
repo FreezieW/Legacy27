@@ -7,7 +7,7 @@ export const FORMATIONS={
  '4-3-2-1':{positions:['GK','LB','CB','CB','RB','CM','CM','CM','CF','ST','CF'],xy:[[5,34],[20,10],[18,26],[18,42],[20,58],[40,19],[40,49],[42,34],[64,23],[74,34],[64,45]]},
  '4-2-2-2':{positions:['GK','LB','CB','CB','RB','CDM','CDM','ST','CAM','ST','CAM'],xy:[[5,34],[20,10],[18,26],[18,42],[20,58],[34,24],[34,44],[71,45],[55,17],[71,23],[55,51]]}
 };
-export const CONFIG={qualification:1250,playoffMatches:10,playoffWins:4,finalMatches:20,rivalsWeekly:[3,7],draftMax:4,battleRounds:4,battleGames:17};
+export const CONFIG={qualification:1250,playoffMatches:10,playoffWins:4,finalMatches:20,rivalsWeekly:[3,7],rivalsStages:5,rivalsCheckpoint:2,rivalsWinStreak:3,rivalsQualificationWin:100,rivalsQualificationDraw:35,rivalsQualificationLoss:15,championsRanks:[2,5,8,11,14,17,20],draftMax:4,battleRounds:4,battleGames:17};
 export const DIFF=['amateur','semiPro','professional','worldClass','legendary'];
 export const RANKS=[['Bronze 3',0],['Bronze 2',500],['Bronze 1',1000],['Silber 3',1800],['Silber 2',2800],['Silber 1',4000],['Gold 3',5500],['Gold 2',7500],['Gold 1',10000],['Elite 3',13000],['Elite 2',16500],['Elite 1',21000]];
 export function week(now=Date.now()){const d=new Date(now);d.setUTCHours(0,0,0,0);d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));return d.toISOString().slice(0,10)}
@@ -26,6 +26,6 @@ export function teamChemistry(cards,formation='4-3-3'){if(cards.slice(0,11).some
 export function draftOffers(d){const index=d.picks.length,pos=FORMATIONS[d.formation].positions[d.order[index]]||['GK','CB','CM','ST','RW','LB','CAM','CB','CDM','LW','RB','ST'][index-11]||'CM';return Array.from({length:5},(_,i)=>generatedCard('draft:'+d.seed+':'+index+':'+i,pos,82,12))}
 export function draftOrder(){return [9,0,1,2,3,4,5,6,7,8,10,...Array.from({length:12},(_,i)=>i+11)]}
 export function draftCards(d){const cards=Array(23).fill(null);d.picks.forEach((c,i)=>cards[d.order[i]]=c);return cards}
-export function defaults(username){return {name:username,formation:'4-3-3',coins:0,xp:0,level:1,battle:{week:week(),round:0,played:[],points:0,matches:0},draft:null,rivals:{division:10,stage:0,weeklyWins:0,qualification:0},champions:{phase:'qualification',wins:0,losses:0},ticket:null}}
+export function defaults(username){return {name:username,formation:'4-3-3',coins:0,xp:0,level:1,battle:{week:week(),round:0,played:[],points:0,matches:0},draft:null,history:[],rivals:{division:10,stage:0,checkpoint:0,streak:0,weeklyWins:0,qualification:0},champions:{phase:'qualification',wins:0,losses:0},ticket:null}}
 export function normalize(state,username,now=Date.now()){const p=structuredClone({...defaults(username),...state});if(p.battle.week!==week(now))p.battle={week:week(now),round:0,played:[],points:0,matches:0};if(p.ticket&&p.ticket.expires<now){if(p.ticket.mode==='draft'&&p.draft)p.draft.ended=true;p.ticket=null;}return p}
 export function publicState(p){const {ticket,...state}=p;return {...state,activeMatch:ticket?{id:ticket.id,mode:ticket.mode}:null}}

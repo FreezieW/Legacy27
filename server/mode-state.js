@@ -12,10 +12,10 @@ export function action(state,username,data,now=Date.now(),uuid=randomUUID){
   let enemy;if(data.mode==='battles'){const i=data.index;if(!Number.isInteger(i)||i<0||i>4||p.battle.played.includes(i)||p.battle.matches>=CONFIG.battleGames)throw bad('Gegner nicht verfügbar');enemy=opponent(p.battle.week,i===4?0:p.battle.round,i)}
   else if(data.mode==='draft'){if(!p.draft?.slots||p.draft.ended)throw bad('Draft nicht bereit');enemy=opponent(p.draft.seed,p.draft.wins,Math.min(4,p.draft.wins+1))}
   else {if(!Number.isInteger(data.index)||data.index<0||data.index>4)throw bad('Gegner ungültig');enemy=opponent(week(now),0,data.index)}
-  p.ticket={id:uuid(),mode:data.mode,index:data.index,difficulty:data.difficulty,started:now,expires:now+1800000,week:p.battle.week,round:p.battle.round};return {state:p,response:{...publicState(p),enemy,ticketId:p.ticket.id}}
+  p.ticket={id:uuid(),mode:data.mode,index:data.index,difficulty:data.difficulty,started:now,expires:now+1800000,enemyId:enemy.id,enemyName:enemy.name,week:p.battle.week,round:p.battle.round};return {state:p,response:{...publicState(p),enemy,ticketId:p.ticket.id}}
  }else if(a==='finish'||a==='cancel'){const t=p.ticket;if(!t||t.id!==data.id)throw bad('Spiel bereits beendet oder ungültig');if(a==='finish'){if(!Array.isArray(data.score)||data.score.length!==2||data.score.some(x=>!Number.isInteger(x)||x<0||x>99)||now-t.started<180000)throw bad('Ungültiges Spielergebnis');const score=data.score;
-   if(t.mode==='battles'){if(t.week!==p.battle.week||t.round!==p.battle.round)throw bad('Wettbewerbsrunde abgelaufen. Spiel bitte abbrechen.');p.battle.points+=points(score,t.difficulty);p.battle.matches++;p.battle.played.push(t.index)}
-   if(t.mode==='draft'){if(score[0]>score[1])p.draft.wins++;else p.draft.ended=true;if(p.draft.wins>=CONFIG.draftMax)p.draft.ended=true}
+   let earned=0;if(t.mode==='battles'){if(t.week!==p.battle.week||t.round!==p.battle.round)throw bad('Wettbewerbsrunde abgelaufen. Spiel bitte abbrechen.');earned=points(score,t.difficulty);p.battle.points+=earned;p.battle.matches++;p.battle.played.push(t.index)}
+   if(t.mode==='draft'){if(score[0]>score[1])p.draft.wins++;else p.draft.ended=true;if(p.draft.wins>=CONFIG.draftMax)p.draft.ended=true}p.history=[{mode:t.mode,score:[...score],difficulty:t.difficulty,opponent:t.enemyName||'KI',points:earned,at:new Date(now).toISOString(),verified:false},...(p.history||[])].slice(0,50);
   }else if(t.mode==='draft')p.draft.ended=true;p.ticket=null
  }else throw bad('Unbekannte Aktion');
  return {state:p,response:publicState(p)}

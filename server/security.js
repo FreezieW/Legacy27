@@ -1,0 +1,5 @@
+import {randomBytes,scrypt as raw,timingSafeEqual,createHash} from 'node:crypto';import {promisify} from 'node:util';
+const scrypt=promisify(raw);export const hashToken=t=>createHash('sha256').update(t).digest('hex');export const newToken=()=>randomBytes(32).toString('hex');
+export async function hashPassword(p){const salt=randomBytes(16).toString('hex');return salt+':'+(await scrypt(p,salt,64)).toString('hex');}
+export async function verifyPassword(p,h){const [salt,hex]=h.split(':');const a=Buffer.from(hex,'hex'),b=await scrypt(p,salt,64);return a.length===b.length&&timingSafeEqual(a,b);}
+export function credentials(v){if(typeof v?.username!=='string'||! /^[a-zA-Z0-9_]{3,24}$/.test(v.username)||typeof v.password!=='string'||v.password.length<8||v.password.length>128)throw Object.assign(new Error('Benutzername: 3–24 Buchstaben/Ziffern/_. Passwort: 8–128 Zeichen.'),{status:400});return {username:v.username,password:v.password};}

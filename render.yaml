@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: Legacy27
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: Legacy27-db
+          property: connectionString
+databases:
+  - name: Legacy27-db
+    databaseName: legacy27_db
+    user: legacy27_db_user
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: "17"

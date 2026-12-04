@@ -1,0 +1,3 @@
+import {database} from './db.js';import {application} from './app.js';
+const db=database(process.env.DATABASE_URL);let attempt=0;while(true){try{await db.init();break}catch(e){console.error('Database startup failed:',e.code||e.message);await new Promise(r=>setTimeout(r,Math.min(30000,1000*2**Math.min(attempt++,5))));}}
+const server=application(db,{secure:process.env.NODE_ENV==='production'||process.env.RENDER==='true'});server.listen(Number(process.env.PORT)||3000,'0.0.0.0',()=>console.log('Legacy27 listening'));for(const signal of ['SIGTERM','SIGINT'])process.on(signal,()=>{server.close(()=>db.pool.end().finally(()=>process.exit(0)));setTimeout(()=>process.exit(1),10000).unref();});

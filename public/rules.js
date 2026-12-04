@@ -36,12 +36,12 @@ export function boundary(prev,b,lastTeam){
 export function snapshot(m){return {time:m.time,half:m.half,active:m.active,ball:{...m.ball},players:m.players.map(p=>({id:p.id,t:p.t,n:p.n,x:p.x,y:p.y,anim:copyMotion(p.anim)})),score:[...m.score],throwMotion:m.throwMotion?{...m.throwMotion}:null}}
 export class ReplayBuffer{
  constructor(capacity=300){this.frames=new Array(capacity);this.capacity=capacity;this.count=0;this.cursor=0}
- push(frame){this.frames[this.cursor]=frame;this.cursor=(this.cursor+1)%this.capacity;this.count=Math.min(this.count+1,this.capacity)}
+ push(frame){const last=(this.cursor-1+this.capacity)%this.capacity;if(this.count&&this.frames[last].time===frame.time){this.frames[last]=frame;return}this.frames[this.cursor]=frame;this.cursor=(this.cursor+1)%this.capacity;this.count=Math.min(this.count+1,this.capacity)}
  take(){return Array.from({length:this.count},(_,i)=>this.frames[(this.cursor-this.count+i+this.capacity)%this.capacity])}
  clear(){this.frames.fill(undefined);this.count=0;this.cursor=0}
 }
 export function sampleReplay(frames,t){
  if(!frames.length)return null;let hi=frames.findIndex(f=>f.time>=t);if(hi<0)return frames.at(-1);if(hi===0)return frames[0];
  const a=frames[hi-1],b=frames[hi],q=clamp((t-a.time)/Math.max(.000001,b.time-a.time),0,1),lerp=(x,y)=>x+(y-x)*q;
- return {...a,time:t,active:q<.5?a.active:b.active,ball:{...a.ball,x:lerp(a.ball.x,b.ball.x),y:lerp(a.ball.y,b.ball.y),z:lerp(a.ball.z,b.ball.z)},players:a.players.map((p,i)=>({...p,x:lerp(p.x,b.players[i].x),y:lerp(p.y,b.players[i].y),anim:interpolateMotion(p.anim,b.players[i].anim,q,t)}))};
+ return {...a,time:t,active:q<.5?a.active:b.active,ball:{...a.ball,x:lerp(a.ball.x,b.ball.x),y:lerp(a.ball.y,b.ball.y),z:lerp(a.ball.z,b.ball.z),owner:q<.5?a.ball.owner:b.ball.owner},players:a.players.map((p,i)=>({...p,x:lerp(p.x,b.players[i].x),y:lerp(p.y,b.players[i].y),anim:interpolateMotion(p.anim,b.players[i].anim,q,t)}))};
 }

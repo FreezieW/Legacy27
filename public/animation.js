@@ -15,7 +15,7 @@ export function bodyProfile(card,id=0){
 export const CLIPS=Object.freeze({
  shoot:{length:.52,leg:1.04,back:.54,lean:.18,arm:.45},power:{length:.66,leg:1.38,back:.72,lean:.36,arm:.75},finesse:{length:.60,leg:.87,back:.36,lean:.12,arm:.61,twist:.5},lob:{length:.50,leg:.71,back:.18,lean:-.18,arm:.35},low:{length:.42,leg:.79,back:.24,lean:.34,arm:.27},pass:{length:.34,leg:.56,back:.21,lean:.08,arm:.22,twist:.32},through:{length:.42,leg:.77,back:.32,lean:.14,arm:.35},highThrough:{length:.57,leg:1.03,back:.45,lean:-.12,arm:.55},cross:{length:.62,leg:1.12,back:.5,lean:-.08,arm:.64,twist:.43},header:{length:.5,head:true,lean:.45},volley:{length:.62,leg:1.6,back:.37,lean:-.35,arm:.9},goalKick:{length:.65,leg:1.32,back:.6,lean:.2,arm:.65},keeperThrow:{length:.48,throw:true},throw:{length:.55,throw:true},tackle:{length:.45,defense:true},slide:{length:.95,defense:true},intercept:{length:.35,defense:true},block:{length:.48,defense:true},duel:{length:.40,defense:true},catch:{length:.65,keeper:true},diveLow:{length:1.0,keeper:true},diveHigh:{length:1.15,keeper:true},parry:{length:1.0,keeper:true}
 });
-export function newMotion(p){return {heading:p.t?-Math.PI/2:Math.PI/2,pace:0,cycle:0,forward:0,lateral:0,action:null}}
+export function newMotion(p){return {heading:p.t?-Math.PI/2:Math.PI/2,pace:0,cycle:0,forward:0,lateral:0,windup:0,action:null}}
 export function markAction(m,p,kind,x=m.ball.x,y=m.ball.y,z=m.ball.z){
  const clip=CLIPS[kind];if(!clip)return;const a=p.anim||(p.anim=newMotion(p));const dx=x-p.x,dy=y-p.y;
  const heading=Math.hypot(dx,dy)>.03?Math.atan2(dx,dy):a.heading;
@@ -23,7 +23,7 @@ export function markAction(m,p,kind,x=m.ball.x,y=m.ball.y,z=m.ball.z){
 }
 export function updateMotion(m,before,dt){
  for(const p of m.players){const a=p.anim||(p.anim=newMotion(p)),old=before[p.id],dx=p.x-old.x,dy=p.y-old.y,d=Math.hypot(dx,dy),teleport=d>Math.max(3,dt*15),speed=teleport?0:d/Math.max(dt,.001);
-  const alpha=1-Math.exp(-dt*13);a.pace=lerp(a.pace,speed,alpha);
+  const alpha=1-Math.exp(-dt*13);a.pace=lerp(a.pace,speed,alpha);a.windup=lerp(a.windup||0,m.ball.owner===p.id&&m.active===p.id?m.windup||0:0,1-Math.exp(-dt*18));
   if(!teleport&&d>.001){const move=Math.atan2(dx,dy),defending=p.n===0||m.controlsMode()==='defense'&&p.id===m.active&&m.ball.owner!==p.id;const desired=defending?Math.atan2(m.ball.x-p.x,m.ball.y-p.y):move;
    a.heading+=angleDelta(a.heading,desired)*(1-Math.exp(-dt*14));a.forward=lerp(a.forward,Math.cos(angleDelta(a.heading,move)),alpha);a.lateral=lerp(a.lateral,Math.sin(angleDelta(a.heading,move)),alpha);a.cycle+=d/(.44+clamp(speed/9,0,1)*.52)*Math.PI;
   }else{a.forward=lerp(a.forward,0,alpha);a.lateral=lerp(a.lateral,0,alpha)}
@@ -34,14 +34,16 @@ export function updateMotion(m,before,dt){
 export function copyMotion(a){return a?{...a,action:a.action?{...a.action,contact:{...a.action.contact}}:null}:null}
 export function interpolateMotion(a,b,q,time){
  if(!a||!b)return copyMotion(a||b);const action=b.action&&b.action.start<=time?b.action:a.action;
- return {heading:a.heading+angleDelta(a.heading,b.heading)*q,pace:lerp(a.pace,b.pace,q),cycle:lerp(a.cycle,b.cycle,q),forward:lerp(a.forward,b.forward,q),lateral:lerp(a.lateral,b.lateral,q),action:action?{...action,contact:{...action.contact}}:null};
+ return {heading:a.heading+angleDelta(a.heading,b.heading)*q,pace:lerp(a.pace,b.pace,q),cycle:lerp(a.cycle,b.cycle,q),forward:lerp(a.forward,b.forward,q),lateral:lerp(a.lateral,b.lateral,q),windup:lerp(a.windup||0,b.windup||0,q),action:action?{...action,contact:{...action.contact}}:null};
 }
 export function poseFor(p,m){
  const a=p.anim||newMotion(p),speed=clamp(a.pace,0,10),amp=clamp(speed/7.8,0,1)*.88,phase=a.cycle,own=m.ball.owner===p.id;
  const wave=Math.sin(phase),stride=own?.74:1,reverse=a.forward<-.15?-1:1;
  const pose={heading:a.heading,lean:clamp(speed*.026,0,.24)*reverse,roll:a.lateral*.11,twist:0,lift:Math.abs(Math.cos(phase))*amp*.045,drop:0,hip:[wave*amp*stride*reverse,-wave*amp*stride*reverse],hipZ:[-.04+a.lateral*.22,.04+a.lateral*.22],knee:[Math.max(0,-wave)*amp*.95,Math.max(0,wave)*amp*.95],ankle:[-.15*wave,.15*wave],arm:[-wave*amp*.72,wave*amp*.72],armZ:[-.16,.16],elbow:[-.35-Math.max(0,wave)*.36,-.35-Math.max(0,-wave)*.36],neck:0};
  if(speed<.35){pose.lift=Math.sin(m.time*2+p.id)*.006;pose.arm=[-.04,-.04];pose.hip=[0,0];pose.knee=[.06,.06]}
+ if(p.n===0&&own){pose.arm=[-.95,-.95];pose.elbow=[-1.25,-1.25];pose.armZ=[-.12,.12]}
  if(p.n===0&&!own){pose.drop=.08;pose.hip=pose.hip.map(v=>v+.16);pose.knee=pose.knee.map(v=>v+.32);pose.arm=[-.25,-.25];pose.armZ=[-.42,.42];pose.elbow=[-.63,-.63]}
+ if(own&&a.windup>.01){pose.hip[1]+=.42*a.windup;pose.knee[1]+=.5*a.windup;pose.armZ[0]-=.28*a.windup;pose.lean-=.14*a.windup}
  const ev=a.action;if(ev){const age=m.time-ev.start,clip=CLIPS[ev.kind];if(clip&&age>=0&&age<=clip.length){const t=clamp(age/clip.length,0,1),w=(1-t)*(1-t),recover=Math.sin(t*Math.PI),side=ev.side||1;
   pose.heading=a.heading+angleDelta(a.heading,ev.heading)*w;
   if(clip.leg){pose.hip[1]=lerp(pose.hip[1],-clip.leg*(1-t)+clip.back*recover,w);pose.knee[1]=lerp(pose.knee[1],.10+recover*.62,w);pose.ankle[1]=clip.twist?-.35*w:.18*w;pose.hipZ[1]=(clip.twist||0)*w;pose.lean+=clip.lean*w;pose.twist=(clip.twist||0)*w;pose.arm[0]=-clip.arm*w;pose.armZ[0]=-.16-clip.arm*w}

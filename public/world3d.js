@@ -1,3 +1,4 @@
+import {bodyProfile,poseFor} from './animation.js';
 // Three.js scene construction. No DOM, WebGL context or simulation writes.
 import {GRAPHICS} from './camera.js';
 export function createWorld(T,quality='high'){
@@ -49,35 +50,71 @@ export function createWorld(T,quality='high'){
  const ring=mesh(new T.RingGeometry(.48,.57,32),new T.MeshBasicMaterial({color:0xe2ff55,side:T.DoubleSide,depthWrite:false}),0,.032,0);ring.rotation.x=-Math.PI/2;
  return {scene,ball,ballShadow,ring,cfg,sun};
 }
-// Batched articulated humanoids: shared geometry, per-instance team/skin colors,
-// joint transforms. Future rigged GLTF models can implement the same update API.
-export function createPlayers(T,world){
- const {scene,cfg}=world,mat=new T.MeshStandardMaterial({roughness:.82,vertexColors:false}),seg=cfg.segments;
- const batches={};const spec={
- torso:[new T.CylinderGeometry(.235,.17,.48,seg),22],shorts:[new T.BoxGeometry(.37,.23,.26),22],head:[new T.SphereGeometry(.125,seg,seg),22],hair:[new T.SphereGeometry(.127,seg,seg,0,Math.PI*2,0,Math.PI*.48),22],
- upperArm:[new T.CylinderGeometry(.075,.067,.25,seg),44],forearm:[new T.CylinderGeometry(.06,.046,.24,seg),44],hand:[new T.SphereGeometry(.054,seg,seg),44],
- thigh:[new T.CylinderGeometry(.095,.078,.35,seg),44],shin:[new T.CylinderGeometry(.075,.055,.34,seg),44],shoe:[new T.BoxGeometry(.135,.09,.235),44]
+// Original articulated bone rigs with shared instanced mesh parts.
+// No external models or licenses required. Geometry resolution follows graphics tier.
+export function createPlayers(T,world,cards=[]){
+ const {scene,cfg}=world,seg=Math.max(6,cfg.segments),batches={},roots=[];
+ const mat=new T.MeshStandardMaterial({roughness:.83});
+ const clothMat=new T.MeshStandardMaterial({roughness:.94});
+ const uv=new Uint8Array(32*32*4);for(let y=0;y<32;y++)for(let x=0;x<32;x++){const i=(y*32+x)*4,v=242-((x+y)%3===0?10:0);uv[i]=uv[i+1]=uv[i+2]=v;uv[i+3]=255}const tex=new T.DataTexture(uv,32,32,T.RGBAFormat);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.magFilter=T.LinearFilter;tex.needsUpdate=true;clothMat.map=tex;
+ const sphere=(x,y,z,segments=seg)=>new T.SphereGeometry(1,segments,Math.max(5,Math.round(segments*.72))).scale(x,y,z);
+ const lathe=(points,depth=1)=>new T.LatheGeometry(points.map(([r,y])=>new T.Vector2(r,y)),seg).scale(1,1,depth);
+ const spec={
+ torso:[lathe([[.13,-.25],[.18,-.21],[.19,-.10],[.235,.11],[.23,.20],[.145,.25]],.65),22,clothMat],
+ shorts:[lathe([[.13,-.12],[.19,-.095],[.20,.04],[.18,.12]],.72),22,clothMat],
+ neck:[sphere(.07,.105,.07),22],head:[sphere(.112,.147,.105),22],hair:[new T.SphereGeometry(1,seg,Math.max(5,seg),0,Math.PI*2,0,Math.PI*.56).scale(.116,.149,.111),22],
+ nose:[sphere(.026,.036,.036,6),22],ear:[sphere(.027,.047,.021,6),44],eye:[sphere(.021,.012,.008,6),44],brow:[sphere(.027,.007,.008,6),44],mouth:[sphere(.037,.006,.007,6),22],
+ sleeve:[lathe([[.079,-.115],[.083,-.07],[.087,.06],[.067,.105]]),44,clothMat],
+ upperArm:[lathe([[.065,-.125],[.074,-.07],[.073,.055],[.058,.125]]),44],
+ forearm:[lathe([[.044,-.12],[.057,-.045],[.064,.04],[.057,.12]]),44],
+ hand:[sphere(.047,.079,.03),44],thumb:[sphere(.018,.04,.019,6),44],
+ thigh:[lathe([[.076,-.18],[.088,-.12],[.108,.06],[.095,.18]],1.05),44,clothMat],
+ knee:[sphere(.077,.085,.078),44],calf:[lathe([[.052,-.175],[.071,-.08],[.083,.015],[.071,.175]]),44,clothMat],
+ cuff:[new T.CylinderGeometry(.076,.076,.035,seg),44,clothMat],
+ shoe:[sphere(.072,.048,.147),44],sole:[sphere(.073,.017,.15),44],lace:[new T.BoxGeometry(.061,.009,.058),44],
+ collar:[new T.TorusGeometry(.079,.012,5,seg),22,clothMat],stripe:[new T.BoxGeometry(.12,.026,.008),44,clothMat],
+ glove:[sphere(.056,.085,.039),44]
  };
- for(const [k,[g,count]] of Object.entries(spec)){const b=new T.InstancedMesh(g,mat,count);b.instanceMatrix.setUsage(T.DynamicDrawUsage);b.castShadow=cfg.shadow>0&&['torso','head','thigh','shin'].includes(k);b.receiveShadow=cfg.shadow>0;b.frustumCulled=false;scene.add(b);batches[k]=b}
- const roots=[];const skin=[0xd9aa83,0x9a6549,0xe6b995,0x69432e,0xc58b60],jerseys=[0x31a7e8,0xe64b64],shorts=[0x163754,0x451b31],keepers=[0xe9c548,0x56d685];
- function obj(parent,x,y,z){const o=new T.Object3D();o.position.set(x,y,z);parent.add(o);return o}
- function part(root,k,index,parent,x,y,z,color){const o=obj(parent,x,y,z);batches[k].setColorAt(index,new T.Color(color));root.parts.push({k,index,o});return o}
+ const detail=new Set(['nose','ear','eye','brow','mouth','thumb','lace','stripe','collar']);
+ for(const [k,[g,count,material]] of Object.entries(spec)){const b=new T.InstancedMesh(g,material||mat,count);b.instanceMatrix.setUsage(T.DynamicDrawUsage);b.castShadow=cfg.shadow>0&&['torso','head','thigh','calf','shoe'].includes(k);b.receiveShadow=cfg.shadow>0;b.frustumCulled=false;scene.add(b);batches[k]=b}
+ const jersey=[0x31a7e8,0xe64b64],pants=[0x173b57,0x561f38],keepers=[0xe9c548,0x56d685],sock=[0x2d99ca,0xd64660];
+ const zero=new T.Matrix4().makeScale(0,0,0);
+ function bone(parent,x,y,z){const o=new T.Bone();o.position.set(x,y,z);parent.add(o);return o}
+ function part(r,k,index,parent,x,y,z,color,sx=1,sy=1,sz=1){const o=new T.Object3D();o.position.set(x,y,z);o.scale.set(sx,sy,sz);parent.add(o);batches[k].setColorAt(index,new T.Color(color));r.parts.push({k,index,o});return o}
  for(let i=0;i<22;i++){
-  const t=+(i>=11),n=i%11,root=new T.Group(),r={root,parts:[],legs:[],arms:[],phase:i*.7,angle:t?-Math.PI/2:Math.PI/2,lastX:null,lastZ:null};
-  scene.add(root);roots.push(r);const jersey=n===0?keepers[t]:jerseys[t],pants=n===0?0x24352c:shorts[t],tone=skin[i%skin.length];
-  part(r,'torso',i,root,0,1.27,0,jersey);part(r,'shorts',i,root,0,.92,0,pants);part(r,'head',i,root,0,1.68,0,tone);part(r,'hair',i,root,0,1.71,0,0x342820);
-  for(let j=0;j<2;j++){const s=j?1:-1,k=i*2+j,hip=obj(root,s*.11,.80,0),knee=obj(hip,0,-.37,0);part(r,'thigh',k,hip,0,-.17,0,pants);part(r,'shin',k,knee,0,-.17,0,jersey);part(r,'shoe',k,knee,0,-.385,.045,0x172327);r.legs.push({hip,knee});
-   const shoulder=obj(root,s*.28,1.45,0),elbow=obj(shoulder,0,-.25,0);shoulder.rotation.z=s*.16;part(r,'upperArm',k,shoulder,0,-.105,0,jersey);part(r,'forearm',k,elbow,0,-.11,0,tone);part(r,'hand',k,elbow,0,-.245,0,tone);r.arms.push({shoulder,elbow});}
+  const t=+(i>=11),n=i%11,b=bodyProfile(t===0?cards[n]:null,i),root=new T.Group();scene.add(root);root.scale.set(b.build*b.scale,b.scale,b.scale);
+  const pelvis=bone(root,0,.92,0),spine=bone(pelvis,0,.28,0),head=bone(spine,0,.46,0),r={root,pelvis,spine,head,parts:[],legs:[],arms:[],body:b};roots.push(r);
+  const shirt=n===0?keepers[t]:jersey[t],short=n===0?0x273b30:pants[t],socks=n===0?keepers[t]:sock[t];
+  part(r,'shorts',i,pelvis,0,0,0,short);part(r,'torso',i,spine,0,.07,0,shirt);part(r,'neck',i,head,0,-.125,0,b.skin);part(r,'head',i,head,0,.015,0,b.skin);
+  const hair=part(r,'hair',i,head,0,.025,0,b.hair,1,[.95,1.08,1.22,1.04][b.style],[1,1.04,.96,1.12][b.style]);hair.rotation.x=b.style===3?-.22:.05;
+  part(r,'nose',i,head,0,.01,.101,b.skin);part(r,'mouth',i,head,0,-.052,.098,0x683e36);
+  const collar=part(r,'collar',i,spine,0,.31,0,0xe8f1ec);collar.rotation.x=Math.PI/2;
+  for(let j=0;j<2;j++){const s=j?1:-1,k=i*2+j;
+   part(r,'ear',k,head,s*.109,0,0,b.skin);part(r,'eye',k,head,s*.044,.045,.099,0x252a29);part(r,'brow',k,head,s*.044,.063,.099,b.hair);
+   const hip=bone(pelvis,s*.102,-.10,0),knee=bone(hip,0,-.35,0),ankle=bone(knee,0,-.35,0);
+   part(r,'thigh',k,hip,0,-.175,0,short);part(r,'knee',k,knee,0,0,0,b.skin);part(r,'calf',k,knee,0,-.177,0,socks);part(r,'cuff',k,knee,0,-.055,0,0xe7ede7);part(r,'shoe',k,ankle,0,-.066,.045,0x20272a);part(r,'sole',k,ankle,0,-.094,.045,0xdce5de);part(r,'lace',k,ankle,0,-.024,.065,0xe0e7e2);r.legs.push({hip,knee,ankle});
+   const shoulder=bone(spine,s*.225,.23,0),elbow=bone(shoulder,0,-.26,0),wrist=bone(elbow,0,-.25,0);
+   part(r,'upperArm',k,shoulder,0,-.13,0,b.skin);part(r,'sleeve',k,shoulder,0,-.055,0,shirt);part(r,'forearm',k,elbow,0,-.125,0,b.skin);part(r,'hand',k,wrist,0,-.047,0,b.skin);const thumb=part(r,'thumb',k,wrist,-s*.039,-.012,.013,b.skin);thumb.rotation.z=s*.3;part(r,'glove',k,wrist,0,-.047,0,n===0?0xe9eeed:b.skin,n===0?1:0,n===0?1:0,n===0?1:0);
+   const stripe=part(r,'stripe',k,spine,s*.12,.22,.151,0xe7eae4);stripe.rotation.z=s*.11;r.arms.push({shoulder,elbow,wrist});
+  }
+  r.skeleton=new T.Skeleton([pelvis,spine,head,...r.legs.flatMap(l=>[l.hip,l.knee,l.ankle]),...r.arms.flatMap(a=>[a.shoulder,a.elbow,a.wrist])]);
  }
  for(const b of Object.values(batches))if(b.instanceColor)b.instanceColor.needsUpdate=true;
- function update(states,sign,dt,reset=false,match=null){
-  for(const p of states){const r=roots[p.id],x=(p.x-52.5)*sign,z=(p.y-34)*sign,dx=reset||r.lastX===null?0:x-r.lastX,dz=reset||r.lastZ===null?0:z-r.lastZ;const d=Math.hypot(dx,dz),speed=Math.min(10,d/Math.max(dt,.001));r.lastX=x;r.lastZ=z;
-   if(d>.003&&d<4){const target=Math.atan2(dx,dz),delta=Math.atan2(Math.sin(target-r.angle),Math.cos(target-r.angle));r.angle+=delta*(1-Math.exp(-18*dt))}else if(reset)r.angle=(p.t?-1:1)*sign*Math.PI/2;
-   const amp=d>4?0:Math.min(.62,speed*.085);r.phase+=dt*(4+speed*1.35);r.root.position.set(x,Math.abs(Math.sin(r.phase))*amp*.045,z);r.root.rotation.y=r.angle;
-   for(let j=0;j<2;j++){const wave=Math.sin(r.phase+j*Math.PI),leg=r.legs[j],arm=r.arms[j];leg.hip.rotation.x=wave*amp;leg.knee.rotation.x=Math.max(0,-wave)*amp*.85;arm.shoulder.rotation.z=(j?1:-1)*.16;arm.shoulder.rotation.x=-wave*amp*.9;arm.elbow.rotation.x=-.22-Math.max(0,wave)*amp*.35}
-   if(match?.phase==='celebration'&&match.goal&&p.t===match.goal.team){const g=match.goal,t=match.phaseTime,isScorer=p.id===g.scorer,near=Math.hypot(p.x-states[g.scorer].x,p.y-states[g.scorer].y)<4;if(isScorer||near){const variant=isScorer?g.celebration:1;for(let j=0;j<2;j++){const s=j?1:-1,arm=r.arms[j];if(variant===0){arm.shoulder.rotation.z=s*1.48;arm.shoulder.rotation.x=0;arm.elbow.rotation.x=0}else if(variant===1){arm.shoulder.rotation.z=s*2.35;arm.elbow.rotation.x=-.8+Math.sin(t*7+j)*.4}else if(variant===2){arm.shoulder.rotation.z=s*2.1;arm.elbow.rotation.x=-.45;r.root.position.y+=Math.max(0,Math.sin(t*5))*.42}else if(variant===3){arm.shoulder.rotation.z=s*.48;arm.shoulder.rotation.x=-1.05;arm.elbow.rotation.x=-1.25}else{arm.shoulder.rotation.z=s*(j?2.45:.5);arm.elbow.rotation.x=-.8}}}}
-   if((match?.phase==='throw'&&match.restart?.taker===p.id)||match?.throwMotion?.id===p.id){const release=match?.throwMotion?.id===p.id?match.throwMotion.time:0;const t=match.phaseTime||0;for(let j=0;j<2;j++){r.arms[j].shoulder.rotation.x=release>0?-2.65+Math.min(2.65,release*5.4):-2.75+Math.min(.6,t*.2);r.arms[j].elbow.rotation.x=-.35;r.arms[j].shoulder.rotation.z=(j?1:-1)*.18}}
-   r.root.updateMatrixWorld(true);for(const part of r.parts)batches[part.k].setMatrixAt(part.index,part.o.matrixWorld)
+ function update(states,sign,dt,reset=false,match=null,camera=null){
+  const m=match||{time:0,ball:{owner:null},players:states,phase:'play'};
+  for(const p of states){const r=roots[p.id],pose=poseFor(p,m),x=(p.x-52.5)*sign,z=(p.y-34)*sign;
+   r.root.position.set(x,0,z);r.root.rotation.y=pose.heading+(sign<0?Math.PI:0);
+   r.pelvis.position.y=.92+pose.lift-pose.drop;r.pelvis.rotation.set(pose.lean,pose.twist,pose.roll);r.spine.rotation.set(-pose.lean*.27,pose.twist*.35,-pose.roll*.24);r.head.rotation.x=pose.neck;
+   for(let j=0;j<2;j++){const leg=r.legs[j],arm=r.arms[j];leg.hip.rotation.set(pose.hip[j],0,pose.hipZ[j]);leg.knee.rotation.x=pose.knee[j];leg.ankle.rotation.x=pose.ankle[j];arm.shoulder.rotation.set(pose.arm[j],0,pose.armZ[j]);arm.elbow.rotation.x=pose.elbow[j]}
+   // Contact-frame IK: solve a two-bone sagittal leg pose against the recorded ball position.
+   const ev=p.anim?.action,age=ev?m.time-ev.start:Infinity;
+   if(ev&&age>=0&&age<.13&&['shoot','power','finesse','lob','low','pass','through','highThrough','cross','goalKick','volley'].includes(ev.kind)){
+    const blend=Math.max(0,1-age/.13),dist=Math.hypot(ev.contact.x-p.x,ev.contact.y-p.y)/r.body.scale,dy=(ev.contact.z-.11)/r.body.scale-(r.pelvis.position.y-.10),dz=Math.min(.68,dist-.07),len=Math.max(.08,Math.min(.699,Math.hypot(dy,dz))),theta=Math.atan2(dz,-dy),bend=2*Math.acos(Math.min(1,len/.7));
+    const leg=r.legs[1];leg.hip.rotation.x=leg.hip.rotation.x*(1-blend)+(-theta-bend*.5)*blend;leg.knee.rotation.x=leg.knee.rotation.x*(1-blend)+bend*blend;leg.ankle.rotation.x=-(leg.hip.rotation.x+leg.knee.rotation.x)*.5;
+   }
+   r.root.updateMatrixWorld(true);
+   const distance=camera?Math.hypot(camera.position.x-x,camera.position.y-1,camera.position.z-z):0,showDetail=seg>=8&&(distance<(seg>=14?48:32)||m.phase==='celebration'&&m.goal?.scorer===p.id);
+   for(const part of r.parts)batches[part.k].setMatrixAt(part.index,detail.has(part.k)&&!showDetail?zero:part.o.matrixWorld)
   }for(const b of Object.values(batches))b.instanceMatrix.needsUpdate=true;
  }
  return {roots,batches,update};

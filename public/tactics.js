@@ -28,7 +28,7 @@ export function switchRanking(m,recent=[]){
  const b=m.ball,owner=b.owner===null?null:m.players[b.owner],target=predictBall(m,.65),g=goal(0),def=m.controlsMode()==='defense';
  return m.players.filter(p=>p.t===0&&p.n!==0&&p.id!==m.active).map(p=>{
  const v=motion(p),a=skills(p),between=p.x<=target.x+1.5,behind=Math.max(0,p.x-target.x),d=dist(p,target),lane=lineDistance(p,target,g),towards=(target.x-p.x)*v.x+(target.y-p.y)*v.y;
- const score=def? (between?13:-12)-behind*1.1-d*.75-lane*.52+8*a.awareness+4*a.interceptions+clamp(towards/(d+1),-5,5)*.8+(p.n<8?3:0)-recent.indexOf(p.id)*0 : -d+.5*a.vision;
+ const score=def? (between?13:-12)-behind*1.1-d*.75-lane*.52+8*a.awareness+4*a.interceptions+clamp(towards/(d+1),-5,5)*.8+(p.n<8?3:0) : -d+.5*a.vision;
  return {id:p.id,score:score-(recent.includes(p.id)?25-3*recent.indexOf(p.id):0),between};
  }).sort((a,b)=>b.score-a.score||a.id-b.id);
 }
@@ -51,7 +51,7 @@ function planDefense(m,t,profile,field,targets){
  const line=clamp(ballP-14,6,42),mid=clamp(line+12,13,57),front=clamp(mid+14,25,76),shift=clamp((f.y-34)*.35,-10,10);
  // A single presser. Other players own lanes, goalside marks and cover.
  for(const p of field){const r=role(p),a=skills(p);let x,y,job='cover';
-  if(r==='CB'||r==='FB'){x=line+(r==='FB'&&wide?2:0);y=clamp(p.homeY+shift,5,63);const close=enemy.filter(q=>!assigned.has(q.id)&&Math.abs(q.y-y)<14&&progress(q.x,t)<line+12).sort((a,b)=>dist(a,{x:world(x,t),y})-dist(b,{x:world(x,t),y}))[0];if(close){assigned.add(close.id);const qp=progress(close.x,t);x=mix(x,clamp(qp-2.8,line-6,line+3),.45+.3*a.awareness);y=mix(y,close.y,.48+.22*profile.read);job='mark'}if(danger)x=clamp(x,4,ballP-1.6);}
+  if(r==='CB'||r==='FB'){x=line+(r==='FB'&&wide?2:0);y=clamp(p.homeY+shift,5,63);const close=enemy.filter(q=>!assigned.has(q.id)&&Math.abs(q.y-y)<14&&progress(q.x,t)<line+12).sort((a,b)=>dist(a,{x:world(x,t),y})-dist(b,{x:world(x,t),y}))[0];if(close){assigned.add(close.id);const qp=progress(close.x,t);x=mix(x,clamp(qp-2.8,line-6,line+3),.45+.3*a.awareness);y=mix(y,close.y,.48+.22*profile.read);job='mark'}if(danger)x=clamp(x,2,Math.max(2,ballP-1.6));}
   else if(['DM','CM','AM'].includes(r)){x=mid+(r==='DM'?-3:r==='AM'?5:0);y=clamp(p.homeY+shift*.7,6,62);const lanes=enemy.filter(q=>!assigned.has(q.id)&&progress(q.x,t)<ballP+9&&Math.abs(q.y-y)<18).sort((a,b)=>dist(a,{x:world(x,t),y})-dist(b,{x:world(x,t),y}));const q=lanes[0];if(q){assigned.add(q.id);const lane={x:mix(q.x,f.x,.28),y:mix(q.y,f.y,.28)};x=mix(x,clamp(progress(lane.x,t)-1.5,line+4,mid+7),.55);y=mix(y,lane.y,.7);job='lane'}if(danger)x=Math.min(x,line+13);}
   else{x=front+(r==='ST'?3:0);y=clamp(p.homeY+shift*.55,6,62);if(ballP<30)x=Math.min(x,ballP+14);}
   if(primary?.id===p.id){x=clamp(ballP-(danger?1.1:2.0),2,W-2);y=f.y;job='press'}
@@ -59,7 +59,7 @@ function planDefense(m,t,profile,field,targets){
  }
 }
 function planAttack(m,t,profile,field,targets){
- const b=m.ball,owner=b.owner===null?null:m.players[b.owner],ballP=progress(b.x,t),enemies=m.players.filter(q=>q.t!==t).sort((a,b)=>progress(b.x,t)-progress(a.x,t)),offside=progress(enemies[1]?.x??world(100,t),t),limit=Math.max(52,offside-1.7,ballP+.5),counter=m.ai?.transition[t]<2.2;
+ const b=m.ball,owner=b.owner===null?null:m.players[b.owner],ballP=progress(b.x,t),enemies=m.players.filter(q=>q.t!==t).sort((a,b)=>progress(b.x,t)-progress(a.x,t)),offside=progress(enemies[1]?.x??world(100,t),t),limit=Math.max(52,offside-1.7,ballP+.5),counter=m.ai?.owner===t&&m.ai?.transition[t]<2.2;
  for(const p of field){const r=role(p),a=skills(p);let x,y,job='support';const home=progress(p.homeX,t),side=p.homeY<34?-1:1;
   if(r==='CB'){x=clamp(ballP-32,15,51);y=34+side*9;job='rest'}
   else if(r==='FB'){const flank=owner&&Math.sign(owner.y-34)===side&&ballP>45;x=clamp(ballP-(flank?1:19),16,flank?limit:65);y=side<0?6:62;job=flank?'overlap':'rest'}
@@ -92,7 +92,7 @@ export function passTarget(m,p,kind,dir,requested=null){
  const through=kind==='through'||kind==='highThrough',high=kind==='cross'||kind==='highThrough',t=p.t,s=t?-1:1,a=skills(p),opps=m.players.filter(q=>q.t!==t);
  const mates=m.players.filter(q=>q.t===t&&q.id!==p.id&&q.n!==0),[dx,dy]=unit(...dir);
  const scored=mates.map(q=>{const [ux,uy]=unit(q.x-p.x,q.y-p.y),d=dist(q,p),f=(q.x-p.x)*s,v=motion(q),lead=through?clamp(d/24,.25,.95):.17;
- const tx=clamp(q.x+v.x*lead+(through?s*Math.max(1.8,Math.min(5,d*.13)):0),2,W-2),ty=clamp(q.y+v.y*lead,2,H-2),target={x:tx,y:ty};
+ const tx=clamp(q.x+(through?s*Math.max(1.8,v.x*s*lead+Math.min(5,d*.13)):v.x*lead),2,W-2),ty=clamp(q.y+v.y*lead,2,H-2),target={x:tx,y:ty};
  let clearance=12;for(const e of opps)clearance=Math.min(clearance,lineDistance(e,p,target));
  const score=(ux*dx+uy*dy)*26-d*.17+(through?f*.42:0)+space(q,opps)*.6+clearance*(high?.25:.75)*a.vision+(kind==='cross'&&Math.abs(q.y-34)<15?7:0)+(requested===q.id?100:0);
  return {q,tx,ty,score,clearance,d};

@@ -1,0 +1,22 @@
+// Canonical simulation remains unchanged. Rotate the presentation and input
+// together in half two so screen-right always means screen-right.
+export const GRAPHICS=Object.freeze({
+ low:{scale:.72,dpr:1,shadow:0,texture:64,segments:6,light:.9,antialias:false},
+ medium:{scale:.9,dpr:1.25,shadow:0,texture:128,segments:8,light:1,antialias:true},
+ high:{scale:1,dpr:1.6,shadow:1024,texture:256,segments:10,light:1.15,antialias:true},
+ ultra:{scale:1,dpr:2,shadow:2048,texture:512,segments:14,light:1.25,antialias:true}
+});
+export const CAMERAS=Object.freeze({standard:{height:24,back:30,fov:43},near:{height:19,back:23,fov:41},wide:{height:33,back:39,fov:45}});
+export const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+export const halfSign=half=>half===2?-1:1;
+export function fieldPoint(x,y,half){const s=halfSign(half);return {x:(x-52.5)*s,z:(y-34)*s}}
+export function screenInput(x,y,half){const s=halfSign(half);return {moveX:x*s,moveY:y*s}}
+export function settings(quality,camera){return {quality:Object.hasOwn(GRAPHICS,quality)?quality:'high',camera:Object.hasOwn(CAMERAS,camera)?camera:'standard'}}
+export function cameraTarget(m,preset='standard',aspect=16/9){
+ const c=CAMERAS[preset]||CAMERAS.standard,b=m.ball,p=m.players[m.active]||m.players[0],s=halfSign(m.half),a=fieldPoint(p.x,p.y,m.half);
+ const flight=b.owner===null?clamp(Math.hypot(b.vx,b.vy)/35,0,1):0,look=fieldPoint(clamp(b.x+b.vx*flight*.32,0,105),clamp(b.y+b.vy*flight*.32,0,68),m.half);
+ const separation=Math.hypot(look.x-a.x,look.z-a.z),zoom=1+clamp(separation/65,0,.25)+flight*.08+clamp((1.45-aspect)*.35,0,.25);
+ const x=clamp(look.x*.72+a.x*.28,-46,46),z=clamp(look.z*.72+a.z*.28,-27,27);
+ return {x,z,height:c.height*zoom,back:c.back*zoom,fov:c.fov,side:s};
+}
+export function smoothCamera(prev,next,dt){if(!prev||prev.side!==next.side)return {...next};const t=1-Math.exp(-5.4*clamp(dt,0,.1));return {side:next.side,...Object.fromEntries(['x','z','height','back','fov'].map(k=>[k,prev[k]+(next[k]-prev[k])*t]))}}

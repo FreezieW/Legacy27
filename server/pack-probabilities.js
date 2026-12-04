@@ -49,7 +49,7 @@ export function compile(id,now=Date.now(),availability=null){
   if(scale>0)specialOdds[type]=prob*scale;
  }
  const events=[...special];for(let i=0;i<mass.length;i++){if(mass[i]<-1e-10)throw Error('Inconsistent pack probabilities');const lo=pack.thresholds[i],hi=(pack.thresholds[i+1]??(capFor(pack.tier)+1))-1;const ratings=weightedRatings(pools.regular.rare,lo,hi,WEIGHT.regular);if(mass[i]>1e-12&&!ratings.length)throw Error('Missing regular rating band');for(const r of ratings)if(mass[i]>0)events.push({type:'regular',rating:r.rating,p:mass[i]*r.p,pool:pools.regular.rare.get(r.rating)})}
- let total=0;for(const event of events){total+=event.p;event.end=total}if(Math.abs(total-1)>1e-9)throw Error('Probability mass mismatch');events.at(-1).end=1;
+ let total=0;for(const event of events){total+=event.p;event.end=total;const min=pack.thresholds[0],max=Math.min(event.rating,capFor(pack.tier),pack.tier==='gold'?79:event.rating);event.fillers={};for(const kind of ['rare','common']){const map=pools.regular[kind];event.fillers[kind]=weightedRatings(map,min,max,WEIGHT.filler).map(r=>({...r,pool:map.get(r.rating)}))}}if(Math.abs(total-1)>1e-9)throw Error('Probability mass mismatch');events.at(-1).end=1;
  const displayed=pack.thresholds.map((rating,i)=>({rating,probability:events.filter(e=>e.rating>=rating).reduce((s,e)=>s+e.p,0),target:pack.odds[i]}));
  return {pack,events,displayed,specialOdds,version:VERSION}
 }
@@ -58,11 +58,14 @@ export const secureRandom=()=>randomInt(0,2**48-1)/(2**48-1);
 const cached=new Map();
 export function modelFor(id,now=Date.now()){const active=Object.entries(SPECIALS).filter(([,s])=>now>=s.start&&now<s.end).map(([k])=>k).join(','),key=id+':'+active;if(!cached.has(key))cached.set(key,compile(id,now));return cached.get(key)}
 export function packInfo(id,now=Date.now()){const {pack,displayed,specialOdds,version}=modelFor(id,now);return {...pack,description:pack.count+' Spieler · '+pack.rare+' selten · '+pack.tier,probabilities:displayed.map(x=>({rating:x.rating,probability:x.probability})),activeSpecials:Object.entries(specialOdds).map(([id,p])=>({id,label:SPECIALS[id].label,probability:p})),version}}
+// Same sampler used by real draws and simulations. Scratch array avoids
+// allocation in statistical tests; no account or database access.
+export function samplePack(model,random=secureRandom,out=[]){
+ const e=eventAt(model,random()),take=a=>a[Math.min(a.length-1,Math.floor(random()*a.length))];
+ out[0]=take(e.pool);for(let i=1;i<model.pack.count;i++){const kind=i<model.pack.rare?'rare':'common';out[i]=take(choose(e.fillers[kind],random()).pool)}out.length=model.pack.count;return out
+}
 export function drawPack(id,{now=Date.now(),random=secureRandom,uuid=randomUUID,tradeable=true}={}){
- const m=modelFor(id,now),{pack}=m,e=eventAt(m,random()),take=a=>a[Math.min(a.length-1,Math.floor(random()*a.length))];
- const main=take(e.pool),cards=[main],min=pack.thresholds[0],max=Math.min(e.rating,capFor(pack.tier),pack.tier==='gold'?79:e.rating);
- for(let i=1;i<pack.count;i++){const map=i<pack.rare?pools.regular.rare:pools.regular.common,ratings=weightedRatings(map,min,max,WEIGHT.filler),r=choose(ratings,random());cards.push(take(map.get(r.rating)))}
- return cards.map(c=>({...c,id:uuid(),tradeable,unassigned:true}));
+ return samplePack(modelFor(id,now),random).map(c=>({...c,id:uuid(),tradeable,unassigned:true}))
 }
 export function quickSell(c){if(c.tradeable===false)return 0;const r=c.rating;return c.tier==='special'?500:r<65?Math.min(40,10+Math.floor((r-45)*1.5)):r<75?70+(r-65)*7:Math.min(450,200+(r-75)*10)}
 export const cardIdentity=c=>c.playerKey||[c.name,c.position,c.nation,c.club,c.rating,c.variant||'base'].join('|');

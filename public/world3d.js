@@ -94,7 +94,7 @@ export function createPlayers(T,world,cards=[],opponents=[]){
  function update(states,sign,dt,reset=false,match=null,camera=null){
   const m=match||{time:0,ball:{owner:null},players:states,phase:'play'};
   for(const p of states){const r=roots[p.id],pose=poseFor(p,m),x=(p.x-52.5)*sign,z=(p.y-34)*sign;
-   const showDismissed=m.phase==='card'&&m.decision?.offender===p.id;r.root.visible=!p.sentOff||showDismissed;r.root.position.set(x,0,z);r.root.rotation.y=pose.heading+(sign<0?Math.PI:0);
+   const showDismissed=m.phase==='card'&&m.decision?.offender===p.id;if(p.body){r.body=p.body;r.root.scale.set(p.body.build*p.body.scale,p.body.scale,p.body.scale)}r.root.visible=!p.sentOff||showDismissed;r.root.position.set(x,0,z);r.root.rotation.y=pose.heading+(sign<0?Math.PI:0);
    r.pelvis.position.y=.92+pose.lift-pose.drop;r.pelvis.rotation.set(pose.lean,pose.twist,pose.roll);r.spine.rotation.set(-pose.lean*.27,pose.twist*.35,-pose.roll*.24);r.head.rotation.x=pose.neck;
    for(let j=0;j<2;j++){const leg=r.legs[j],arm=r.arms[j];leg.hip.rotation.set(pose.hip[j],0,pose.hipZ[j]);leg.knee.rotation.x=pose.knee[j];leg.ankle.rotation.x=pose.ankle[j];arm.shoulder.rotation.set(pose.arm[j],0,pose.armZ[j]);arm.elbow.rotation.x=pose.elbow[j]}
    // Contact-frame IK: solve a two-bone sagittal leg pose against the recorded ball position.

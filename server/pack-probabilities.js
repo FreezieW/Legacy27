@@ -12,7 +12,7 @@ export const STORE_PACKS=Object.freeze({
  premiumGold:make('premiumGold','Premium Gold Pack',7500,4,2,'gold',[75,80,83,85,87,90],[1,.4,.1,.03,.008,.001],{totw:.004,icon:.00015})
 });
 // Effective opportunity count weights rares more than commons. Preserve V12 store models exactly.
-export const PACKS=Object.freeze({...STORE_PACKS,...Object.fromEntries(REWARD_PACKS.map(([id,name,count,rare])=>{const exponent=Math.max(1,(rare+(count-rare)*.25)/1.5),base=STORE_PACKS.gold,boost=p=>1-Math.pow(1-p,exponent);return [id,{...make(id,name,0,count,rare,'gold',base.thresholds,base.odds.map(boost),Object.fromEntries(Object.entries(base.special).map(([k,p])=>[k,boost(p)]))),rewardOnly:true}]}))});
+export const PACKS=Object.freeze({...STORE_PACKS,...Object.fromEntries(REWARD_PACKS.map(([id,name,count,rare])=>{const exponent=Math.max(1.05,(rare+(count-rare)*.25)/1.5),base=STORE_PACKS.gold,boost=p=>1-Math.pow(1-p,exponent);return [id,{...make(id,name,0,count,rare,'gold',base.thresholds,base.odds.map(boost),Object.fromEntries(Object.entries(base.special).map(([k,p])=>[k,boost(p)]))),rewardOnly:true}]}))});
 export const WEIGHT={regular:.48,special:.60,filler:.44};
 export const SPECIALS={
  totw:{label:'TOTW',start:Date.parse('2026-12-04T00:00:00Z'),end:Date.parse('2026-12-11T00:00:00Z'),bands:[[75,79,.4],[80,82,.35],[83,84,.17],[85,86,.06],[87,88,.016],[89,90,.0035],[91,99,.0005]],max:94,animation:'totw'},
@@ -54,7 +54,7 @@ export function compile(id,now=Date.now(),availability=null){
  const events=[...special];for(let i=0;i<mass.length;i++){if(mass[i]<-1e-10)throw Error('Inconsistent pack probabilities');const lo=pack.thresholds[i],hi=(pack.thresholds[i+1]??(capFor(pack.tier)+1))-1;const ratings=weightedRatings(pools.regular.rare,lo,hi,WEIGHT.regular);if(mass[i]>1e-12&&!ratings.length)throw Error('Missing regular rating band');for(const r of ratings)if(mass[i]>0)events.push({type:'regular',rating:r.rating,p:mass[i]*r.p,pool:pools.regular.rare.get(r.rating)})}
  let total=0;for(const event of events){total+=event.p;event.end=total;const min=pack.thresholds[0],max=Math.min(event.rating,capFor(pack.tier),pack.tier==='gold'?79:event.rating);event.fillers={};for(const kind of ['rare','common']){const map=pools.regular[kind];event.fillers[kind]=weightedRatings(map,min,max,WEIGHT.filler).map(r=>({...r,pool:map.get(r.rating)}))}}if(Math.abs(total-1)>1e-9)throw Error('Probability mass mismatch');events.at(-1).end=1;
  const displayed=pack.thresholds.map((rating,i)=>({rating,probability:events.filter(e=>e.rating>=rating).reduce((s,e)=>s+e.p,0),target:pack.odds[i]}));
- return {pack,events,displayed,specialOdds,version:VERSION}
+ return {pack,events,displayed,specialOdds,version:pack.rewardOnly?'13.0.0-rewards.1':VERSION}
 }
 export function eventAt(model,u){let lo=0,hi=model.events.length-1;while(lo<hi){const mid=(lo+hi)>>1;if(u<model.events[mid].end)hi=mid;else lo=mid+1}return model.events[lo]}
 export const secureRandom=()=>randomInt(0,2**48-1)/(2**48-1);

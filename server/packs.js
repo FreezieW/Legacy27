@@ -22,7 +22,7 @@ async function pendingCard(c,id,cardId){if(!uuid(cardId))throw bad('Ungültige K
 export async function packs(c,id,d){
  const a=d.action;if(a==='overview')return overview(c,id);
  if(a==='history'){const {rows}=await c.query('SELECT data FROM pack_history WHERE owner=$1 ORDER BY opened_at DESC LIMIT 50',[id]);return {history:rows.map(r=>r.data)}}
- if(!['buy','open','assign','assignAll','quickSell','list'].includes(a)||!uuid(d.request))throw bad('Ungültige Packaktion');
+ if(!['buy','open','assign','assignAll','quickSell','clubQuickSell','list'].includes(a)||!uuid(d.request))throw bad('Ungültige Packaktion');
  await lockEconomy(c);
  const {rows:[prior]}=await c.query('SELECT action,response FROM pack_ops WHERE owner=$1 AND request=$2',[id,d.request]);if(prior){if(prior.action!==a)throw bad('Request-ID bereits verwendet',409);return prior.response}
  let result={ok:true};
@@ -34,12 +34,13 @@ export async function packs(c,id,d){
   if(!uuid(d.id))throw bad('Ungültiges Pack');const {rows:[p]}=await c.query('SELECT * FROM pack_inventory WHERE id=$1 AND owner=$2 FOR UPDATE',[d.id,id]);if(!p)throw bad('Pack nicht vorhanden',404);
   if(p.opened_at){const {rows:[h]}=await c.query('SELECT data FROM pack_history WHERE pack_id=$1 AND owner=$2',[p.id,id]);if(!h)throw Error('Missing opening history');result.opening=h.data}
   else{
-   const now=Date.now(),cards=drawPack(p.type,{now,tradeable:p.tradeable}),best=cards.slice().sort((a,b)=>b.rating-a.rating||Number(b.variant!=='base')-Number(a.variant!=='base'))[0],opening={id:randomUUID(),owner:id,packId:p.id,type:p.type,source:p.source,price:p.price,tradeable:p.tradeable,openedAt:new Date(now).toISOString(),version:VERSION,odds:packInfo(p.type,now),cards,best};
+   const now=Date.now(),cards=drawPack(p.type,{now,tradeable:p.tradeable}),best=cards.slice().sort((a,b)=>b.rating-a.rating||Number(b.variant!=='base')-Number(a.variant!=='base'))[0],opening={id:randomUUID(),owner:id,packId:p.id,type:p.type,source:p.source,price:p.price,tradeable:p.tradeable,openedAt:new Date(now).toISOString(),version:packInfo(p.type,now).version,odds:packInfo(p.type,now),cards,best};
    for(const card of cards)await c.query('INSERT INTO cards(id,owner,data) VALUES($1,$2,$3)',[card.id,id,JSON.stringify(card)]);
    await c.query('UPDATE pack_inventory SET opened_at=now() WHERE id=$1',[p.id]);await c.query('INSERT INTO pack_history(id,owner,pack_id,data) VALUES($1,$2,$3,$4)',[opening.id,id,p.id,JSON.stringify(opening)]);result.opening=opening;
   }
  }else if(a==='assignAll'){
   await c.query("UPDATE cards SET data=data-'unassigned' WHERE owner=$1 AND data->>'unassigned'='true'",[id]);
+ }else if(a==='clubQuickSell'){if(!uuid(d.id))throw bad('Ungültige Karte');const {rows:[r]}=await c.query('SELECT data FROM cards WHERE owner=$1 AND id=$2 FOR UPDATE',[id,d.id]);if(!r||r.data.unassigned===true)throw bad('Karte nicht verfügbar');const {rows:[s]}=await c.query('SELECT slots FROM squads WHERE owner=$1 FOR UPDATE',[id]);if(s?.slots.includes(d.id)||(await c.query("SELECT 1 FROM market_listings WHERE card_id=$1 AND status='active'",[d.id])).rowCount)throw bad('Karte zuerst aus Mannschaft oder Transferliste entfernen');const value=quickSell(r.data);await c.query('DELETE FROM cards WHERE owner=$1 AND id=$2',[id,d.id]);await coins(c,id,value);result.proceeds=value;
  }else{
   const card=await pendingCard(c,id,d.id);
   if(a==='assign')await c.query("UPDATE cards SET data=data-'unassigned' WHERE owner=$1 AND id=$2",[id,d.id]);

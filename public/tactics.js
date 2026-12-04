@@ -1,3 +1,4 @@
+import {runOpportunity,leadPass,clearance,freeSpace,velocity,receiveTarget} from './attacking.js';
 import {interceptRanking} from './balance.js';
 // Canonical field-space tactical planner. No renderer, database or input dependencies.
 const W=105,H=68,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),mix=(a,b,t)=>a+(b-a)*t;
@@ -12,7 +13,7 @@ export const DIFFICULTIES=Object.freeze({
 export const DIFFICULTY_NAMES={amateur:'Amateur',semiPro:'Semi-Pro',professional:'Professional',worldClass:'World Class',legendary:'Legendary'};
 export const difficultyKey=k=>Object.hasOwn(DIFFICULTIES,k)?k:'professional';
 const OWN=DIFFICULTIES.worldClass;
-export const role=p=>['GK','FB','CB','CB','FB','DM','CM','AM','WG','ST','WG'][p.n];
+export const role=p=>p.tacticalRole||['GK','FB','CB','CB','FB','DM','CM','AM','WG','ST','WG'][p.n];
 export function intelligence(p,card){
  const def=Number(card?.stats?.DEF??p.def??65),pas=Number(card?.stats?.PAS??p.pass??65),phy=Number(card?.stats?.PHY??65),dri=Number(card?.stats?.DRI??65),sho=Number(card?.stats?.SHO??p.shot??65);
  const attr=(k,fallback)=>clamp(Number.isFinite(card?.attributes?.[k])?card.attributes[k]:fallback,1,99)/100;
@@ -22,7 +23,7 @@ const skills=p=>p.brain||intelligence(p);
 export const progress=(x,t)=>t?W-x:x;
 const world=(x,t)=>t?W-x:x;
 const goal=t=>({x:t?W:0,y:H/2});
-export function motion(p){const a=p.anim||{},v=clamp(a.pace||0,0,10),heading=a.heading||0;return {x:Math.sin(heading)*v,y:Math.cos(heading)*v}}
+export function motion(p){return velocity(p)}
 export function predictBall(m,seconds=.6){const b=m.ball;if(b.owner!==null){const p=m.players[b.owner],v=motion(p);return {x:clamp(p.x+v.x*seconds,1,W-1),y:clamp(p.y+v.y*seconds,1,H-1)}}const f=(1-Math.exp(-.6*seconds))/.6;return {x:clamp(b.x+b.vx*f,1,W-1),y:clamp(b.y+b.vy*f,1,H-1)}}
 export function lineDistance(p,a,b){const x=b.x-a.x,y=b.y-a.y,d=x*x+y*y||1,t=clamp(((p.x-a.x)*x+(p.y-a.y)*y)/d,0,1);return Math.hypot(p.x-a.x-t*x,p.y-a.y-t*y)}
 export function switchRanking(m,recent=[],team=0){return interceptRanking(m,recent,team)}
@@ -49,7 +50,7 @@ function planDefense(m,t,profile,field,targets){
   else if(['DM','CM','AM'].includes(r)){x=mid+(r==='DM'?-3:r==='AM'?5:0);y=clamp(p.homeY+shift*.7,6,62);const lanes=enemy.filter(q=>!assigned.has(q.id)&&progress(q.x,t)<ballP+9&&Math.abs(q.y-y)<18).sort((a,b)=>dist(a,{x:world(x,t),y})-dist(b,{x:world(x,t),y}));const q=lanes[0];if(q){assigned.add(q.id);const lane={x:mix(q.x,f.x,.28),y:mix(q.y,f.y,.28)};x=mix(x,clamp(progress(lane.x,t)-1.5,line+4,mid+7),.55);y=mix(y,lane.y,.7);job='lane'}if(danger)x=Math.min(x,line+13);}
   else{x=front+(r==='ST'?3:0);y=clamp(p.homeY+shift*.55,6,62);if(ballP<30)x=Math.min(x,ballP+14);}
   if(primary?.id===p.id){x=clamp(ballP-(loose?0:danger||wide||poorTouch?.65:mix(1.7,.85,profile.press)),2,W-2);y=f.y;job=loose?'intercept':'press'}
-  targets[p.id]={x:world(clamp(x,2,W-2),t),y:clamp(y,2,H-2),job};
+  targets[p.id]={x:world(clamp(x,2,W-2),t),y:clamp(y,2,H-2),job,sprint:job==='intercept'||job==='press'&&dist(p,f)>4||['CB','FB','DM','CM'].includes(r)&&progress(p.x,t)>x+3.5};
  }
 }
 function planAttack(m,t,profile,field,targets){
@@ -64,6 +65,7 @@ function planAttack(m,t,profile,field,targets){
   if(r!=='CB'&&r!=='DM'){const options=[y,y-4,y+4].map(Y=>({x:world(x,t),y:clamp(Y,3,65)}));options.sort((u,v)=>space(v,enemies)-space(u,enemies));y=mix(y,options[0].y,.4+a.vision*.35)}
   targets[p.id]={x:world(clamp(x,2,102),t),y:clamp(y,2,66),job};
  }
+ if(owner&&owner.t===t){const proposals=[];for(const p of field){if(p.id===owner.id||p.id===(m.activeFor?.(t)??-1))continue;const r=role(p),candidate=runOpportunity(m,p,owner,enemies,Math.min(101,limit),r,targets[p.id]);if(candidate)proposals.push({p,candidate})}proposals.sort((a,b)=>b.candidate.score-a.candidate.score||a.p.id-b.p.id);for(const {p,candidate} of proposals.slice(0,counter?3:2))targets[p.id]=candidate;}
 }
 function space(p,opps){let d=20;for(const e of opps)d=Math.min(d,dist(p,e));return d}
 function carrierSpace(p,opps,g){return space(p,opps)*1.5-dist(p,g)*.16}
@@ -72,7 +74,7 @@ export function tacticalPlan(m,t,profile=t===0?OWN:DIFFICULTIES[difficultyKey(m.
  if(owner===t)planAttack(m,t,profile,field,targets);else planDefense(m,t,profile,field,targets);
  const k=m.players.find(p=>p.t===t&&p.n===0&&!p.sentOff);if(k)targets[k.id]=keeperTarget(m,k,profile);
  for(let i=0;i<field.length;i++)for(let j=i+1;j<field.length;j++){const a=targets[field[i].id],b=targets[field[j].id];if(!a||!b||a.job==='press'||b.job==='press'||a.job==='intercept'||b.job==='intercept'||a.job==='carry'||b.job==='carry')continue;const d=dist(a,b);if(d<2.4){const offset=(2.4-d)/2;a.y=clamp(a.y-offset,2,66);b.y=clamp(b.y+offset,2,66)}}
- if(m.receive&&m.ball.owner===null){const p=m.players[m.receive.id];if(p.t===t){const forecast=predictBall(m,.35);targets[p.id]={x:mix(m.receive.x,forecast.x,.26),y:mix(m.receive.y,forecast.y,.26),job:'receive'}}}
+ if(m.receive&&m.ball.owner===null){const p=m.players[m.receive.id];if(p.t===t){targets[p.id]=receiveTarget(m,p)}}
  return targets;
 }
 export class TacticalAI{
@@ -82,14 +84,12 @@ export class TacticalAI{
 }
 // Directional target selection. Prediction uses measured player movement,
 // with a forward bias only when a through pass is deliberately requested.
-export function passTarget(m,p,kind,dir,requested=null){
- const through=kind==='through'||kind==='highThrough',high=kind==='cross'||kind==='highThrough',t=p.t,s=t?-1:1,a=skills(p),opps=m.players.filter(q=>!q.sentOff&&q.t!==t);
- const mates=m.players.filter(q=>!q.sentOff&&q.t===t&&q.id!==p.id&&q.n!==0),[dx,dy]=unit(...dir);
- const scored=mates.map(q=>{const [ux,uy]=unit(q.x-p.x,q.y-p.y),d=dist(q,p),f=(q.x-p.x)*s,v=motion(q),lead=through?clamp(d/24,.25,.95):.17;
- const tx=clamp(q.x+(through?s*Math.max(1.8,v.x*s*lead+Math.min(5,d*.13)):v.x*lead),2,W-2),ty=clamp(q.y+v.y*lead,2,H-2),target={x:tx,y:ty};
- let clearance=12;for(const e of opps)clearance=Math.min(clearance,lineDistance(e,p,target));
- const score=(ux*dx+uy*dy)*26-d*.17+(through?f*.42:0)+space(q,opps)*.6+clearance*(high?.25:.75)*a.vision+(kind==='cross'&&Math.abs(q.y-34)<15?7:0)+(requested===q.id?100:0);
- return {q,tx,ty,score,clearance,d};
+export function passTarget(m,p,kind,dir,requested=null,power=.58){
+ const through=kind==='through'||kind==='highThrough',high=kind==='cross'||kind==='highThrough',t=p.t,s=t?-1:1,a=skills(p),opps=m.players.filter(q=>!q.sentOff&&q.t!==t),[dx,dy]=unit(...dir);
+ const mates=m.players.filter(q=>!q.sentOff&&q.t===t&&q.id!==p.id&&q.n!==0);
+ const scored=mates.map(q=>{const [ux,uy]=unit(q.x-p.x,q.y-p.y),d=dist(q,p),f=(q.x-p.x)*s,{tx,ty}=leadPass(m,p,q,kind,power),target={x:tx,y:ty},lane=clearance(p,target,opps),align=ux*dx+uy*dy,run=m.ai?.targets?.[q.id]?.sprint?1:0;
+ const score=align*43-(align<.15?22:0)-d*(through?.11:.32)+(through?Math.max(-10,Math.min(22,f))*.25+run*4:0)+freeSpace(q,opps)*.65+Math.min(7,lane)*(high?.35:1.55)*a.vision+(kind==='cross'&&Math.abs(q.y-34)<15?7:0)+(requested===q.id?200:0);
+ return {q,tx,ty,score,clearance:lane,d};
  }).sort((u,v)=>v.score-u.score||u.q.id-v.q.id);return scored[0];
 }
 export function cpuDecision(m,p){

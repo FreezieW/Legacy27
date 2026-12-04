@@ -8,7 +8,7 @@ export function runSpeed(p,sprint=false,carrying=false,ai=false){
 }
 export function movePlayer(p,dx,dy,limit,dt){
  const old=p.velocity||(p.velocity={x:0,y:0}),len=Math.hypot(dx,dy),scale=Math.min(1,len)/(len||1),tx=dx*scale*limit,ty=dy*scale*limit;
- const reversing=old.x*tx+old.y*ty<0,rate=len<.01?36:reversing?28:32,deltaX=tx-old.x,deltaY=ty-old.y,d=Math.hypot(deltaX,deltaY),factor=Math.min(1,rate*dt/(d||1));
+ const reversing=old.x*tx+old.y*ty<0,rate=(len<.01?39:reversing?30:35)*(.93+(p.dribble??65)*.0011),deltaX=tx-old.x,deltaY=ty-old.y,d=Math.hypot(deltaX,deltaY),factor=Math.min(1,rate*dt/(d||1));
  old.x+=deltaX*factor;old.y+=deltaY*factor;
  const mag=Math.hypot(old.x,old.y);if(mag>limit&&len>.01){old.x*=limit/mag;old.y*=limit/mag}
  p.x+=old.x*dt;p.y+=old.y*dt;

@@ -93,7 +93,7 @@ export function createPlayers(T,world,cards=[]){
  function update(states,sign,dt,reset=false,match=null,camera=null){
   const m=match||{time:0,ball:{owner:null},players:states,phase:'play'};
   for(const p of states){const r=roots[p.id],pose=poseFor(p,m),x=(p.x-52.5)*sign,z=(p.y-34)*sign;
-   r.root.position.set(x,0,z);r.root.rotation.y=pose.heading+(sign<0?Math.PI:0);
+   r.root.visible=!p.sentOff;r.root.position.set(x,0,z);r.root.rotation.y=pose.heading+(sign<0?Math.PI:0);
    r.pelvis.position.y=.92+pose.lift-pose.drop;r.pelvis.rotation.set(pose.lean,pose.twist,pose.roll);r.spine.rotation.set(-pose.lean*.27,pose.twist*.35,-pose.roll*.24);r.head.rotation.x=pose.neck;
    for(let j=0;j<2;j++){const leg=r.legs[j],arm=r.arms[j];leg.hip.rotation.set(pose.hip[j],0,pose.hipZ[j]);leg.knee.rotation.x=pose.knee[j];leg.ankle.rotation.x=pose.ankle[j];arm.shoulder.rotation.set(pose.arm[j],0,pose.armZ[j]);arm.elbow.rotation.x=pose.elbow[j]}
    // Contact-frame IK: solve a two-bone sagittal leg pose against the recorded ball position.
@@ -104,7 +104,7 @@ export function createPlayers(T,world,cards=[]){
    }
    r.root.updateMatrixWorld(true);
    const distance=camera?Math.hypot(camera.position.x-x,camera.position.y-1,camera.position.z-z):0,showDetail=seg>=8&&(distance<(seg>=14?48:32)||m.phase==='celebration'&&m.goal?.scorer===p.id);
-   for(const part of r.parts)batches[part.k].setMatrixAt(part.index,detail.has(part.k)&&!showDetail?zero:part.o.matrixWorld)
+   for(const part of r.parts)batches[part.k].setMatrixAt(part.index,p.sentOff||detail.has(part.k)&&!showDetail?zero:part.o.matrixWorld)
   }for(const b of Object.values(batches))b.instanceMatrix.needsUpdate=true;
  }
  return {roots,batches,update};

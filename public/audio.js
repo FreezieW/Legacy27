@@ -5,7 +5,7 @@ export function audioSettings(v={}){return {master:clamp(Number.isFinite(v.maste
 export function readAudio(storage){try{return audioSettings(JSON.parse(storage.getItem('legacy_audio')||'{}')||{})}catch{return {...DEFAULT_AUDIO}}}
 export function audioEvents(prev,m){const out=[];if(!prev)return out;
  if(m.phase==='celebration'&&prev.phase!=='celebration')out.push('goal','net','whistle');
- if(['goalKick','corner','throw','kickoff'].includes(m.phase)&&prev.phase!==m.phase)out.push('whistle');
+ if(['goalKick','corner','throw','kickoff','card','freeKick','indirect','penalty','offsideReplay'].includes(m.phase)&&prev.phase!==m.phase)out.push('whistle');
  if(m.phase==='goalKick'&&prev.phase!==m.phase&&prev.shot)out.push('miss');
  if(m.finished&&!prev.finished||m.half!==prev.half)out.push('whistle');
  if(m.phase==='play'&&m.lastShot&&m.lastShot!==prev.shot)out.push('shot');

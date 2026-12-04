@@ -12,7 +12,7 @@ export const STORE_PACKS=Object.freeze({
  premiumGold:make('premiumGold','Premium Gold Pack',7500,4,2,'gold',[75,80,83,85,87,90],[1,.4,.1,.03,.008,.001],{totw:.004,icon:.00015})
 });
 // Effective opportunity count weights rares more than commons. Preserve V12 store models exactly.
-export const PACKS=Object.freeze({...STORE_PACKS,...Object.fromEntries(REWARD_PACKS.map(([id,name,count,rare])=>{const exponent=Math.max(1.05,(rare+(count-rare)*.25)/1.5),base=STORE_PACKS.gold,boost=p=>1-Math.pow(1-p,exponent);return [id,{...make(id,name,0,count,rare,'gold',base.thresholds,base.odds.map(boost),Object.fromEntries(Object.entries(base.special).map(([k,p])=>[k,boost(p)]))),rewardOnly:true}]}))});
+export const PACKS=Object.freeze({...STORE_PACKS,...Object.fromEntries(REWARD_PACKS.map(([id,name,count,rare])=>{const effective=rare+(count-rare)*.25,base=rare>=2?STORE_PACKS.premiumGold:STORE_PACKS.gold,exponent=rare>=2?1+6*(1-Math.exp(-Math.max(0,effective-2.5)/6)):Math.max(1.05,effective/1.5),boost=p=>1-Math.pow(1-p,exponent);return [id,{...make(id,name,0,count,rare,'gold',base.thresholds,base.odds.map(boost),Object.fromEntries(Object.entries(base.special).map(([k,p])=>[k,boost(p)]))),rewardOnly:true}]}))});
 export const WEIGHT={regular:.48,special:.60,filler:.44};
 export const SPECIALS={
  totw:{label:'TOTW',start:Date.parse('2026-12-04T00:00:00Z'),end:Date.parse('2026-12-11T00:00:00Z'),bands:[[75,79,.4],[80,82,.35],[83,84,.17],[85,86,.06],[87,88,.016],[89,90,.0035],[91,99,.0005]],max:94,animation:'totw'},

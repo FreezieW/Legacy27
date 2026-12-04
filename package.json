@@ -1,0 +1,1 @@
+{"name":"legacy27","version":"1.0.0","private":true,"type":"module","engines":{"node":">=22"},"scripts":{"start":"node server/index.js","test":"node --test","build":"npm test && node scripts/check-release.js"},"dependencies":{"pg":"8.16.3"}}

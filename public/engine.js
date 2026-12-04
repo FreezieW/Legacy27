@@ -34,7 +34,7 @@ export class Match{constructor(cards=[],duration=240){this.duration=duration;thi
   }else return;
   Object.assign(b,{owner:null,vx:dx*speed,vy:dy*speed,vz:z,spin,lock:.24,z:Math.max(R,b.z)});
  }
- step(dt,input={}){if(this.finished)return;if(this.phase!=='play'){this.advancePhase(dt,input);return;}if(this.pause>0){this.pause-=dt;return}this.time+=dt;this.cool=Math.max(0,this.cool-dt);this.aiCool=Math.max(0,this.aiCool-dt);if(this.time>=this.duration){this.finished=true;this.event='Abpfiff';return}if(this.half===1&&this.time>=this.duration/2){this.half=2;this.event='Halbzeit – Seiten bleiben gleich';this.reset(1);return}const b=this.ball;if(input.switch&&this.cool===0){this.switch();this.cool=.24}const p=this.players[this.active];let dx=input.moveX??((input.right?1:0)-(input.left?1:0)),dy=input.moveY??((input.down?1:0)-(input.up?1:0));
+ step(dt,input={}){if(this.finished)return;if(this.phase!=='play'){this.advancePhase(dt,input);return;}if(this.pause>0){this.pause-=dt;return}this.time+=dt;this.cool=Math.max(0,this.cool-dt);this.aiCool=Math.max(0,this.aiCool-dt);if(this.time>=this.duration){this.finished=true;this.event='Abpfiff';return}if(this.half===1&&this.time>=this.duration/2){this.half=2;this.event='Halbzeit';this.reset(1);return}const b=this.ball;if(input.switch&&this.cool===0){this.switch();this.cool=.24}const p=this.players[this.active];let dx=input.moveX??((input.right?1:0)-(input.left?1:0)),dy=input.moveY??((input.down?1:0)-(input.up?1:0));
  const defense=this.controlsMode()==='defense';this.slideTime=Math.max(0,this.slideTime-dt);
  const action=input.action||(input.shoot?'shoot':input.through?'through':input.pass?'pass':input.tackle?'tackle':null);
  if(input.sprint&&defense&&Math.hypot(dx,dy)<.08){[dx,dy]=norm(b.x-p.x,b.y-p.y);if(distance(p,b)<1.1){dx=0;dy=0}}
@@ -87,7 +87,7 @@ export class Match{constructor(cards=[],duration=240){this.duration=duration;thi
   const user=r.team===0,p=this.players[r.taker],kind=input.action||(input.pass?'pass':input.shoot?'shoot':null);
   if(user&&Math.hypot(input.moveX||0,input.moveY||0)>.1)this.dir=norm(input.moveX,input.moveY);
   if(this.phaseTime<.55)return;
-  if(user&&!kind&&this.phaseTime<12)return;
+  if(user&&!kind)return;
   let action=kind,power=Number.isFinite(input.power)?input.power:.56;
   if(!user||!action){power=r.kind==='goalKick'?.8:.62;action=r.kind==='corner'?'cross':r.kind==='goalKick'?'highThrough':'pass'}
   if(action==='switch'||action==='slide'||action==='tackle')return;

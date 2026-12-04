@@ -14,9 +14,12 @@ export function screenInput(x,y,half){const s=halfSign(half);return {moveX:x*s,m
 export function settings(quality,camera){return {quality:Object.hasOwn(GRAPHICS,quality)?quality:'high',camera:Object.hasOwn(CAMERAS,camera)?camera:'standard'}}
 export function cameraTarget(m,preset='standard',aspect=16/9){
  const c=CAMERAS[preset]||CAMERAS.standard,b=m.ball,p=m.players[m.active]||m.players[0],s=halfSign(m.half),a=fieldPoint(p.x,p.y,m.half);
+ if(m.phase==='celebration'&&m.goal){const q=m.players[m.goal.scorer],v=fieldPoint(q.x,q.y,m.half),t=m.phaseTime;return {x:v.x,z:v.z,height:3.3,back:7.6,fov:43,side:s,offsetX:Math.sin(t*.65)*2.8}}
+ if(m.phase==='replay'){const v=fieldPoint(b.x,b.y,m.half);return {x:v.x*.7+a.x*.3,z:v.z*.7+a.z*.3,height:9,back:17,fov:47,side:s,offsetX:-10}}
+ if(['goalKick','corner','throw'].includes(m.phase)){const v=fieldPoint(b.x,b.y,m.half);return {x:v.x*.8,z:v.z*.7,height:16,back:23,fov:48,side:s,offsetX:0}}
  const flight=b.owner===null?clamp(Math.hypot(b.vx,b.vy)/35,0,1):0,look=fieldPoint(clamp(b.x+b.vx*flight*.32,0,105),clamp(b.y+b.vy*flight*.32,0,68),m.half);
  const separation=Math.hypot(look.x-a.x,look.z-a.z),zoom=1+clamp(separation/65,0,.25)+flight*.08+clamp((1.45-aspect)*.35,0,.25);
  const x=clamp(look.x*.72+a.x*.28,-46,46),z=clamp(look.z*.72+a.z*.28,-27,27);
- return {x,z,height:c.height*zoom,back:c.back*zoom,fov:c.fov,side:s};
+ return {x,z,height:c.height*zoom,back:c.back*zoom,fov:c.fov,side:s,offsetX:0};
 }
-export function smoothCamera(prev,next,dt){if(!prev||prev.side!==next.side)return {...next};const t=1-Math.exp(-5.4*clamp(dt,0,.1));return {side:next.side,...Object.fromEntries(['x','z','height','back','fov'].map(k=>[k,prev[k]+(next[k]-prev[k])*t]))}}
+export function smoothCamera(prev,next,dt){if(!prev||prev.side!==next.side)return {...next};const t=1-Math.exp(-5.4*clamp(dt,0,.1));return {side:next.side,...Object.fromEntries(['x','z','height','back','fov','offsetX'].map(k=>[k,(prev[k]||0)+((next[k]||0)-(prev[k]||0))*t]))}}

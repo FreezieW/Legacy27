@@ -70,11 +70,13 @@ export function createPlayers(T,world){
    const shoulder=obj(root,s*.28,1.45,0),elbow=obj(shoulder,0,-.25,0);shoulder.rotation.z=s*.16;part(r,'upperArm',k,shoulder,0,-.105,0,jersey);part(r,'forearm',k,elbow,0,-.11,0,tone);part(r,'hand',k,elbow,0,-.245,0,tone);r.arms.push({shoulder,elbow});}
  }
  for(const b of Object.values(batches))if(b.instanceColor)b.instanceColor.needsUpdate=true;
- function update(states,sign,dt,reset=false){
+ function update(states,sign,dt,reset=false,match=null){
   for(const p of states){const r=roots[p.id],x=(p.x-52.5)*sign,z=(p.y-34)*sign,dx=reset||r.lastX===null?0:x-r.lastX,dz=reset||r.lastZ===null?0:z-r.lastZ;const d=Math.hypot(dx,dz),speed=Math.min(10,d/Math.max(dt,.001));r.lastX=x;r.lastZ=z;
    if(d>.003&&d<4){const target=Math.atan2(dx,dz),delta=Math.atan2(Math.sin(target-r.angle),Math.cos(target-r.angle));r.angle+=delta*(1-Math.exp(-18*dt))}else if(reset)r.angle=(p.t?-1:1)*sign*Math.PI/2;
    const amp=d>4?0:Math.min(.62,speed*.085);r.phase+=dt*(4+speed*1.35);r.root.position.set(x,Math.abs(Math.sin(r.phase))*amp*.045,z);r.root.rotation.y=r.angle;
-   for(let j=0;j<2;j++){const wave=Math.sin(r.phase+j*Math.PI),leg=r.legs[j],arm=r.arms[j];leg.hip.rotation.x=wave*amp;leg.knee.rotation.x=Math.max(0,-wave)*amp*.85;arm.shoulder.rotation.x=-wave*amp*.9;arm.elbow.rotation.x=-.22-Math.max(0,wave)*amp*.35}
+   for(let j=0;j<2;j++){const wave=Math.sin(r.phase+j*Math.PI),leg=r.legs[j],arm=r.arms[j];leg.hip.rotation.x=wave*amp;leg.knee.rotation.x=Math.max(0,-wave)*amp*.85;arm.shoulder.rotation.z=(j?1:-1)*.16;arm.shoulder.rotation.x=-wave*amp*.9;arm.elbow.rotation.x=-.22-Math.max(0,wave)*amp*.35}
+   if(match?.phase==='celebration'&&match.goal&&p.t===match.goal.team){const g=match.goal,t=match.phaseTime,isScorer=p.id===g.scorer,near=Math.hypot(p.x-states[g.scorer].x,p.y-states[g.scorer].y)<4;if(isScorer||near){const variant=isScorer?g.celebration:1;for(let j=0;j<2;j++){const s=j?1:-1,arm=r.arms[j];if(variant===0){arm.shoulder.rotation.z=s*1.48;arm.shoulder.rotation.x=0;arm.elbow.rotation.x=0}else if(variant===1){arm.shoulder.rotation.z=s*2.35;arm.elbow.rotation.x=-.8+Math.sin(t*7+j)*.4}else if(variant===2){arm.shoulder.rotation.z=s*2.1;arm.elbow.rotation.x=-.45;r.root.position.y+=Math.max(0,Math.sin(t*5))*.42}else if(variant===3){arm.shoulder.rotation.z=s*.48;arm.shoulder.rotation.x=-1.05;arm.elbow.rotation.x=-1.25}else{arm.shoulder.rotation.z=s*(j?2.45:.5);arm.elbow.rotation.x=-.8}}}}
+   if(match?.phase==='throw'&&match.restart?.taker===p.id){const t=match.phaseTime;for(let j=0;j<2;j++){r.arms[j].shoulder.rotation.x=-2.75+Math.min(.6,t*.2);r.arms[j].elbow.rotation.x=-.35;r.arms[j].shoulder.rotation.z=(j?1:-1)*.18}}
    r.root.updateMatrixWorld(true);for(const part of r.parts)batches[part.k].setMatrixAt(part.index,part.o.matrixWorld)
   }for(const b of Object.values(batches))b.instanceMatrix.needsUpdate=true;
  }

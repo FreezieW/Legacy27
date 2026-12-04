@@ -17,9 +17,9 @@ export function actionFor(mode,role,dir){
 export function analog(dx,dy,radius){const len=Math.hypot(dx,dy);if(len<radius*.07||radius<=0)return [0,0];const strength=len>=radius?1:Math.max(0,(len/radius-.07)/.93);return [dx/len*strength,dy/len*strength]}
 export class InputState{
  constructor(){this.gestures=new Map();this.sprints=new Set();this.actions=[];this.stick=null;this.move=[0,0];this.skillGesture=null}
- begin(id,role,mode,x,y,threshold,now=0){if(this.gestures.has(id)||[...this.gestures.values()].some(g=>g.role===role))return false;this.gestures.set(id,{role,mode,x,y,threshold,dir:'tap',swiped:false,started:now});if(role==='sprint')this.sprints.add(id);return true}
+ begin(id,role,mode,x,y,threshold,now=0){if(this.gestures.has(id)||[...this.gestures.values()].some(g=>g.role===role))return false;this.gestures.set(id,{role,mode,x,y,threshold,dir:'tap',swiped:false,started:now});if(role==='sprint')this.sprints.add(id);else if(mode==='defense'){const action=actionFor(mode,role,'tap');if(action){this.actions.push({action,mode,power:0});this.gestures.get(id).dispatched=true}}return true}
  update(id,x,y){const g=this.gestures.get(id);if(!g)return null;if(g.mode==='defense'&&g.role!=='sprint')return g;const dir=gestureDirection(x-g.x,y-g.y,g.threshold);if(dir!=='tap'){g.swiped=true;g.dir=dir}return g}
- end(id,mode,cancel=false,now=0){const g=this.gestures.get(id);if(!g)return null;this.gestures.delete(id);this.sprints.delete(id);if(cancel||mode!==g.mode)return g;if(g.role==='sprint'&&mode==='offense'&&g.swiped){this.skillGesture=g.dir;return g}const action=actionFor(g.mode,g.role,g.dir);if(action)this.actions.push({action,mode,power:chargeFor(now-g.started)});return g}
+ end(id,mode,cancel=false,now=0){const g=this.gestures.get(id);if(!g)return null;this.gestures.delete(id);this.sprints.delete(id);if(cancel||mode!==g.mode||g.dispatched)return g;if(g.role==='sprint'&&mode==='offense'&&g.swiped){this.skillGesture=g.dir;return g}const action=actionFor(g.mode,g.role,g.dir);if(action)this.actions.push({action,mode,power:chargeFor(now-g.started)});return g}
  startStick(id){if(this.stick!==null)return false;this.stick=id;return true}
  moveStick(id,dx,dy,r){if(this.stick===id)this.move=analog(dx,dy,r)}
  endStick(id){if(this.stick===id){this.stick=null;this.move=[0,0]}}

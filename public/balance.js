@@ -51,3 +51,20 @@ export function keeperContact(m,p,b,prev){
  if(z>top||z<-.1||Math.hypot(x-center.x,y-center.y)>reach)return false;
  return {x,y,z,reach,dive:!!dive};
 }
+
+export function goalFrameContact(prev,b){
+ const dx=b.x-prev.x,dy=b.y-prev.y,dz=b.z-prev.z;
+ if(Math.abs(dx)<1e-8)return null;
+ const gx=dx>0?105:0,r=.11+GOAL.postRadius,t=(gx-prev.x)/dx;
+ if(t<-.2||t>1.2)return null;
+ let best=null;
+ for(const bar of [{axis:'y',value:34-GOAL.width/2-GOAL.postRadius},{axis:'y',value:34+GOAL.width/2+GOAL.postRadius},{axis:'z',value:GOAL.height+GOAL.postRadius}]){
+  const u=bar.axis==='y'?dy:dz,v=prev[bar.axis]-bar.value,px=prev.x-gx,den=dx*dx+u*u;
+  const closest=clamp(-(px*dx+v*u)/(den||1),0,1),ax=px+dx*closest,ay=v+u*closest;
+  const other=bar.axis==='y'?prev.z+dz*closest:prev.y+dy*closest;
+  if(ax*ax+ay*ay>r*r|| (bar.axis==='y'?(other<0||other>GOAL.height+GOAL.postRadius):(Math.abs(other-34)>GOAL.width/2+GOAL.postRadius)))continue;
+  const root=Math.max(0,closest-Math.sqrt(Math.max(0,r*r-ax*ax-ay*ay)/(den||1)));
+  if(!best||root<best.t)best={t:root,bar:bar.axis==='y'?'Pfosten':'Latte',gx,axis:bar.axis};
+ }
+ return best;
+}

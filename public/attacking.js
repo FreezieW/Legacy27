@@ -8,7 +8,7 @@ export function freeSpace(p,enemies){let d=16;for(const q of enemies)d=Math.min(
 export function runOpportunity(m,p,owner,enemies,limit,role,base){const s=p.t?-1:1,prog=x=>p.t?105-x:x,world=x=>p.t?105-x:x,ball=prog(owner.x),pos=prog(p.x),v=velocity(owner),facing=Math.hypot(v.x,v.y)>.4?v:{x:Math.sin(owner.anim?.heading||s*Math.PI/2),y:Math.cos(owner.anim?.heading||0)},counter=m.ai?.transition[p.t]<2.2;
  if(!['ST','WG','AM','CM','FB'].includes(role)||pos>limit+.5||limit-pos<1.6||ball<20)return null;
  if(role==='FB'&&!(base.job==='overlap'&&ball>42))return null;if(role==='CM'&&!(counter&&ball>48))return null;
- const gap=clamp(limit-pos,2,17),forward=Math.min(limit,Math.max(pos+gap,ball+5)),ys=role==='WG'?[p.homeY,base.y,clamp(p.y+(34-p.y)*.45,5,63)]:role==='FB'?[p.homeY,base.y]:[p.y,p.y-6,p.y+6,base.y];
+ const gap=clamp(limit-pos,2,17),forward=Math.min(limit,Math.max(pos+gap,ball+5)),ys=role==='WG'?(ball<77?[p.homeY,base.y,clamp(p.y+(34-p.y)*.20,p.homeY<34?3:49,p.homeY<34?19:65)].map(y=>clamp(y,p.homeY<34?3:49,p.homeY<34?19:65)):[p.homeY,base.y,clamp(p.y+(34-p.y)*.45,5,63)]):role==='FB'?[p.homeY,base.y]:[p.y,p.y-6,p.y+6,base.y];
  let best=null;for(const y of ys){const q={x:world(forward),y:clamp(y,3,65)},[dx,dy]=unit(q.x-owner.x,q.y-owner.y),open=freeSpace(q,enemies),lane=clearance(owner,q,enemies),align=dx*facing.x+dy*facing.y,score=open*.85+lane*.8+gap*.45+(counter?2:0)+align*1.1-dist(p,q)*.12+(role==='ST'?2:role==='WG'?1:0);if(!best||score>best.score)best={...q,score,open,lane,job:role==='FB'?'overlap':'run',sprint:true}}
  return best&&best.open>2.8&&best.lane>1.1&&best.score>7&&dist(owner,best)<44?best:null
 }

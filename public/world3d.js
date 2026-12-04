@@ -65,8 +65,8 @@ export function createPlayers(T,world){
  for(let i=0;i<22;i++){
   const t=+(i>=11),n=i%11,root=new T.Group(),r={root,parts:[],legs:[],arms:[],phase:i*.7,angle:t?-Math.PI/2:Math.PI/2,lastX:null,lastZ:null};
   scene.add(root);roots.push(r);const jersey=n===0?keepers[t]:jerseys[t],pants=n===0?0x24352c:shorts[t],tone=skin[i%skin.length];
-  part(r,'torso',i,root,0,1.29,0,jersey);part(r,'shorts',i,root,0,.96,0,pants);part(r,'head',i,root,0,1.68,0,tone);part(r,'hair',i,root,0,1.71,0,0x342820);
-  for(let j=0;j<2;j++){const s=j?1:-1,k=i*2+j,hip=obj(root,s*.11,.91,0),knee=obj(hip,0,-.36,0);part(r,'thigh',k,hip,0,-.17,0,pants);part(r,'shin',k,knee,0,-.17,0,jersey);part(r,'shoe',k,knee,0,-.355,.045,0x172327);r.legs.push({hip,knee});
+  part(r,'torso',i,root,0,1.27,0,jersey);part(r,'shorts',i,root,0,.92,0,pants);part(r,'head',i,root,0,1.68,0,tone);part(r,'hair',i,root,0,1.71,0,0x342820);
+  for(let j=0;j<2;j++){const s=j?1:-1,k=i*2+j,hip=obj(root,s*.11,.80,0),knee=obj(hip,0,-.37,0);part(r,'thigh',k,hip,0,-.17,0,pants);part(r,'shin',k,knee,0,-.17,0,jersey);part(r,'shoe',k,knee,0,-.385,.045,0x172327);r.legs.push({hip,knee});
    const shoulder=obj(root,s*.28,1.45,0),elbow=obj(shoulder,0,-.25,0);shoulder.rotation.z=s*.16;part(r,'upperArm',k,shoulder,0,-.105,0,jersey);part(r,'forearm',k,elbow,0,-.11,0,tone);part(r,'hand',k,elbow,0,-.245,0,tone);r.arms.push({shoulder,elbow});}
  }
  for(const b of Object.values(batches))if(b.instanceColor)b.instanceColor.needsUpdate=true;

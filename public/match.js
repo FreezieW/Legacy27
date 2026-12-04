@@ -8,7 +8,7 @@ export async function mountMatch(root,cards,quality,exit,cameraMode='standard'){
  const stick=root.querySelector('.v2-stick'),knob=root.querySelector('.v2-knob'),buttons=[...root.querySelectorAll('.v2-action')],score=root.querySelector('#score'),clock=root.querySelector('#clock'),event=root.querySelector('#matchEvent'),end=root.querySelector('#exit'),pause=root.querySelector('#pause'),pausePanel=root.querySelector('.v3-pause');
  let visual;try{const {createRenderer}=await import('./renderer.js');visual=createRenderer(canvas,root.querySelector('.v3-radar'),root.querySelector('.v3-player-name'),cards,quality,cameraMode)}catch(e){if(!shell.isConnected)return ()=>{};root.replaceChildren();const message=document.createElement('p');message.textContent='3D-Engine konnte nicht gestartet werden: '+e.message;const back=document.createElement('button');back.textContent='Zurück zum Menü';back.onclick=exit;root.append(message,back);return ()=>{}}
  if(!shell.isConnected){visual.dispose();return ()=>{}}
- let frame=0,last=null,acc=0,stopped=false,mode='',paused=false;
+ let frame=0,last=null,acc=0,stopped=false,mode='',paused=false,renderError=false;
  document.body.classList.add('v2-playing');
  const listeners=[];const on=(el,type,fn,opts)=>{el.addEventListener(type,fn,opts);listeners.push(()=>el.removeEventListener(type,fn,opts))};
  function resize(){visual.resize()}
@@ -29,8 +29,8 @@ export async function mountMatch(root,cards,quality,exit,cameraMode='standard'){
  function clear(){held.clear();keyActions.length=0;state.clear();paintStick();for(const b of buttons){b.classList.remove('held');b.dataset.dir=''}}
  on(window,'blur',clear);on(document,'visibilitychange',()=>{if(document.hidden)clear()});on(window,'resize',resize);
  on(shell,'contextmenu',e=>e.preventDefault());on(shell,'gesturestart',e=>e.preventDefault(),{passive:false});on(shell,'touchmove',e=>e.preventDefault(),{passive:false});
- function setPause(value){if(m.finished)return;paused=value;pausePanel.hidden=!value;clear();acc=0;last=null;pause.textContent=value?'▶':'Ⅱ'}
- pause.onclick=()=>setPause(!paused);root.querySelector('#resume').onclick=()=>setPause(false);on(canvas,'legacy-render-error',e=>{setPause(true);event.textContent=e.detail;root.querySelector('#resume').disabled=true});
+ function setPause(value){if(m.finished||(!value&&renderError))return;paused=value;pausePanel.hidden=!value;clear();acc=0;last=null;pause.textContent=value?'▶':'Ⅱ'}
+ pause.onclick=()=>setPause(!paused);root.querySelector('#resume').onclick=()=>setPause(false);on(canvas,'legacy-render-error',e=>{renderError=true;setPause(true);event.textContent=e.detail;pausePanel.querySelector('h2').textContent='3D-Verbindung unterbrochen';root.querySelector('#resume').disabled=true});
  function input(){const x=state.move[0]+Number(held.has('right'))-Number(held.has('left')),y=state.move[1]+Number(held.has('down'))-Number(held.has('up')),len=Math.max(1,Math.hypot(x,y));return {...screenInput(x/len,y/len,m.half),sprint:held.has('sprint')||state.sprints.size>0,action:state.next(m.controlsMode())||keyActions.shift()||null}}
  function loop(t){if(stopped)return;if(last===null)last=t;const dt=Math.min(.1,(t-last)/1000);last=t;if(!paused){acc+=dt;while(acc>=1/60){m.step(1/60,input());acc-=1/60}sync();visual.draw(m,dt,t);score.textContent='LEG '+m.score.join(' : ')+' CPU';clock.textContent=m.minutes+'′ | H'+m.half;event.textContent=m.event}if(m.finished){clear();paused=true;pausePanel.hidden=false;pausePanel.querySelector('h2').textContent='Abpfiff';root.querySelector('#resume').hidden=true;end.textContent='Zurück zum Menü'}else frame=requestAnimationFrame(loop)}
  function cleanup(){if(stopped)return;stopped=true;cancelAnimationFrame(frame);clear();listeners.forEach(f=>f());visual.dispose();document.body.classList.remove('v2-playing')}

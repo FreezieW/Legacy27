@@ -76,7 +76,7 @@ function carrierSpace(p,opps,g){return space(p,opps)*1.5-dist(p,g)*.16}
 export function tacticalPlan(m,t,profile=t===0?OWN:DIFFICULTIES[difficultyKey(m.difficulty)]){
  const targets={},field=m.players.filter(p=>!p.sentOff&&p.t===t&&p.n>0),owner=m.ball.owner===null?m.lastTeam:m.players[m.ball.owner].t;
  if(owner===t)planAttack(m,t,profile,field,targets);else planDefense(m,t,profile,field,targets);
- const k=m.players[t*11];targets[k.id]=keeperTarget(m,k,profile);
+ const k=m.players.find(p=>p.t===t&&p.n===0&&!p.sentOff);if(k)targets[k.id]=keeperTarget(m,k,profile);
  for(let i=0;i<field.length;i++)for(let j=i+1;j<field.length;j++){const a=targets[field[i].id],b=targets[field[j].id];if(!a||!b||a.job==='press'||b.job==='press'||a.job==='intercept'||b.job==='intercept'||a.job==='carry'||b.job==='carry')continue;const d=dist(a,b);if(d<2.4){const offset=(2.4-d)/2;a.y=clamp(a.y-offset,2,66);b.y=clamp(b.y+offset,2,66)}}
  if(m.receive&&m.ball.owner===null){const p=m.players[m.receive.id];if(p.t===t){const forecast=predictBall(m,.35);targets[p.id]={x:mix(m.receive.x,forecast.x,.26),y:mix(m.receive.y,forecast.y,.26),job:'receive'}}}
  return targets;
@@ -101,7 +101,7 @@ export function passTarget(m,p,kind,dir,requested=null){
 export function cpuDecision(m,p){
  const profile=DIFFICULTIES[difficultyKey(m.difficulty)],d=progress(p.x,0),g=goal(0),pressure=m.players.filter(q=>!q.sentOff&&q.t===0&&dist(q,p)<4).length,angle=Math.abs(p.y-34),aim=unit(g.x-p.x,g.y-p.y);
  if(p.n===0){const pass=passTarget(m,p,'pass',[-1,0]);return {kind:pass?.clearance>2?'pass':'highThrough',dir:[-1,0],target:pass?.q.id,power:.65}}
- if(d<12&&angle<15||d<25&&angle<14&&pressure<2&&m.random()<profile.risk){const keeper=m.players[0],kind=keeper.x>5&&d<19?'lob':d<10?'low':angle>7?'finesse':d>18?'power':'shoot';return {kind,dir:aim,power:kind==='low'?.55:.66}}
+ if(d<12&&angle<15||d<25&&angle<14&&pressure<2&&m.random()<profile.risk){const keeper=m.players.find(q=>q.t===0&&q.n===0&&!q.sentOff)||m.players[0],kind=keeper.x>5&&d<19?'lob':d<10?'low':angle>7?'finesse':d>18?'power':'shoot';return {kind,dir:aim,power:kind==='low'?.55:.66}}
  const dirs=[[-1,0],[-.7,-.7],[-.7,.7],[0,-1],[0,1],[1,0]],options=[];
  for(const kind of ['pass','through',...(p.x<37&&angle>17?['cross']:[])])for(const dir of dirs){const q=passTarget(m,p,kind,dir);if(!q)continue;const gain=(p.x-q.tx),score=q.clearance*1.2+space(q.q,m.players.filter(e=>!e.sentOff&&e.t===0))*.55+gain*(kind==='through'?.44:.25)-q.d*.12+(kind==='cross'?4:0);options.push({kind,dir,target:q.q.id,score,power:kind==='pass'?.53:.68})}
  options.sort((a,b)=>b.score-a.score);const best=options[Math.min(options.length-1,Math.floor(m.random()*(1+(1-profile.read)*3)))];

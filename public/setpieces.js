@@ -5,7 +5,7 @@ export const timingCircle=t=>.28+.72*(.5+.5*Math.cos(t*Math.PI*2/1.35));
 export const timingQuality=(t,skill)=>clamp(1-(timingCircle(t)-.28)/( .72+skill*.23),0,1);
 export function setpieceShot(p,r,power,elapsed,random=Math.random,preview=false){
  const q=clamp(power,0,1),skill=clamp((p.shot*.65+p.pass*.35)/100,.1,.99),s=r.team?-1:1,goal=r.team?0:105,d=Math.max(.5,Math.abs(goal-r.x)),pen=r.kind==='penalty',type=FK_TYPES[r.type]||FK_TYPES.inside;
- const timing=pen?timingQuality(elapsed,skill):1,spread=pen?(.12+(1-timing)*1.45)*(1.3-skill):(.2+(1-skill)*.85)*(1+Math.max(0,q-.8)*3);
+ const timing=pen?timingQuality(elapsed,skill):1,spread=pen?(.12+(1-timing)*1.85+Math.max(0,q-.85)*.8)*(1.3-skill):(.2+(1-skill)*.85)*(1+Math.max(0,q-.8)*3);
  const error=preview?0:(random()*2-1)*spread,contactX=clamp(r.contactX||0,-1,1),contactY=clamp(r.contactY||0,-1,1);
  const speed=pen?(r.type==='panenka'?11+q*7:17+q*15)*(.9+.15*skill):(14+q*20)*type.speed*(.85+.22*skill);
  const spin=pen?0:(type.spin+contactX*4.5)*( .7+.4*skill);
@@ -13,7 +13,7 @@ export function setpieceShot(p,r,power,elapsed,random=Math.random,preview=false)
  const vz=pen?(r.type==='panenka'?5.4+q*2: .4+clamp(r.height??.4,0,1)*4.3+Math.max(0,q-.82)*18):r.type==='low'?.15+q*.45:(4.905*flight+clamp(r.height??.5,0,1)*2.1/Math.max(.2,flight))*type.lift+contactY*1.1+Math.max(0,q-.86)*12;
  return {vx:s*speed,vy,vz:Math.max(.08,vz),spin,knuckle:!pen&&r.type==='knuckle',timing,kind:pen&&r.type==='panenka'?'lob':r.type==='low'?'low':r.type==='power'?'power':'shoot'};
 }
-export function trajectory(p,r,power=.65){const b={x:r.x,y:r.y,z:.11,...setpieceShot(p,r,power,0,()=>.5,true)},points=[];for(let i=0;i<36;i++){const dt=.04;b.vy+=b.spin*dt;b.spin*=Math.pow(.82,dt);b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt;b.vz-=9.81*dt;if(b.z<0)break;points.push({x:b.x,y:b.y,z:b.z});if(b.x<0||b.x>105)break}return points}
+export function trajectory(p,r,power=.65){const b={x:r.x,y:r.y,z:.11,...setpieceShot(p,r,power,0,()=>.5,true)},points=[];for(let i=0;i<36;i++){const dt=.04;b.vy+=b.spin*dt;b.spin*=Math.pow(.82,dt);b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt;b.vz-=9.81*dt;const friction=Math.pow(b.z>.05?.94:.54,dt);b.vx*=friction;b.vy*=friction;if(b.knuckle)b.vy+=Math.sin(i*dt*23)*dt*1.7;if(b.z<0)break;points.push({x:b.x,y:b.y,z:b.z});if(b.x<0||b.x>105)break}return points}
 export function prepareSetPiece(m,out){
  const team=out.team,s=team?-1:1,g=team?0:105,pen=out.kind==='penalty',x=pen?g-s*11:clamp(out.x,1,104),y=pen?34:clamp(out.y,1,67),field=livePlayers(m),taker=field.filter(p=>p.t===team&&p.n!==0).sort((a,b)=>(b.shot*.65+b.pass*.35)-(a.shot*.65+a.pass*.35))[0]||field.find(p=>p.t===team),keeper=field.find(p=>p.t!==team&&p.n===0)||field.find(p=>p.t!==team);
  const wall=[],distance=Math.hypot(g-x,34-y),n=pen||out.kind==='indirect'||distance>38?0:distance<20?4:distance<29?3:2;

@@ -1,6 +1,16 @@
 {
-  "version": "13.0.0",
+  "version": "13.0.1",
   "updates": [
+    {
+      "version": "13.0.1",
+      "title": "V13.1 – Menu & Squad Layout",
+      "date": "2026-12-04",
+      "changes": [
+        "Kompaktes Hauptmenü mit sechs unteren Kacheln einschließlich Squad",
+        "FIFA-22-inspirierte Mannschaftsansicht mit Chemielinien, Seitenprofil und gemeinsamer Bank",
+        "Bestehende Gameplay-, Economy- und Packfunktionen unverändert"
+      ]
+    },
     {
       "version": "13.0.0",
       "title": "V13 – Rewards, Economy & Match Presentation Overhaul",

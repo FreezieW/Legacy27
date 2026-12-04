@@ -37,7 +37,7 @@ export function interpolateMotion(a,b,q,time){
  return {heading:a.heading+angleDelta(a.heading,b.heading)*q,pace:lerp(a.pace,b.pace,q),cycle:lerp(a.cycle,b.cycle,q),forward:lerp(a.forward,b.forward,q),lateral:lerp(a.lateral,b.lateral,q),windup:lerp(a.windup||0,b.windup||0,q),action:action?{...action,contact:{...action.contact}}:null};
 }
 export function poseFor(p,m){
- const a=p.anim||newMotion(p),speed=clamp(a.pace,0,10),amp=clamp(speed/7.8,0,1)*.88,phase=a.cycle,own=m.ball.owner===p.id;
+ const a=p.anim||newMotion(p),speed=clamp(a.pace,0,10),amp=clamp(speed/6.2,0,1)*.82,phase=a.cycle,own=m.ball.owner===p.id;
  const wave=Math.sin(phase),stride=own?.74:1,reverse=a.forward<-.15?-1:1;
  const pose={heading:a.heading,lean:clamp(speed*.026,0,.24)*reverse,roll:a.lateral*.11,twist:0,lift:Math.abs(Math.cos(phase))*amp*.045,drop:0,hip:[wave*amp*stride*reverse,-wave*amp*stride*reverse],hipZ:[-.04+a.lateral*.22,.04+a.lateral*.22],knee:[Math.max(0,-wave)*amp*.95,Math.max(0,wave)*amp*.95],ankle:[-.15*wave,.15*wave],arm:[-wave*amp*.72,wave*amp*.72],armZ:[-.16,.16],elbow:[-.35-Math.max(0,wave)*.36,-.35-Math.max(0,-wave)*.36],neck:0};
  if(speed<.35){pose.lift=Math.sin(m.time*2+p.id)*.006;pose.arm=[-.04,-.04];pose.hip=[0,0];pose.knee=[.06,.06]}

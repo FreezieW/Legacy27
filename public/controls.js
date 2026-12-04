@@ -18,7 +18,7 @@ export function analog(dx,dy,radius){const len=Math.hypot(dx,dy);if(len<radius*.
 export class InputState{
  constructor(){this.gestures=new Map();this.sprints=new Set();this.actions=[];this.stick=null;this.move=[0,0];this.skillGesture=null}
  begin(id,role,mode,x,y,threshold,now=0){if(this.gestures.has(id)||[...this.gestures.values()].some(g=>g.role===role))return false;this.gestures.set(id,{role,mode,x,y,threshold,dir:'tap',swiped:false,started:now});if(role==='sprint')this.sprints.add(id);return true}
- update(id,x,y){const g=this.gestures.get(id);if(!g)return null;const dir=gestureDirection(x-g.x,y-g.y,g.threshold);if(dir!=='tap'){g.swiped=true;g.dir=dir}return g}
+ update(id,x,y){const g=this.gestures.get(id);if(!g)return null;if(g.mode==='defense'&&g.role!=='sprint')return g;const dir=gestureDirection(x-g.x,y-g.y,g.threshold);if(dir!=='tap'){g.swiped=true;g.dir=dir}return g}
  end(id,mode,cancel=false,now=0){const g=this.gestures.get(id);if(!g)return null;this.gestures.delete(id);this.sprints.delete(id);if(cancel||mode!==g.mode)return g;if(g.role==='sprint'&&mode==='offense'&&g.swiped){this.skillGesture=g.dir;return g}const action=actionFor(g.mode,g.role,g.dir);if(action)this.actions.push({action,mode,power:chargeFor(now-g.started)});return g}
  startStick(id){if(this.stick!==null)return false;this.stick=id;return true}
  moveStick(id,dx,dy,r){if(this.stick===id)this.move=analog(dx,dy,r)}

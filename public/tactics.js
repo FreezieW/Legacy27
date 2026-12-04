@@ -1,3 +1,4 @@
+import {interceptRanking} from './balance.js';
 // Canonical field-space tactical planner. No renderer, database or input dependencies.
 const W=105,H=68,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),mix=(a,b,t)=>a+(b-a)*t;
 const unit=(x,y)=>{const d=Math.hypot(x,y)||1;return [x/d,y/d]};
@@ -24,14 +25,7 @@ const goal=t=>({x:t?W:0,y:H/2});
 export function motion(p){const a=p.anim||{},v=clamp(a.pace||0,0,10),heading=a.heading||0;return {x:Math.sin(heading)*v,y:Math.cos(heading)*v}}
 export function predictBall(m,seconds=.6){const b=m.ball;if(b.owner!==null){const p=m.players[b.owner],v=motion(p);return {x:clamp(p.x+v.x*seconds,1,W-1),y:clamp(p.y+v.y*seconds,1,H-1)}}const f=(1-Math.exp(-.6*seconds))/.6;return {x:clamp(b.x+b.vx*f,1,W-1),y:clamp(b.y+b.vy*f,1,H-1)}}
 export function lineDistance(p,a,b){const x=b.x-a.x,y=b.y-a.y,d=x*x+y*y||1,t=clamp(((p.x-a.x)*x+(p.y-a.y)*y)/d,0,1);return Math.hypot(p.x-a.x-t*x,p.y-a.y-t*y)}
-export function switchRanking(m,recent=[]){
- const b=m.ball,owner=b.owner===null?null:m.players[b.owner],target=predictBall(m,.65),g=goal(0),def=m.controlsMode()==='defense';
- return m.players.filter(p=>!p.sentOff&&p.t===0&&p.n!==0&&p.id!==m.active).map(p=>{
- const v=motion(p),a=skills(p),between=p.x<=target.x+1.5,behind=Math.max(0,p.x-target.x),d=dist(p,target),lane=lineDistance(p,target,g),towards=(target.x-p.x)*v.x+(target.y-p.y)*v.y;
- const score=def? (between?13:-12)-behind*1.1-d*.75-lane*.52+8*a.awareness+4*a.interceptions+clamp(towards/(d+1),-5,5)*.8+(p.n<8?3:0)-Math.max(0,p.x-target.x)*.15 : -d+.5*a.vision;
- return {id:p.id,score:score-(recent.includes(p.id)?25-3*recent.indexOf(p.id):0),between};
- }).sort((a,b)=>b.score-a.score||a.id-b.id);
-}
+export function switchRanking(m,recent=[]){return interceptRanking(m,recent)}
 function keeperTarget(m,p,profile){
  const b=m.ball,t=p.t,g=goal(t),px=progress(b.x,t),central=Math.abs(b.y-H/2),owner=b.owner===null?null:m.players[b.owner],danger=owner&&owner.t!==t&&px<20&&central<15;
  let depth=clamp(2.2+(20-px)*.11,1.7,4.7),y=H/2+(b.y-H/2)*clamp(7/(px+7),.12,.8);

@@ -1,6 +1,20 @@
 {
-  "version": "8.0.0",
+  "version": "9.0.0",
   "updates": [
+    {
+      "version": "9.0.0",
+      "title": "V9 – Gameplay Balancing & Critical Fixes",
+      "date": "2026-12-04",
+      "image": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%221200%22%20height%3D%22500%22%20viewBox%3D%220%200%201200%20500%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22bg%22%3E%3Cstop%20stop-color%3D%22%23101c29%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2328583d%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%221200%22%20height%3D%22500%22%20fill%3D%22url(%23bg)%22%2F%3E%3Cg%20transform%3D%22translate(650%2042)%22%3E%3Crect%20width%3D%22500%22%20height%3D%22416%22%20rx%3D%228%22%20fill%3D%22%2328563b%22%2F%3E%3Cg%20stroke%3D%22%23cbdcc9%22%20fill%3D%22none%22%20stroke-width%3D%222%22%3E%3Crect%20x%3D%2214%22%20y%3D%2214%22%20width%3D%22472%22%20height%3D%22388%22%2F%3E%3Cpath%20d%3D%22M486%20104H375V312H486M486%20155H450V261H486%22%2F%3E%3Cpath%20d%3D%22M486%20170h13v76h-13%22%2F%3E%3Ccircle%20cx%3D%22250%22%20cy%3D%22208%22%20r%3D%2244%22%2F%3E%3C%2Fg%3E%3Cg%20stroke%3D%22%238dc4f2%22%20stroke-width%3D%227%22%20stroke-linecap%3D%22round%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M125%20255l43-22%2031%2016M168%20233l-12-36M168%20233l-39%2017%22%2F%3E%3C%2Fg%3E%3Ccircle%20cx%3D%22122%22%20cy%3D%22253%22%20r%3D%2212%22%20fill%3D%22%2355b5ef%22%2F%3E%3Ccircle%20cx%3D%22310%22%20cy%3D%22142%22%20r%3D%2213%22%20fill%3D%22%23ed6b71%22%2F%3E%3Ccircle%20cx%3D%22459%22%20cy%3D%22208%22%20r%3D%2213%22%20fill%3D%22%23e7c84e%22%2F%3E%3Ccircle%20cx%3D%22197%22%20cy%3D%22249%22%20r%3D%228%22%20fill%3D%22white%22%2F%3E%3Cpath%20d%3D%22M205%20245Q345%2074%20478%20177%22%20fill%3D%22none%22%20stroke%3D%22%23d8fb52%22%20stroke-width%3D%224%22%20stroke-dasharray%3D%229%207%22%2F%3E%3Cpath%20d%3D%22M470%20168l9%209-12%204%22%20stroke%3D%22%23d8fb52%22%20fill%3D%22none%22%20stroke-width%3D%223%22%2F%3E%3Cg%20fill%3D%22%23e6f2e7%22%20font-family%3D%22sans-serif%22%20font-size%3D%2216%22%3E%3Ctext%20x%3D%2224%22%20y%3D%2245%22%3ECONTROLLED%20TEMPO%3C%2Ftext%3E%3Ctext%20x%3D%2224%22%20y%3D%22385%22%3EINTERCEPT%20%E2%80%A2%20SLIDE%20%E2%80%A2%20FINISH%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fg%3E%3Ctext%20x%3D%2250%22%20y%3D%2260%22%20fill%3D%22%23d8fb52%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22bold%22%20letter-spacing%3D%223%22%3ELEGACY%2027%20%2F%20V9%3C%2Ftext%3E%3Ctext%20x%3D%2250%22%20y%3D%22145%22%20fill%3D%22white%22%20font-family%3D%22sans-serif%22%20font-size%3D%2253%22%20font-weight%3D%22bold%22%3EGAMEPLAY%3C%2Ftext%3E%3Ctext%20x%3D%2250%22%20y%3D%22205%22%20fill%3D%22white%22%20font-family%3D%22sans-serif%22%20font-size%3D%2253%22%20font-weight%3D%22bold%22%3EBALANCING%3C%2Ftext%3E%3Ctext%20x%3D%2250%22%20y%3D%22265%22%20fill%3D%22white%22%20font-family%3D%22sans-serif%22%20font-size%3D%2242%22%20font-weight%3D%22bold%22%3E%26amp%3B%20CRITICAL%20FIXES%3C%2Ftext%3E%3Ctext%20x%3D%2252%22%20y%3D%22310%22%20fill%3D%22%23c6d9cd%22%20font-family%3D%22sans-serif%22%20font-size%3D%2221%22%3EWeniger%20Hektik.%20Mehr%20Kontrolle.%3C%2Ftext%3E%3Ctext%20x%3D%2252%22%20y%3D%22430%22%20fill%3D%22%23d8fb52%22%20font-family%3D%22sans-serif%22%20font-size%3D%2216%22%3ETEMPO%20%2F%20SHOTS%20%2F%20KEEPERS%20%2F%20SWITCH%20%2F%20SLIDE%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "changes": [
+        "Reduziertes Lauf- und Sprinttempo, Beschleunigung und Ballführung",
+        "30 % höhere horizontale Abschussgeschwindigkeit, Aufladung in 0,5 Sekunden",
+        "Torrahmen mit korrekter Innenbreite und Innenhöhe, etwas nähere Standardkamera",
+        "Kleinere Torwartkontaktbereiche, Reaktionszeit und festgelegte Hechtrichtung",
+        "Grätschen bei freiem und gegnerischem Ball mit sichtbaren Fehlversuchen und Erholungsphase",
+        "Manueller Spielerwechsel nach prognostizierter Abfangzeit statt bloßer Entfernung"
+      ]
+    },
     {
       "version": "8.0.0",
       "title": "V8 – Advanced Football Rules & Set Pieces Update",

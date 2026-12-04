@@ -7,7 +7,7 @@ export const GRAPHICS=Object.freeze({
  high:{scale:1,dpr:1.6,shadow:1024,texture:256,segments:10,light:1.15,antialias:true},
  ultra:{scale:1,dpr:2,shadow:2048,texture:512,segments:14,light:1.25,antialias:true}
 });
-export const CAMERAS=Object.freeze({standard:{height:24,back:30,fov:43},near:{height:19,back:23,fov:41},wide:{height:33,back:39,fov:45}});
+export const CAMERAS=Object.freeze({standard:{height:22,back:28,fov:43},near:{height:19,back:23,fov:41},wide:{height:33,back:39,fov:45}});
 export const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export const halfSign=half=>half===2?-1:1;
 export function fieldPoint(x,y,half){const s=halfSign(half);return {x:(x-52.5)*s,z:(y-34)*s}}

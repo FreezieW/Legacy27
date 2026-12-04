@@ -1,3 +1,4 @@
+import {GOAL} from './balance.js';
 import {grassTexture,createStadium} from './stadium.js';
 import {bodyProfile,poseFor} from './animation.js';
 // Three.js scene construction. No DOM, WebGL context or simulation writes.
@@ -20,9 +21,9 @@ export function createWorld(T,quality='high',stadium='legacy',time='afternoon'){
  const marks=new T.BufferGeometry();marks.setAttribute('position',new T.Float32BufferAttribute(verts,3));white.side=T.DoubleSide;mesh(marks,white,0,0,0);
  for(const x of [-41.5,0,41.5]){const dot=mesh(new T.CircleGeometry(.12,12),white,x,.023,0);dot.rotation.x=-Math.PI/2}
  const post=material(0xf4f7f4,{roughness:.5}),netMat=new T.LineBasicMaterial({color:0xd9e6db,transparent:true,opacity:.65});
- function bar(a,b,r=.06){const A=new T.Vector3(...a),B=new T.Vector3(...b),v=B.clone().sub(A),m=mesh(new T.CylinderGeometry(r,r,v.length(),8),post,0,0,0,true);m.position.copy(A.add(B).multiplyScalar(.5));m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),v.normalize())}
+ function bar(a,b,r=GOAL.postRadius){const A=new T.Vector3(...a),B=new T.Vector3(...b),v=B.clone().sub(A),m=mesh(new T.CylinderGeometry(r,r,v.length(),8),post,0,0,0,true);m.position.copy(A.add(B).multiplyScalar(.5));m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),v.normalize())}
  const nets=[];for(const s of [-1,1]){
-  const x=s*52.5,back=x+s*2.15,lo=-3.66,hi=3.66,h=2.44;
+  const x=s*52.5,back=x+s*2.15,lo=-GOAL.width/2-GOAL.postRadius,hi=GOAL.width/2+GOAL.postRadius,h=GOAL.height+GOAL.postRadius;
   for(const z of [lo,hi]){bar([x,0,z],[x,h,z]);bar([x,h,z],[back,h,z],.035);bar([back,h,z],[back,0,z],.035)}
   bar([x,h,lo],[x,h,hi]);bar([back,h,lo],[back,h,hi],.035);
   const a=[];const ln=(x,y,z,X,Y,Z)=>a.push(x,y,z,X,Y,Z);

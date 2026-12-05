@@ -99,9 +99,9 @@ export function createPlayers(T,world,cards=[],opponents=[]){
    for(let j=0;j<2;j++){const leg=r.legs[j],arm=r.arms[j];leg.hip.rotation.set(pose.hip[j],0,pose.hipZ[j]);leg.knee.rotation.x=pose.knee[j];leg.ankle.rotation.x=pose.ankle[j];arm.shoulder.rotation.set(pose.arm[j],0,pose.armZ[j]);arm.elbow.rotation.x=pose.elbow[j]}
    // Contact-frame IK: solve a two-bone sagittal leg pose against the recorded ball position.
    const ev=p.anim?.action,age=ev?m.time-ev.start:Infinity;
-   if(ev&&age>=0&&age<.13&&['shoot','power','finesse','lob','low','pass','through','highThrough','cross','goalKick','volley'].includes(ev.kind)){
+   if(ev&&age>=0&&age<.13&&['shoot','power','finesse','lob','low','pass','through','highThrough','cross','goalKick','volley','halfVolley','firstTime'].includes(ev.kind)){
     const blend=Math.max(0,1-age/.13),dist=Math.hypot(ev.contact.x-p.x,ev.contact.y-p.y)/r.body.scale,dy=(ev.contact.z-.11)/r.body.scale-(r.pelvis.position.y-.10),dz=Math.min(.68,dist-.07),len=Math.max(.08,Math.min(.699,Math.hypot(dy,dz))),theta=Math.atan2(dz,-dy),bend=2*Math.acos(Math.min(1,len/.7));
-    const leg=r.legs[1];leg.hip.rotation.x=leg.hip.rotation.x*(1-blend)+(-theta-bend*.5)*blend;leg.knee.rotation.x=leg.knee.rotation.x*(1-blend)+bend*blend;leg.ankle.rotation.x=-(leg.hip.rotation.x+leg.knee.rotation.x)*.5;
+    const leg=r.legs[ev.foot===-1?0:1];leg.hip.rotation.x=leg.hip.rotation.x*(1-blend)+(-theta-bend*.5)*blend;leg.knee.rotation.x=leg.knee.rotation.x*(1-blend)+bend*blend;leg.ankle.rotation.x=-(leg.hip.rotation.x+leg.knee.rotation.x)*.5;
    }
    r.root.updateMatrixWorld(true);
    const distance=camera?Math.hypot(camera.position.x-x,camera.position.y-1,camera.position.z-z):0,showDetail=seg>=8&&(distance<(seg>=14?48:32)||m.phase==='celebration'&&m.goal?.scorer===p.id);

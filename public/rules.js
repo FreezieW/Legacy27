@@ -44,5 +44,5 @@ export class ReplayBuffer{
 export function sampleReplay(frames,t){
  if(!frames.length)return null;let hi=frames.findIndex(f=>f.time>=t);if(hi<0)return frames.at(-1);if(hi===0)return frames[0];
  const a=frames[hi-1],b=frames[hi],q=clamp((t-a.time)/Math.max(.000001,b.time-a.time),0,1),lerp=(x,y)=>x+(y-x)*q;
- return {...a,time:t,active:q<.5?a.active:b.active,ball:{...a.ball,x:lerp(a.ball.x,b.ball.x),y:lerp(a.ball.y,b.ball.y),z:lerp(a.ball.z,b.ball.z),owner:q<.5?a.ball.owner:b.ball.owner},players:a.players.map((p,i)=>({...p,x:lerp(p.x,b.players[i].x),y:lerp(p.y,b.players[i].y),anim:interpolateMotion(p.anim,b.players[i].anim,q,t)}))};
+ return {...a,time:t,active:q<.5?a.active:b.active,ball:{...a.ball,x:lerp(a.ball.x,b.ball.x),y:lerp(a.ball.y,b.ball.y),z:lerp(a.ball.z,b.ball.z),owner:q<.5?a.ball.owner:b.ball.owner,netImpact:b.ball.netImpact&&b.ball.netImpact.time<=t?b.ball.netImpact:a.ball.netImpact},players:a.players.map((p,i)=>({...p,x:lerp(p.x,b.players[i].x),y:lerp(p.y,b.players[i].y),anim:interpolateMotion(p.anim,b.players[i].anim,q,t)}))};
 }

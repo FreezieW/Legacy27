@@ -33,7 +33,7 @@ export function updateMotion(m,before,dt){
 }
 export function copyMotion(a){return a?{...a,action:a.action?{...a.action,contact:{...a.action.contact}}:null}:null}
 export function interpolateMotion(a,b,q,time){
- if(!a||!b)return copyMotion(a||b);const action=b.action&&b.action.start<=time?b.action:a.action;
+ if(!a||!b)return copyMotion(a||b);const action=b.action&&(b.action.start<=time||b.action.prepare&&b.action.start-b.action.prepare<=time)?b.action:a.action;
  return {heading:a.heading+angleDelta(a.heading,b.heading)*q,pace:lerp(a.pace,b.pace,q),cycle:lerp(a.cycle,b.cycle,q),forward:lerp(a.forward,b.forward,q),lateral:lerp(a.lateral,b.lateral,q),windup:lerp(a.windup||0,b.windup||0,q),action:action?{...action,contact:{...action.contact}}:null};
 }
 export function poseFor(p,m){

@@ -9,7 +9,7 @@
   "scripts": {
     "build": "node scripts/restore-original.mjs",
     "start": "node server/index.mjs",
-    "test": "node --check server/index.mjs && node --check server/bridge.js && node scripts/restore-original.mjs"
+    "test": "node --check server/index.mjs && node --check server/bridge.js && node scripts/restore-original.mjs && node scripts/test-match-start.mjs"
   },
   "dependencies": {
     "pg": "8.16.3"

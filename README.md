@@ -11,7 +11,7 @@ Stand: 5. Dezember 2026. Einstieg für jeden neuen Entwicklungs-Chat: zuerst die
 - `server/bridge.js`: Browser-Speicherbrücke für Konto-Spielstände, ausstehende Saves, Revisionen, Konflikte.
 - `server/schema.sql`: Tabellen legacy_users, legacy_sessions, legacy_clubs (JSONB-Spielstand mit Revision), legacy_save_ops (Operationen).
 - `package.json`, `render.yaml`: Build/Start und Hosting-Konfiguration. Tatsächliche Render-Einstellungen separat verifizieren.
-- Routen: /, /game, /offline (unverändertes Original ohne Konto), /account, /login, /register, /logout, /bridge.js, PUT /api/save, /health (inkl. DB), /health/live (Prozess).
+- Routen: /, /game, /offline (V39 ohne Konto, mit dokumentiertem Matchstartfix), /account, /login, /register, /logout, /bridge.js, PUT /api/save, /health (inkl. DB), /health/live (Prozess).
 - Offline-Matches laufen browserseitig. Umfang echter Multiplayer-Funktionalität und einzelner V39-Spielmodi noch nicht geprüft.
 
 ## Verbindliche Entwicklungsregeln
@@ -27,3 +27,9 @@ Stand: 5. Dezember 2026. Einstieg für jeden neuen Entwicklungs-Chat: zuerst die
 `npm install --omit=dev`; `npm test` prüft Syntax von Server und Bridge und rekonstruiert das Original mit Hash-Prüfung. `npm start` startet den Server. Diese Basistests ersetzen keine Browser-/Gameplay- oder DB-Integrationstests. Render-Build laut render.yaml: npm install --omit=dev && npm test. DATABASE_URL ausschließlich intern über Render bereitstellen.
 
 **Wichtig:** Die kostenlose Datenbank läuft laut Render am 4. Januar 2027 um ca. 23:31 MEZ ab. Rechtzeitig sicheren Export und Migration/Verlängerungsoption mit Eigentümer abstimmen. Backups nicht im öffentlichen Repository ablegen. Ein erfolgreiches Backup wurde noch nicht nachgewiesen.
+
+## Critical Blackscreen Fix – 06.12.2026
+- Ursache im unveränderten V39-Archiv (original/parts/004.part, MatchGame-Konstruktor): ein //-Kommentar verschluckt die restliche Initialisierung derselben Zeile, einschließlich formSpots, players, ball, Kamera und boundFrame. game.start() wirft dadurch TypeError (reading '9'). Reproduziert mit der tatsächlichen archivierten Engine und simulierten Browser-APIs.
+- Fix: server/match-start-fix.mjs ersetzt genau einen Kommentar durch einen Blockkommentar. server/index.mjs wendet den Fix erst nach erfolgreicher Original-SHA-256-Prüfung auf die ausgelieferte HTML-Kopie an (/offline, / ohne DB, /game mit Konto). Originalteile und Prüfsumme bleiben unverändert. Kein Austausch von Renderer, Physik, KI, Kamera oder Steuerung; keine Datenbankänderung.
+- Vor Push: Regression mit tatsächlichem Engine-Code, simuliertem WebGL/Canvas, 22 Spielern, Ball, Kamera, erstem Frame, Steuerungsimpuls, Uhr, Halbzeit und Ende in drei verkürzten simulierten Partien bestanden. scripts/test-match-start.mjs wiederholt diese Prüfung in npm test. Kein echter Browsertest oder visueller Nachweis; Produktions-HTTP/DNS aus lokaler Umgebung nicht verfügbar. Eigentümer übernimmt praktischen Gameplay-Test auf Live-Website (Start, vollständige Partie, Wiederholung, Reload, Sichtprüfung und Konsole). Bis dahin nicht als endgültig abgeschlossen bewerten.
+- Render vor Fix: letzter verfügbarer Deploy 7af3a33b628584c877d424aa4adcabb8decb9454 live; Startlog databaseConfigured:false. Dies ist ein separater Befund, nicht Ursache des reproduzierten Matchstartfehlers. Keine DB-Einstellungen geändert. Nach Push tatsächlichen Deploy-Commit und Build-/Startlogs prüfen; nicht aus dem GitHub-Commit auf Live-Status schließen.

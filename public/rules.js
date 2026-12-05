@@ -7,7 +7,7 @@ export const SHOTS=['shoot','lob','power','low','finesse','header','volley','hal
 export const CELEBRATIONS=['Arme ausbreiten','Fäuste nach oben','Sprungjubel','Knierutscher','Mannschaftsjubel'];
 export function chargeFor(ms){return clamp(Math.max(0,ms)/500,0,1)}
 export function shotProfile(kind,power,distance,attribute){
- const q=clamp(power,0,1),skill=attribute/100;
+ const q=clamp(power,0,1),skill=attribute/100;kind=kind==='halfVolley'||kind==='firstTime'?'volley':kind;
  const speeds={shoot:34,lob:24,power:41,low:37,finesse:32,header:25,volley:37};
  const lifts={shoot:.3+q*q*9.5,lob:4+q*7.8+Math.min(distance,30)*.065,power:.4+q*q*8.2,low:.12+q*.5,finesse:.5+q*q*7.7,header:1+q*3,volley:.7+q*q*7};
  return {speed:Math.min(46,speeds[kind]*1.30*(.34+.66*q)*(.82+.24*skill)),vz:lifts[kind],spin:kind==='finesse'?7.0:0};

@@ -39,7 +39,7 @@ export function interceptRanking(m,recent=[],team=0){
 }
 export function keeperSkill(p){return clamp(p.gk??p.def??65,1,99)/100}
 export function beginKeeperRead(m,p){const s=m.lastShot;if(!s||s.team===p.t)return null;if(p.saveRead?.shot===s)return p.saveRead;const skill=keeperSkill(p),reaction=.245-.115*skill;return p.saveRead={shot:s,ready:m.time+reaction,dive:null}}
-export function keeperMotion(m,p,dt){
+export function keeperMotion(m,p,dt){if(m.setFlight)return legacyKeeperMotion(m,p,dt);
  const read=beginKeeperRead(m,p);if(!read)return false;const b=m.ball,s=p.t?1:-1,skill=keeperSkill(p);if(m.time<read.ready)return true;
  if(read.dive){const d=read.dive,age=m.time-d.time;if(age<.42)p.y+=clamp(d.target-p.y,-d.speed*dt,d.speed*dt);return true}
  const seconds=(p.x-b.x)/(b.vx||.00001);if(seconds<=0||b.vx*s<=0||seconds>1.25)return false;
@@ -47,7 +47,7 @@ export function keeperMotion(m,p,dt){
  if(seconds<.53&&Math.abs(delta)>.38&&Math.abs(delta)<3.15){read.dive={time:m.time,target:clamp(f.y,29.8,38.2),speed:2.9+skill*1.65,side:Math.sign(delta),height:f.z,kind:f.z>1.05?'diveHigh':f.z<.32&&seconds<.24?'footSave':'diveLow'};return true}
  p.y+=clamp(delta,-(2.6+skill*.85)*dt,(2.6+skill*.85)*dt);return true;
 }
-export function keeperContact(m,p,b,prev){
+export function keeperContact(m,p,b,prev){if(m.setFlight)return legacyKeeperContact(m,p,b,prev);
  if(m.setFlight?.kind==='penalty')return false;const shot=m.lastShot,skill=keeperSkill(p),read=p.saveRead,active=!!shot&&shot.team!==p.t;
  const dive=active&&read?.shot===shot&&read.dive,age=dive?m.time-dive.time:0,extension=dive?Math.sin(clamp(age/.42,0,1)*Math.PI)*(.38+skill*.28):0;
  const center={x:p.x,y:p.y+(dive?dive.side*extension:0)},dx=b.x-prev.x,dy=b.y-prev.y,den=dx*dx+dy*dy||1,u=clamp(((center.x-prev.x)*dx+(center.y-prev.y)*dy)/den,0,1),x=prev.x+dx*u,y=prev.y+dy*u,z=prev.z+(b.z-prev.z)*u;
@@ -72,3 +72,21 @@ export function goalFrameContact(prev,b){
  }
  return best;
 }
+
+function legacyKeeperRead(m,p){const s=m.lastShot;if(!s||s.team===p.t)return null;if(p.saveRead?.shot===s)return p.saveRead;const skill=keeperSkill(p),reaction=.23-.105*skill;return p.saveRead={shot:s,ready:m.time+reaction,dive:null}}
+function legacyKeeperMotion(m,p,dt){
+ const read=legacyKeeperRead(m,p);if(!read)return false;const b=m.ball;if(m.time<read.ready)return true;
+ if(read.dive){const d=read.dive,age=m.time-d.time;if(age<.36){p.y+=clamp(d.target-p.y,-d.speed*dt,d.speed*dt);return true}return true}
+ const goal=p.t?105:0,depth=p.x,seconds=(depth-b.x)/(b.vx||.00001);
+ if(seconds>0&&seconds<.48&&Math.abs(goal-b.x)<23){const predicted=b.y+b.vy*seconds+(b.spin||0)*seconds*seconds*.5,delta=predicted-p.y;if(Math.abs(delta)>.42&&Math.abs(delta)<3.15){read.dive={time:m.time,target:clamp(predicted,30.5,37.5),speed:3.1+keeperSkill(p)*1.5,side:Math.sign(delta)};return true}}
+ return false;
+}
+function legacyKeeperContact(m,p,b,prev){
+ if(m.setFlight?.kind==='penalty')return false;const shot=m.lastShot,skill=keeperSkill(p),read=p.saveRead,active=!!shot&&shot.team!==p.t;
+ const dive=active&&read?.shot===shot&&read.dive,age=dive?m.time-dive.time:0,extension=dive?Math.sin(clamp(age/.36,0,1)*Math.PI)*.52:0;
+ const center={x:p.x,y:p.y+(dive?dive.side*extension:0)},dx=b.x-prev.x,dy=b.y-prev.y,den=dx*dx+dy*dy||1,u=clamp(((center.x-prev.x)*dx+(center.y-prev.y)*dy)/den,0,1),x=prev.x+dx*u,y=prev.y+dy*u,z=prev.z+(b.z-prev.z)*u;
+ const reach=active?.47+skill*.19+(dive?extension*.35:0):.93,top=active?1.57+skill*.18+(dive?.12:0):1.85;
+ if(z>top||z<-.1||Math.hypot(x-center.x,y-center.y)>reach)return false;
+ return {x,y,z,reach,dive:!!dive};
+}
+

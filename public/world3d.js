@@ -110,3 +110,6 @@ export function createPlayers(T,world,cards=[],opponents=[]){
  }
  return {roots,batches,update};
 }
+
+// Shared teardown also works without a WebGL context (automated lifecycle checks).
+export function disposeScene(scene){const geos=new Set(),mats=new Set(),textures=new Set(),shadows=new Set();scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)geos.add(o.geometry);if(o.shadow)shadows.add(o.shadow);for(const mat of (Array.isArray(o.material)?o.material:o.material?[o.material]:[])){mats.add(mat);for(const v of Object.values(mat))if(v?.isTexture)textures.add(v)}});for(const g of geos)g.dispose();for(const m of mats)m.dispose();for(const t of textures)t.dispose();for(const s of shadows)s.dispose?.();scene.clear();return {geometries:geos.size,materials:mats.size,textures:textures.size,shadows:shadows.size}}

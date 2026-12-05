@@ -1,6 +1,19 @@
 {
-  "version": "15.7.0",
+  "version": "15.9.0",
   "updates": [
+    {
+      "version": "15.9.0",
+      "title": "V15.9 – Critical Gameplay & Performance Fix",
+      "date": "2026-12-05",
+      "image": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%221200%22%20height%3D%22500%22%20viewBox%3D%220%200%201200%20500%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22bg%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%2308131c%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23173f36%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22fast%22%20x2%3D%221%22%20y2%3D%220%22%3E%3Cstop%20stop-color%3D%22%23a8f4c8%22%20stop-opacity%3D%220%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23a8f4c8%22%2F%3E%3C%2FlinearGradient%3E%3CradialGradient%20id%3D%22ball%22%3E%3Cstop%20stop-color%3D%22%23fff%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%238fa99e%22%2F%3E%3C%2FradialGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%221200%22%20height%3D%22500%22%20fill%3D%22url(%23bg)%22%2F%3E%3Cg%20transform%3D%22translate(665%2025)%22%20stroke%3D%22%2377a699%22%20opacity%3D%22.32%22%20fill%3D%22none%22%20stroke-width%3D%222%22%3E%3Cpath%20d%3D%22M0%2050L500%2050L500%20420L0%20420ZM250%2050V420%22%2F%3E%3Ccircle%20cx%3D%22250%22%20cy%3D%22235%22%20r%3D%2270%22%2F%3E%3Cpath%20d%3D%22M0%20130H95V340H0M500%20130H405V340H500%22%2F%3E%3C%2Fg%3E%3Cg%20stroke%3D%22url(%23fast)%22%20fill%3D%22none%22%20stroke-width%3D%227%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M652%20350L1050%20165M742%20372L1062%20222M668%20293L980%20140%22%2F%3E%3C%2Fg%3E%3Ccircle%20cx%3D%221065%22%20cy%3D%22166%22%20r%3D%2243%22%20fill%3D%22url(%23ball)%22%2F%3E%3Cpath%20d%3D%22M1065%20146l18%2013-7%2021h-22l-7-21z%22%20fill%3D%22%23192b28%22%2F%3E%3Ccircle%20cx%3D%221065%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22none%22%20stroke%3D%22%23b3ffcb%22%20stroke-width%3D%222%22%20opacity%3D%22.45%22%2F%3E%3Cg%20font-family%3D%22Arial%2Csans-serif%22%3E%3Ctext%20x%3D%2264%22%20y%3D%2277%22%20fill%3D%22%23b3ffcb%22%20font-size%3D%2226%22%20font-weight%3D%22700%22%20letter-spacing%3D%225%22%3ELEGACY%2027%20%2F%20V15.9%3C%2Ftext%3E%3Ctext%20x%3D%2260%22%20y%3D%22183%22%20font-size%3D%2265%22%20font-weight%3D%22900%22%20fill%3D%22%23fff%22%3ECRITICAL%3C%2Ftext%3E%3Ctext%20x%3D%2260%22%20y%3D%22258%22%20font-size%3D%2265%22%20font-weight%3D%22900%22%20fill%3D%22%23fff%22%3EGAMEPLAY%3C%2Ftext%3E%3Ctext%20x%3D%2264%22%20y%3D%22318%22%20font-size%3D%2240%22%20font-weight%3D%22700%22%20fill%3D%22%23b3ffcb%22%3E%26amp%3B%20PERFORMANCE%20FIX%3C%2Ftext%3E%3Cpath%20d%3D%22M64%20357H585%22%20stroke%3D%22%2377a699%22%20stroke-opacity%3D%22.65%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%22400%22%20fill%3D%22%23c6dce3%22%20font-size%3D%2222%22%3EPACE%20%C2%B7%20STABILITY%20%C2%B7%20RESPONSE%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "changes": [
+        "Zeitbasierte 60-Hz-Simulation im Browser und auf dem autoritativen Server; begrenzter Nachholpuffer statt unnötigem Zeitverlust",
+        "Automatische Render-, Schatten-, Zuschauer- und Stadiondetails; gebündelte Stadionobjekte und sichtbare Spielerinstanzen",
+        "6 % höheres Lauf- und Sprinttempo, 10 % mehr Grundbeschleunigung, 15–25 % schnellere flache Pässe je nach Distanz",
+        "Eigenständiger Online-Eingabetakt, begrenzte Snapshot-Warteschlange und wiederverwendete Interpolation",
+        "Optionaler Performance-Monitor mit FPS, Frame Time, aktueller Grafikstufe und gemessener Server-Roundtrip-Zeit"
+      ]
+    },
     {
       "version": "15.7.0",
       "title": "V15.7 – Performance & Gameplay Responsiveness",

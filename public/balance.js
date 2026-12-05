@@ -23,12 +23,14 @@ export function forecast(m,t){
  for(let a=0;a<t-1e-8;){const dt=Math.min(.05,t-a);vy+=spin*dt;spin*=Math.pow(.82,dt);x+=vx*dt;y+=vy*dt;z+=vz*dt;vz-=9.81*dt;if(z<0){z=0;vz=Math.abs(vz)>.7?-vz*.35:0}const drag=Math.pow(m.receive?.rolling?.82:z>.05?.94:.54,dt);vx*=drag;vy*=drag;a+=dt}
  return {x:clamp(x,.2,104.8),y:clamp(y,.2,67.8),z};
 }
+// Integrate each complete .05s interval once; evaluate partial sample steps on a scratch copy.
+export function interceptionSamples(m,count=26,interval=.12){const b=m.ball;if(b.owner!==null)return Array.from({length:count},(_,i)=>({t:i*interval,...forecast(m,i*interval)}));const state={x:b.x,y:b.y,z:b.z||0,vx:b.vx||0,vy:b.vy||0,vz:b.vz||0,spin:b.spin||0},scratch={...state},rolling=!!m.receive?.rolling,advance=(s,dt)=>{s.vy+=s.spin*dt;s.spin*=Math.pow(.82,dt);s.x+=s.vx*dt;s.y+=s.vy*dt;s.z+=s.vz*dt;s.vz-=9.81*dt;if(s.z<0){s.z=0;s.vz=Math.abs(s.vz)>.7?-s.vz*.35:0}const drag=Math.pow(rolling?.82:s.z>.05?.94:.54,dt);s.vx*=drag;s.vy*=drag};let elapsed=0;const samples=[];for(let i=0;i<count;i++){const t=i*interval;while(elapsed+.05<=t+1e-8){advance(state,.05);elapsed+=.05}Object.assign(scratch,state);if(t-elapsed>1e-8)advance(scratch,t-elapsed);samples.push({t,x:clamp(scratch.x,.2,104.8),y:clamp(scratch.y,.2,67.8),z:scratch.z})}return samples}
 export function interceptRanking(m,recent=[],team=0,includeActive=false){
- const b=m.ball,def=m.controlsMode(team)==='defense',owner=b.owner===null?null:m.players[b.owner],samples=Array.from({length:26},(_,i)=>({t:i*.12,...forecast(m,i*.12)}));
+ const b=m.ball,def=m.controlsMode(team)==='defense',owner=b.owner===null?null:m.players[b.owner],samples=interceptionSamples(m);
  return m.players.filter(p=>p.t===team&&!p.sentOff&&p.n!==0&&(includeActive||p.id!==(m.activeFor?m.activeFor(team):m.active))).map(p=>{
  const cap=runSpeed(p,true,false),v=p.velocity||{x:Math.sin(p.anim?.heading||0)*(p.anim?.pace||0),y:Math.cos(p.anim?.heading||0)*(p.anim?.pace||0)},skill=p.brain?.interceptions??.65;
  const recovery=Math.max(p.recovery||0,p.slide?.left||0);let best=null,fallback=null;
- for(const f of samples){if(f.z>1.15)continue;const dx=f.x-p.x,dy=f.y-p.y,d=Math.hypot(dx,dy),toward=clamp((v.x*dx+v.y*dy)/(d||1),-cap,cap),need=Math.max(0,d-.78),acc=23,accelerate=(cap-toward)/acc,accDistance=(toward+cap)*accelerate*.5;
+ for(const f of samples){if(f.z>1.15)continue;const dx=f.x-p.x,dy=f.y-p.y,d=Math.hypot(dx,dy),toward=clamp((v.x*dx+v.y*dy)/(d||1),-cap,cap),need=Math.max(0,d-.78),acc=28.336*(1+(clamp(p.agility??p.dribble??65,1,99)-65)*.0015)*(.93+(p.dribble??65)*.0011),accelerate=(cap-toward)/acc,accDistance=(toward+cap)*accelerate*.5;
  const eta=recovery+(need===0?0:need<=accDistance?(-toward+Math.sqrt(toward*toward+2*acc*need))/acc:accelerate+(need-accDistance)/cap),behind=def&&owner&&(team?f.x-p.x:p.x-f.x)>1.5,penalty=behind?.65+Math.min(.8,Math.abs(p.x-f.x)*.09):0;
  const arrival=Math.max(f.t,eta),cost=arrival+penalty+(1-skill)*.22,entry={cost,eta:arrival,point:f,between:team?p.x>=f.x-1.5:p.x<=f.x+1.5};
  if(eta<=f.t+.035&&(!best||cost<best.cost))best=entry;

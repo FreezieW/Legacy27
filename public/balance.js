@@ -4,11 +4,11 @@ export const GOAL=Object.freeze({width:7.32,height:2.44,postRadius:.06,depth:2.1
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 export function runSpeed(p,sprint=false,carrying=false,ai=false){
  const pace=clamp(p.pace||65,1,99),old=ai?5.1+pace*.016:5.4+pace*.025;
- const speed=old*(sprint?1.32*.75:.8);return speed*(carrying?.92:1);
+ const speed=old*(sprint?1.32*.75*.80:.8*.85);return speed*(carrying?.92:1);
 }
 export function movePlayer(p,dx,dy,limit,dt){
  const old=p.velocity||(p.velocity={x:0,y:0}),len=Math.hypot(dx,dy),scale=Math.min(1,len)/(len||1),tx=dx*scale*limit,ty=dy*scale*limit;
- const reversing=old.x*tx+old.y*ty<0,rate=(len<.01?39:reversing?30:35)*(.93+(p.dribble??65)*.0011),deltaX=tx-old.x,deltaY=ty-old.y,d=Math.hypot(deltaX,deltaY),factor=Math.min(1,rate*dt/(d||1));
+ const reversing=old.x*tx+old.y*ty<0,rate=(len<.01?28:reversing?16:23)*(.93+(p.dribble??65)*.0011),deltaX=tx-old.x,deltaY=ty-old.y,d=Math.hypot(deltaX,deltaY),factor=Math.min(1,rate*dt/(d||1));
  old.x+=deltaX*factor;old.y+=deltaY*factor;
  const mag=Math.hypot(old.x,old.y);if(mag>limit&&len>.01){old.x*=limit/mag;old.y*=limit/mag}
  p.x+=old.x*dt;p.y+=old.y*dt;
@@ -18,15 +18,15 @@ export function forecast(m,t){
  const b=m.ball;if(b.owner!==null){const p=m.players[b.owner],v=p.velocity||{x:Math.sin(p.anim?.heading||0)*(p.anim?.pace||0),y:Math.cos(p.anim?.heading||0)*(p.anim?.pace||0)},factor=Math.min(t,1.35);return {x:clamp(b.x+v.x*factor,.2,104.8),y:clamp(b.y+v.y*factor,.2,67.8),z:.15}}
  // Integrate the same drag, spin and bounce used by open play.
  let x=b.x,y=b.y,z=b.z||0,vx=b.vx||0,vy=b.vy||0,vz=b.vz||0,spin=b.spin||0;
- for(let a=0;a<t-1e-8;){const dt=Math.min(.05,t-a);vy+=spin*dt;spin*=Math.pow(.82,dt);x+=vx*dt;y+=vy*dt;z+=vz*dt;vz-=9.81*dt;if(z<0){z=0;vz=Math.abs(vz)>.7?-vz*.35:0}const drag=Math.pow(z>.05?.94:.54,dt);vx*=drag;vy*=drag;a+=dt}
+ for(let a=0;a<t-1e-8;){const dt=Math.min(.05,t-a);vy+=spin*dt;spin*=Math.pow(.82,dt);x+=vx*dt;y+=vy*dt;z+=vz*dt;vz-=9.81*dt;if(z<0){z=0;vz=Math.abs(vz)>.7?-vz*.35:0}const drag=Math.pow(m.receive?.rolling?.82:z>.05?.94:.54,dt);vx*=drag;vy*=drag;a+=dt}
  return {x:clamp(x,.2,104.8),y:clamp(y,.2,67.8),z};
 }
-export function interceptRanking(m,recent=[],team=0){
+export function interceptRanking(m,recent=[],team=0,includeActive=false){
  const b=m.ball,def=m.controlsMode(team)==='defense',owner=b.owner===null?null:m.players[b.owner],samples=Array.from({length:26},(_,i)=>({t:i*.12,...forecast(m,i*.12)}));
- return m.players.filter(p=>p.t===team&&!p.sentOff&&p.n!==0&&p.id!==(m.activeFor?m.activeFor(team):m.active)).map(p=>{
+ return m.players.filter(p=>p.t===team&&!p.sentOff&&p.n!==0&&(includeActive||p.id!==(m.activeFor?m.activeFor(team):m.active))).map(p=>{
  const cap=runSpeed(p,true,false),v=p.velocity||{x:Math.sin(p.anim?.heading||0)*(p.anim?.pace||0),y:Math.cos(p.anim?.heading||0)*(p.anim?.pace||0)},skill=p.brain?.interceptions??.65;
  const recovery=Math.max(p.recovery||0,p.slide?.left||0);let best=null,fallback=null;
- for(const f of samples){if(f.z>1.15)continue;const dx=f.x-p.x,dy=f.y-p.y,d=Math.hypot(dx,dy),toward=clamp((v.x*dx+v.y*dy)/(d||1),-cap,cap),need=Math.max(0,d-.78),acc=32,accelerate=(cap-toward)/acc,accDistance=(toward+cap)*accelerate*.5;
+ for(const f of samples){if(f.z>1.15)continue;const dx=f.x-p.x,dy=f.y-p.y,d=Math.hypot(dx,dy),toward=clamp((v.x*dx+v.y*dy)/(d||1),-cap,cap),need=Math.max(0,d-.78),acc=23,accelerate=(cap-toward)/acc,accDistance=(toward+cap)*accelerate*.5;
  const eta=recovery+(need===0?0:need<=accDistance?(-toward+Math.sqrt(toward*toward+2*acc*need))/acc:accelerate+(need-accDistance)/cap),behind=def&&owner&&(team?f.x-p.x:p.x-f.x)>1.5,penalty=behind?.65+Math.min(.8,Math.abs(p.x-f.x)*.09):0;
  const arrival=Math.max(f.t,eta),cost=arrival+penalty+(1-skill)*.22,entry={cost,eta:arrival,point:f,between:team?p.x>=f.x-1.5:p.x<=f.x+1.5};
  if(eta<=f.t+.035&&(!best||cost<best.cost))best=entry;

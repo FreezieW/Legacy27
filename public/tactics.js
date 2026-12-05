@@ -61,7 +61,7 @@ function planAttack(m,t,profile,field,targets){
   else if(r==='DM'){x=clamp(ballP-13,24,72);y=clamp(34+side*8+(b.y-34)*.18,8,60);job='rest'}
   else if(r==='CM'||r==='AM'){x=clamp(ballP+(r==='CM'?-4:7),27,limit);y=clamp(34+side*(r==='CM'?13:5)+(b.y-34)*.18,8,60);}
   else{const run=counter?17:10;x=clamp(Math.max(home,ballP+run),45,Math.min(101,limit));y=r==='WG'?(side<0?7:61):34+clamp((b.y-34)*-.2,-5,5);job='run';if(ballP>77&&Math.abs(b.y-34)>16){x=Math.min(limit,r==='ST'?96:90);y=r==='ST'?34:side===Math.sign(b.y-34)?25:43}}
-  if(owner?.id===p.id){const g={x:world(101,t),y:34},forward=world(clamp(ballP+9,3,101),t),options=[{x:forward,y:p.y},{x:forward,y:clamp(p.y-8,3,65)},{x:forward,y:clamp(p.y+8,3,65)}];options.sort((a,b)=>carrierSpace(b,enemies,g)-carrierSpace(a,enemies,g));targets[p.id]={...options[0],job:'carry'};continue}
+  if(owner?.id===p.id){const g={x:world(101,t),y:34},forward=world(clamp(ballP+9,3,101),t),options=[{x:forward,y:p.y},{x:forward,y:clamp(p.y-8,3,65)},{x:forward,y:clamp(p.y+8,3,65)}];options.sort((a,b)=>carrierSpace(b,enemies,g)-carrierSpace(a,enemies,g));targets[p.id]={...options[0],job:'carry',sprint:space(p,enemies)>6&&space(options[0],enemies)>4};continue}
   if(r!=='CB'&&r!=='DM'){const options=[y,y-4,y+4].map(Y=>({x:world(x,t),y:clamp(Y,3,65)}));const value=q=>space(q,enemies)+(owner&&['CM','AM'].includes(r)?clearance(owner,q,enemies)*.65-Math.abs(dist(owner,q)-12)*.17:0);options.sort((u,v)=>value(v)-value(u));y=mix(y,options[0].y,.4+a.vision*.35)}
   targets[p.id]={x:world(clamp(x,2,102),t),y:clamp(y,2,66),job};
  }
@@ -99,7 +99,7 @@ export function cpuDecision(m,p){
  const dirs=[[-1,0],[-.7,-.7],[-.7,.7],[0,-1],[0,1],[1,0]],options=[];
  for(const kind of ['pass','through',...(p.x<37&&angle>17?['cross']:[])])for(const dir of dirs){const q=passTarget(m,p,kind,dir);if(!q)continue;const gain=(p.x-q.tx),score=q.clearance*1.2+space(q.q,m.players.filter(e=>!e.sentOff&&e.t===0))*.55+gain*(kind==='through'?.44:.25)-q.d*.12+(kind==='cross'?4:0);options.push({kind,dir,target:q.q.id,score,power:kind==='pass'?.53:.68})}
  options.sort((a,b)=>b.score-a.score);const best=options[Math.min(options.length-1,Math.floor(m.random()*(1+(1-profile.read)*3)))];
- if(best&&(pressure||best.score>9+profile.risk*3||m.random()<.14))return best;
+ const age=m.time-(m.cpuHold?.id===p.id?m.cpuHold.since:m.time),nearest=space(p,m.players.filter(e=>!e.sentOff&&e.t===0)),urgent=nearest<2.1,open=nearest>5,forward=m.ai?.targets?.[p.id],room=forward&&freeSpace(forward,m.players.filter(e=>!e.sentOff&&e.t===0));if(best&&(urgent&&best.score>3||pressure&&age>.38&&best.score>8||!open&&age>.95&&best.score>12||age>(room>4?2.8:1.65)&&best.score>13+profile.risk*2||age>4.5&&best.score>8))return best;
  return null;
 }
 export function attemptPress(m,dt){

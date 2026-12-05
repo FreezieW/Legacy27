@@ -1,0 +1,17 @@
+{
+  "name": "legacy27",
+  "version": "39.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "build": "node scripts/restore-original.mjs",
+    "start": "node server/index.mjs",
+    "test": "node --check server/index.mjs && node --check server/bridge.js && node scripts/restore-original.mjs"
+  },
+  "dependencies": {
+    "pg": "8.16.3"
+  }
+}

@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: Legacy27
+    runtime: node
+    plan: free
+    region: frankfurt
+    repo: https://github.com/FreezieW/Legacy27
+    branch: main
+    autoDeployTrigger: commit
+    buildCommand: npm install --omit=dev && npm test
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 22.16.0
+      - key: DATABASE_URL
+        fromDatabase:
+          name: Legacy27-DB
+          property: connectionString
+databases:
+  - name: Legacy27-DB
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: "16"
+    ipAllowList: []

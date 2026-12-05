@@ -15,7 +15,7 @@ export function setpieceShot(p,r,power,elapsed,random=Math.random,preview=false)
  const vz=pen?(r.type==='panenka'?5.4+q*2: .4+clamp(r.height??.4,0,1)*4.3+Math.max(0,q-.82)*18):r.type==='low'?.15+q*.45:(4.905*flight+clamp(r.height??.5,0,1)*2.1/Math.max(.2,flight))*type.lift+contactY*1.1+Math.max(0,q-.86)*12;
  return {vx:s*speed,vy,vz:Math.max(.08,vz),spin,knuckle:!pen&&r.type==='knuckle',timing,kind:pen&&r.type==='panenka'?'lob':r.type==='low'?'low':r.type==='power'?'power':'shoot'};
 }
-export function trajectory(p,r,power=.65){const b={x:r.x,y:r.y,z:.11,...setpieceShot(p,r,power,0,()=>.5,true)},points=[];for(let i=0;i<(r.rework?15:36);i++){const dt=.04;b.vy+=b.spin*dt;b.spin*=Math.pow(.82,dt);b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt;b.vz-=9.81*dt;const friction=Math.pow(b.z>.05?.94:.54,dt);b.vx*=friction;b.vy*=friction;if(b.knuckle)b.vy+=Math.sin(i*dt*23)*dt*1.7;if(b.z<0)break;points.push({x:b.x,y:b.y,z:b.z});if(b.x<0||b.x>105)break}return points}
+export function trajectory(p,r,power=.65){const b={x:r.x,y:r.y,z:.11,...setpieceShot(p,r,power,0,()=>.5,true)},points=r.rework?[{x:r.x,y:r.y,z:.11}]:[];for(let i=0;i<(r.rework?15:36);i++){const dt=.04;b.vy+=b.spin*dt;b.spin*=Math.pow(.82,dt);b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt;b.vz-=9.81*dt;const friction=Math.pow(b.z>.05?.94:.54,dt);b.vx*=friction;b.vy*=friction;if(b.knuckle)b.vy+=Math.sin(i*dt*23)*dt*1.7;if(b.z<0)break;points.push({x:b.x,y:b.y,z:b.z});if(b.x<0||b.x>105)break}return points}
 export function prepareSetPiece(m,out){
  const team=out.team,s=team?-1:1,g=team?0:105,pen=out.kind==='penalty',x=pen?g-s*11:clamp(out.x,1,104),y=pen?34:clamp(out.y,1,67),field=livePlayers(m),taker=field.filter(p=>p.t===team&&p.n!==0).sort((a,b)=>(b.shot*.65+b.pass*.35)-(a.shot*.65+a.pass*.35))[0]||field.find(p=>p.t===team),keeper=field.find(p=>p.t!==team&&p.n===0)||field.find(p=>p.t!==team);
  const wall=[],distance=Math.hypot(g-x,34-y),n=pen||out.kind==='indirect'||distance>38?0:distance<20?4:distance<29?3:2;
@@ -34,7 +34,7 @@ export function simpleFreeKick(r,input,dt){
  return r
 }
 
-export function contactTechnique(x=0,y=0){if(Math.abs(x)<.14&&Math.abs(y)<.13)return {key:'straight',label:'Straight Shot'};if(Math.abs(x)<.14&&Math.abs(y-.20)<.07)return {key:'knuckle',label:'Knuckleball'};if(Math.abs(x)>.16)return {key:x<0?'inside':'outside',label:x<0?'Inside Foot Curled':'Outside Foot Curled'};return y>.15?{key:'top',label:'Top Spin'}:{key:'back',label:'Back Spin'}}
+export function contactTechnique(x=0,y=0){if(Math.abs(x)<.14&&Math.abs(y)<.13)return {key:'straight',label:'Straight Shot'};if(Math.abs(x)<.14&&Math.abs(y-.23)<.08)return {key:'knuckle',label:'Knuckleball'};if(Math.abs(x)>.16)return {key:x<0?'inside':'outside',label:x<0?'Inside Foot Curled':'Outside Foot Curled'};return y>.15?{key:'top',label:'Top Spin'}:{key:'back',label:'Back Spin'}}
 export function timingColor(t,skill=.65){const q=timingQuality(t,skill);return q>=.92?0x57ef80:q>=.55?0xf8d54d:0xf05a3c}
 function contactShot(p,r,q,elapsed,random,preview,skill,s,d,pen){
  const timing=pen?timingQuality(elapsed,skill):1,x=clamp(r.contactX||0,-1,1),y=clamp(r.contactY||0,-1,1),tech=contactTechnique(x,y).key;

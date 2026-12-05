@@ -84,22 +84,16 @@ export class TacticalAI{
 }
 // Directional target selection. Prediction uses measured player movement,
 // with a forward bias only when a through pass is deliberately requested.
-export function passTarget(m,p,kind,dir,requested=null,power=.58){
- const through=kind==='through'||kind==='highThrough',high=kind==='cross'||kind==='highThrough',t=p.t,s=t?-1:1,a=skills(p),opps=m.players.filter(q=>!q.sentOff&&q.t!==t),[dx,dy]=unit(...dir);
- const mates=m.players.filter(q=>!q.sentOff&&q.t===t&&q.id!==p.id&&q.n!==0);
- const scored=mates.map(q=>{const [ux,uy]=unit(q.x-p.x,q.y-p.y),d=dist(q,p),f=(q.x-p.x)*s,{tx,ty}=leadPass(m,p,q,kind,power),target={x:tx,y:ty},lane=clearance(p,target,opps),align=ux*dx+uy*dy,run=m.ai?.targets?.[q.id]?.sprint?1:0;
- const [px,py]=unit(tx-p.x,ty-p.y),futureAlign=px*dx+py*dy,aim=align*.65+futureAlign*.35;const score=aim*52-(align<.15?28:0)-d*(through?.16:.43)+(through?Math.max(-10,Math.min(22,f))*.25+run*4:0)+freeSpace(q,opps)*.65+Math.min(7,lane)*(high?.35:1.55)*a.vision+(kind==='cross'&&Math.abs(q.y-34)<15?7:0)+(requested===q.id?200:0);
- return {q,tx,ty,score,clearance:lane,d};
- }).sort((u,v)=>v.score-u.score||u.q.id-v.q.id);return scored[0];
-}
+export function passCandidates(m,p,kind,power=.58){const through=kind==='through'||kind==='highThrough',high=kind==='cross'||kind==='highThrough',t=p.t,s=t?-1:1,a=skills(p),opps=m.players.filter(q=>!q.sentOff&&q.t!==t),mates=m.players.filter(q=>!q.sentOff&&q.t===t&&q.id!==p.id&&q.n!==0);return mates.map(q=>{const [ux,uy]=unit(q.x-p.x,q.y-p.y),d=dist(q,p),f=(q.x-p.x)*s,{tx,ty}=leadPass(m,p,q,kind,power),lane=clearance(p,{x:tx,y:ty},opps),run=m.ai?.targets?.[q.id]?.sprint?1:0,[px,py]=unit(tx-p.x,ty-p.y),open=freeSpace(q,opps);return {q,tx,ty,clearance:lane,d,ux,uy,px,py,through,high,f,run,open,vision:a.vision,central:kind==='cross'&&Math.abs(q.y-34)<15?7:0}})}
+export function passTarget(m,p,kind,dir,requested=null,power=.58,candidates=null){const [dx,dy]=unit(...dir);let best;for(const c of candidates||passCandidates(m,p,kind,power)){const {q,tx,ty,clearance:lane,d,ux,uy,px,py,through,high,f,run,open,vision,central}=c,align=ux*dx+uy*dy,futureAlign=px*dx+py*dy,aim=align*.65+futureAlign*.35,score=aim*52-(align<.15?28:0)-d*(through?.16:.43)+(through?Math.max(-10,Math.min(22,f))*.25+run*4:0)+open*.65+Math.min(7,lane)*(high?.35:1.55)*vision+central+(requested===q.id?200:0);if(!best||score>best.score||score===best.score&&q.id<best.q.id)best={q,tx,ty,score,clearance:lane,d}}return best}
 export function cpuDecision(m,p){
  const profile=DIFFICULTIES[difficultyKey(m.difficulty)],d=progress(p.x,0),g=goal(0),pressure=m.players.filter(q=>!q.sentOff&&q.t===0&&dist(q,p)<4).length,angle=Math.abs(p.y-34),aim=unit(g.x-p.x,g.y-p.y);
  if(p.n===0){const pass=passTarget(m,p,'pass',[-1,0]);return {kind:pass?.clearance>2?'pass':'highThrough',dir:[-1,0],target:pass?.q.id,power:.65}}
  if(d<12&&angle<15||d<25&&angle<14&&pressure<2&&m.random()<profile.risk){const keeper=m.players.find(q=>q.t===0&&q.n===0&&!q.sentOff)||m.players[0],kind=keeper.x>5&&d<19?'lob':d<10?'low':angle>7?'finesse':d>18?'power':'shoot';return {kind,dir:aim,power:kind==='low'?.55:.66}}
- const dirs=[[-1,0],[-.7,-.7],[-.7,.7],[0,-1],[0,1],[1,0]],options=[];
- for(const kind of ['pass','through',...(p.x<37&&angle>17?['cross']:[])])for(const dir of dirs){const q=passTarget(m,p,kind,dir);if(!q)continue;const gain=(p.x-q.tx),score=q.clearance*1.2+space(q.q,m.players.filter(e=>!e.sentOff&&e.t===0))*.55+gain*(kind==='through'?.44:.25)-q.d*.12+(kind==='cross'?4:0);options.push({kind,dir,target:q.q.id,score,power:kind==='pass'?.53:.68})}
+ const dirs=[[-1,0],[-.7,-.7],[-.7,.7],[0,-1],[0,1],[1,0]],options=[],enemies=m.players.filter(e=>!e.sentOff&&e.t===0);
+ for(const kind of ['pass','through',...(p.x<37&&angle>17?['cross']:[])]){const candidates=passCandidates(m,p,kind);for(const dir of dirs){const q=passTarget(m,p,kind,dir,null,.58,candidates);if(!q)continue;const gain=(p.x-q.tx),score=q.clearance*1.2+space(q.q,enemies)*.55+gain*(kind==='through'?.44:.25)-q.d*.12+(kind==='cross'?4:0);options.push({kind,dir,target:q.q.id,score,power:kind==='pass'?.53:.68})}}
  options.sort((a,b)=>b.score-a.score);const best=options[Math.min(options.length-1,Math.floor(m.random()*(1+(1-profile.read)*3)))];
- const age=m.time-(m.cpuHold?.id===p.id?m.cpuHold.since:m.time),nearest=space(p,m.players.filter(e=>!e.sentOff&&e.t===0)),urgent=nearest<2.1,open=nearest>5,forward=m.ai?.targets?.[p.id],room=forward&&freeSpace(forward,m.players.filter(e=>!e.sentOff&&e.t===0));if(best&&(urgent&&best.score>3||pressure&&age>.38&&best.score>8||!open&&age>.95&&best.score>12||age>(room>4?2.8:1.65)&&best.score>13+profile.risk*2||age>4.5&&best.score>8))return best;
+ const age=m.time-(m.cpuHold?.id===p.id?m.cpuHold.since:m.time),nearest=space(p,enemies),urgent=nearest<2.1,open=nearest>5,forward=m.ai?.targets?.[p.id],room=forward&&freeSpace(forward,enemies);if(best&&(urgent&&best.score>3||pressure&&age>.38&&best.score>8||!open&&age>.95&&best.score>12||age>(room>4?2.8:1.65)&&best.score>13+profile.risk*2||age>4.5&&best.score>8))return best;
  return null;
 }
 export function attemptPress(m,dt){

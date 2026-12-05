@@ -4,16 +4,18 @@ export const GOAL=Object.freeze({width:7.32,height:2.44,postRadius:.06,depth:2.1
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 export function runSpeed(p,sprint=false,carrying=false,ai=false){
  const pace=clamp(p.pace||65,1,99),old=ai?5.1+pace*.016:5.4+pace*.025;
- const speed=old*(sprint?1.32*.75*.80:.8*.85);return speed*(carrying?.92:1);
+ const speed=old*(sprint?1.32*.75*.80*(p.n===0?1:1.09):.8*.85*(p.n===0?1:1.07));return speed*(carrying?.92:1);
 }
 export function movePlayer(p,dx,dy,limit,dt){
  const old=p.velocity||(p.velocity={x:0,y:0}),len=Math.hypot(dx,dy),scale=Math.min(1,len)/(len||1),tx=dx*scale*limit,ty=dy*scale*limit;
- const reversing=old.x*tx+old.y*ty<0,rate=(p.n===0?(len<.01?39:reversing?30:35):(len<.01?28:reversing?16:23))*(.93+(p.dribble??65)*.0011),deltaX=tx-old.x,deltaY=ty-old.y,d=Math.hypot(deltaX,deltaY),factor=Math.min(1,rate*dt/(d||1));
+ const reversing=old.x*tx+old.y*ty<0,rate=(p.n===0?(len<.01?39:reversing?30:35):(len<.01?29.4:reversing?17.6:25.76)*(1+(clamp(p.agility??p.dribble??65,1,99)-65)*.0015))*(.93+(p.dribble??65)*.0011),deltaX=tx-old.x,deltaY=ty-old.y,d=Math.hypot(deltaX,deltaY),factor=Math.min(1,rate*dt/(d||1));
  old.x+=deltaX*factor;old.y+=deltaY*factor;
  const mag=Math.hypot(old.x,old.y);if(mag>limit&&len>.01){old.x*=limit/mag;old.y*=limit/mag}
  p.x+=old.x*dt;p.y+=old.y*dt;
 }
-export function clearVelocity(p){p.velocity={x:0,y:0}}
+export function clearVelocity(p){if(p.velocity){p.velocity.x=0;p.velocity.y=0}else p.velocity={x:0,y:0}}
+// Close control in metres; only used while an outfield player owns the ball.
+export function carryDistance(p,speed,ai=false){const skill=clamp(p.dribble??65,1,99)/100,walk=runSpeed(p,false,true,ai),sprint=runSpeed(p,true,true,ai),pace=clamp(speed/Math.max(.01,walk),0,1),stretch=clamp((speed-walk*.95)/Math.max(.15,sprint-walk*.95),0,1);return clamp(.28+(1-skill)*.12+pace*.035+stretch*.16,.28,.59)}
 export function forecast(m,t){
  const b=m.ball;if(b.owner!==null){const p=m.players[b.owner],v=p.velocity||{x:Math.sin(p.anim?.heading||0)*(p.anim?.pace||0),y:Math.cos(p.anim?.heading||0)*(p.anim?.pace||0)},factor=Math.min(t,1.35);return {x:clamp(b.x+v.x*factor,.2,104.8),y:clamp(b.y+v.y*factor,.2,67.8),z:.15}}
  // Integrate the same drag, spin and bounce used by open play.

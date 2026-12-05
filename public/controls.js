@@ -25,6 +25,6 @@ export class InputState{
  endStick(id){if(this.stick===id){this.stick=null;this.move=[0,0]}}
  nextPacket(mode){while(this.actions.length){const a=this.actions.shift();if(a.mode===mode)return a}return null}
  next(mode){return this.nextPacket(mode)?.action??null}
- charge(now){const g=[...this.gestures.values()].find(g=>g.mode==='offense'&&['shoot','pass','through'].includes(g.role));return g?{role:g.role,power:chargeFor(now-g.started)}:null}
+ charge(now){for(const g of this.gestures.values())if(g.mode==='offense'&&(g.role==='shoot'||g.role==='pass'||g.role==='through'))return {role:g.role,power:chargeFor(now-g.started)};return null}
  clear(){this.gestures.clear();this.sprints.clear();this.actions.length=0;this.stick=null;this.move=[0,0];this.skillGesture=null}
 }

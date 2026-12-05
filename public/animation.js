@@ -25,7 +25,7 @@ export function updateMotion(m,before,dt){
  for(const p of m.players){const a=p.anim||(p.anim=newMotion(p)),old=before[p.id],dx=p.x-old.x,dy=p.y-old.y,d=Math.hypot(dx,dy),teleport=d>Math.max(3,dt*15),speed=teleport?0:d/Math.max(dt,.001);
   const alpha=1-Math.exp(-dt*13);a.pace=lerp(a.pace,speed,alpha);a.windup=lerp(a.windup||0,m.ball.owner===p.id&&(m.activeFor?m.activeFor(p.t):m.active)===p.id?(m.online?.inputs?.[p.t]?.charge??m.windup??0):0,1-Math.exp(-dt*18));
   if(!teleport&&d>.001){const move=Math.atan2(dx,dy),defending=p.n===0||m.controlsMode(p.t)==='defense'&&p.id===(m.activeFor?m.activeFor(p.t):m.active)&&m.ball.owner!==p.id;const desired=defending?Math.atan2(m.ball.x-p.x,m.ball.y-p.y):move;
-   a.heading+=angleDelta(a.heading,desired)*(1-Math.exp(-dt*14));a.forward=lerp(a.forward,Math.cos(angleDelta(a.heading,move)),alpha);a.lateral=lerp(a.lateral,Math.sin(angleDelta(a.heading,move)),alpha);a.cycle+=d/(.44+clamp(speed/9,0,1)*.52)*Math.PI;
+   a.heading+=angleDelta(a.heading,desired)*(1-Math.exp(-dt*(p.n===0?14:15.5+(Math.max(1,Math.min(99,p.agility??p.dribble??65))-65)*.035)));a.forward=lerp(a.forward,Math.cos(angleDelta(a.heading,move)),alpha);a.lateral=lerp(a.lateral,Math.sin(angleDelta(a.heading,move)),alpha);a.cycle+=d/(.44+clamp(speed/9,0,1)*.52)*Math.PI;
   }else{a.forward=lerp(a.forward,0,alpha);a.lateral=lerp(a.lateral,0,alpha)}
   if(teleport){a.pace=0;a.cycle=0;a.action=null}
   if(a.action&&m.time-a.action.start>a.action.duration+.12)a.action=null;

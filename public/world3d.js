@@ -26,7 +26,7 @@ export function createWorld(T,quality='high',stadium='legacy',time='afternoon'){
   const x=s*52.5,back=x+s*2.15,lo=-GOAL.width/2-GOAL.postRadius,hi=GOAL.width/2+GOAL.postRadius,h=GOAL.height+GOAL.postRadius;
   for(const z of [lo,hi]){bar([x,0,z],[x,h,z]);bar([x,h,z],[back,h,z],.035);bar([back,h,z],[back,0,z],.035)}
   bar([x,h,lo],[x,h,hi]);bar([back,h,lo],[back,h,hi],.035);
-  const a=[];const ln=(x,y,z,X,Y,Z)=>a.push(x,y,z,X,Y,Z);
+  const a=[];const ln=(x,y,z,X,Y,Z)=>{const n=Math.max(1,Math.ceil(Math.hypot(X-x,Y-y,Z-z)/.38));for(let i=0;i<n;i++){const u=i/n,v=(i+1)/n;a.push(x+(X-x)*u,y+(Y-y)*u,z+(Z-z)*u,x+(X-x)*v,y+(Y-y)*v,z+(Z-z)*v)}};
   for(let i=0;i<=24;i++){const z=lo+(hi-lo)*i/24;ln(back,0,z,back,h,z);ln(x,h,z,back,h,z)}
   for(let i=0;i<=8;i++){const y=h*i/8;ln(back,y,lo,back,y,hi);for(const z of [lo,hi])ln(x,y,z,back,y,z)}
   for(let i=0;i<=8;i++){const X=x+(back-x)*i/8;ln(X,h,lo,X,h,hi);for(const z of [lo,hi])ln(X,0,z,X,h,z)}

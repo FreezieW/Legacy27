@@ -38,23 +38,24 @@ export function interceptRanking(m,recent=[],team=0){
  }).sort((a,b)=>b.score-a.score||a.id-b.id);
 }
 export function keeperSkill(p){return clamp(p.gk??p.def??65,1,99)/100}
-export function beginKeeperRead(m,p){const s=m.lastShot;if(!s||s.team===p.t)return null;if(p.saveRead?.shot===s)return p.saveRead;const skill=keeperSkill(p),reaction=.23-.105*skill;return p.saveRead={shot:s,ready:m.time+reaction,dive:null}}
+export function beginKeeperRead(m,p){const s=m.lastShot;if(!s||s.team===p.t)return null;if(p.saveRead?.shot===s)return p.saveRead;const skill=keeperSkill(p),reaction=.245-.115*skill;return p.saveRead={shot:s,ready:m.time+reaction,dive:null}}
 export function keeperMotion(m,p,dt){
- const read=beginKeeperRead(m,p);if(!read)return false;const b=m.ball;if(m.time<read.ready)return true;
- if(read.dive){const d=read.dive,age=m.time-d.time;if(age<.36){p.y+=clamp(d.target-p.y,-d.speed*dt,d.speed*dt);return true}return true}
- const goal=p.t?105:0,depth=p.x,seconds=(depth-b.x)/(b.vx||.00001);
- if(seconds>0&&seconds<.48&&Math.abs(goal-b.x)<23){const predicted=b.y+b.vy*seconds+(b.spin||0)*seconds*seconds*.5,delta=predicted-p.y;if(Math.abs(delta)>.42&&Math.abs(delta)<3.15){read.dive={time:m.time,target:clamp(predicted,30.5,37.5),speed:3.1+keeperSkill(p)*1.5,side:Math.sign(delta)};return true}}
- return false;
+ const read=beginKeeperRead(m,p);if(!read)return false;const b=m.ball,s=p.t?1:-1,skill=keeperSkill(p);if(m.time<read.ready)return true;
+ if(read.dive){const d=read.dive,age=m.time-d.time;if(age<.42)p.y+=clamp(d.target-p.y,-d.speed*dt,d.speed*dt);return true}
+ const seconds=(p.x-b.x)/(b.vx||.00001);if(seconds<=0||b.vx*s<=0||seconds>1.25)return false;
+ const f=forecast(m,Math.min(seconds,1.25)),delta=f.y-p.y;if(f.z>2.65||Math.abs(f.y-34)>5.5)return true;
+ if(seconds<.53&&Math.abs(delta)>.38&&Math.abs(delta)<3.15){read.dive={time:m.time,target:clamp(f.y,29.8,38.2),speed:2.9+skill*1.65,side:Math.sign(delta),height:f.z,kind:f.z>1.05?'diveHigh':f.z<.32&&seconds<.24?'footSave':'diveLow'};return true}
+ p.y+=clamp(delta,-(2.6+skill*.85)*dt,(2.6+skill*.85)*dt);return true;
 }
 export function keeperContact(m,p,b,prev){
  if(m.setFlight?.kind==='penalty')return false;const shot=m.lastShot,skill=keeperSkill(p),read=p.saveRead,active=!!shot&&shot.team!==p.t;
- const dive=active&&read?.shot===shot&&read.dive,age=dive?m.time-dive.time:0,extension=dive?Math.sin(clamp(age/.36,0,1)*Math.PI)*.52:0;
+ const dive=active&&read?.shot===shot&&read.dive,age=dive?m.time-dive.time:0,extension=dive?Math.sin(clamp(age/.42,0,1)*Math.PI)*(.38+skill*.28):0;
  const center={x:p.x,y:p.y+(dive?dive.side*extension:0)},dx=b.x-prev.x,dy=b.y-prev.y,den=dx*dx+dy*dy||1,u=clamp(((center.x-prev.x)*dx+(center.y-prev.y)*dy)/den,0,1),x=prev.x+dx*u,y=prev.y+dy*u,z=prev.z+(b.z-prev.z)*u;
- const reach=active?.47+skill*.19+(dive?extension*.35:0):.93,top=active?1.57+skill*.18+(dive?.12:0):1.85;
- if(z>top||z<-.1||Math.hypot(x-center.x,y-center.y)>reach)return false;
- return {x,y,z,reach,dive:!!dive};
+ const reach=active?.47+skill*.19+(dive?extension*.55:0):.93,top=active?1.57+skill*.18+(dive&&dive.kind==='diveHigh'?extension*.95:0):1.85,offset=Math.hypot(x-center.x,y-center.y);
+ if(z>top||z<-.1||offset>reach)return false;
+ return {x,y,z,reach,dive:!!dive,offset,kind:dive?.kind};
 }
-
+export function keeperSave(m,p,b,prev){const hit=keeperContact(m,p,b,prev);if(!hit)return null;const skill=keeperSkill(p),speed=Math.hypot(b.vx,b.vy,b.vz),offset=Math.abs(hit.y-p.y),edge=hit.offset/Math.max(.01,hit.reach),height=hit.z,pressure=speed/39+edge*.50+(height>1.25?.17:0)+(hit.dive?.16:0),secure=.85+skill*.38;const parry=pressure>secure||pressure>secure-.18&&(m.random?.()??.5)>.38+skill*.44;let kind=hit.kind||(height<.35&&speed>20?'footSave':speed>29&&offset<.45?'reflexSave':height>1.05?'diveHigh':offset>.36?'diveLow':'catch');if(parry&&kind==='catch')kind='parry';const side=Math.abs(hit.y-p.y)>.07?Math.sign(hit.y-p.y):Math.sign(b.vy)||((m.random?.()??.5)<.5?-1:1),s=p.t?1:-1,glance=clamp(offset/hit.reach,0,1),behind=glance>.75&&speed>24;return {...hit,kind,parry,recovery:kind==='footSave'?.22:.32,ball:{x:hit.x,y:hit.y,z:Math.max(.11,hit.z),vx:behind?s*speed*.13:-s*speed*(.16+.13*(1-glance)),vy:side*(2.2+speed*.19*glance)+b.vy*.14,vz:Math.max(.25,(height>.8?1.6:.6)+speed*.038),spin:(b.spin||0)*.15,lock:.18,owner:null}}}
 export function goalFrameContact(prev,b){
  const dx=b.x-prev.x,dy=b.y-prev.y,dz=b.z-prev.z;
  if(Math.abs(dx)<1e-8)return null;

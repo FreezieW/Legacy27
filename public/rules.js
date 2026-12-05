@@ -3,7 +3,7 @@ import {copyMotion,interpolateMotion} from './animation.js';
 // Canonical field: 105 x 68 m. Ball coordinates describe its centre.
 export const R=.11,W=105,H=68;
 export const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
-export const SHOTS=['shoot','lob','power','low','finesse','header','volley'];
+export const SHOTS=['shoot','lob','power','low','finesse','header','volley','halfVolley','firstTime'];
 export const CELEBRATIONS=['Arme ausbreiten','Fäuste nach oben','Sprungjubel','Knierutscher','Mannschaftsjubel'];
 export function chargeFor(ms){return clamp(Math.max(0,ms)/500,0,1)}
 export function shotProfile(kind,power,distance,attribute){
@@ -17,7 +17,7 @@ export function shotStats(m,p,kind,power,speed,vz){
  const a=Math.atan2(H/2-3.66-p.y,Math.max(.05,dx)),b=Math.atan2(H/2+3.66-p.y,Math.max(.05,dx)),angle=Math.abs(b-a);
  const keeper=m.players.find(q=>q.t!==p.t&&q.n===0&&!q.sentOff)||m.players[p.t?0:11],keeperDepth=Math.abs(keeper.x-gx),keeperOffset=Math.abs(keeper.y-H/2);
  const pressure=m.players.filter(q=>q.t!==p.t&&q.n!==0&&Math.hypot(q.x-p.x,q.y-p.y)<4).length;
- const kindFactor=kind==='lob'?(keeperDepth>4?.55:-.65):kind==='header'?-.32:kind==='volley'?-.15:kind==='finesse'?.14:kind==='low'&&distance<15?.15:0;
+ const kindFactor=kind==='firstTime'?-.12:kind==='halfVolley'?-.22:kind==='lob'?(keeperDepth>4?.55:-.65):kind==='header'?-.32:kind==='volley'?-.15:kind==='finesse'?.14:kind==='low'&&distance<15?.15:0;
  const logit=1.2-.105*distance+1.15*Math.log(Math.max(.04,angle)/.55)-.43*pressure+.045*keeperOffset+.065*Math.min(keeperDepth,12)+(p.shot-65)*.022+kindFactor-.8*Math.abs(power-.58);
  return {id:p.id,team:p.t,minute:m.minutes,kind,power:Math.round(power*100),speed:Math.hypot(speed,vz)*3.6,distance,angle,pressure,keeperDepth,keeperOffset,xg:clamp(1/(1+Math.exp(-logit)),.001,.97),time:m.time};
 }

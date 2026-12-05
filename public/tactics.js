@@ -29,9 +29,9 @@ export function lineDistance(p,a,b){const x=b.x-a.x,y=b.y-a.y,d=x*x+y*y||1,t=cla
 export function switchRanking(m,recent=[],team=0){return interceptRanking(m,recent,team)}
 function keeperTarget(m,p,profile){
  const b=m.ball,t=p.t,g=goal(t),px=progress(b.x,t),central=Math.abs(b.y-H/2),owner=b.owner===null?null:m.players[b.owner],danger=owner&&owner.t!==t&&px<20&&central<15;
- let depth=clamp(2.2+(20-px)*.11,1.7,4.7),y=H/2+(b.y-H/2)*clamp(7/(px+7),.12,.8);
- if(danger){const defenders=m.players.filter(q=>!q.sentOff&&q.t===t&&q.n>0&&progress(q.x,t)<px&&dist(q,owner)<7);if(!defenders.length&&px<14){depth=clamp(px*.48,3,7.8);y=mix(y,b.y,.32)}}
- if(!owner&&!m.lastShot){const f=predictBall(m,.55+profile.read*.2);if(progress(f.x,t)<7.5&&Math.abs(f.y-H/2)<9&&dist(p,f)<8){depth=clamp(progress(f.x,t),1,7.5);y=f.y}}
+ let depth=clamp(1.65+(20-px)*.095,1.25,3.8),y=H/2+clamp((b.y-H/2)*depth/Math.max(px,depth),-3.15,3.15);
+ if(danger){const defenders=m.players.filter(q=>!q.sentOff&&q.t===t&&q.n>0&&progress(q.x,t)<px&&dist(q,owner)<7);if(!defenders.length&&px<14){depth=clamp(px*.43,2.2,5.8);y=mix(y,b.y,.25)}}
+ if(!owner&&!m.lastShot){const f=predictBall(m,.55+profile.read*.2);if(progress(f.x,t)<7.5&&Math.abs(f.y-H/2)<6&&dist(p,f)<6&&b.z<1.6){depth=clamp(progress(f.x,t),1,5.8);y=f.y}}
  if(!owner&&m.lastShot){const vx=b.vx||0;if(vx*(t?1:-1)>0&&Math.abs(vx)>1){const time=(g.x-b.x)/vx;if(time>0&&time<1.6){const crossing=b.y+b.vy*time;if(Math.abs(crossing-H/2)<5){y=mix(y,crossing,.62+profile.read*.25);depth=Math.min(depth,3.8)}}}}
  if(owner?.id===p.id){depth=3;y=H/2}
  return {x:world(depth,t),y:clamp(y,H/2-5.8,H/2+5.8),job:'keeper'};

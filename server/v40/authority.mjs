@@ -1,0 +1,104 @@
+// Online-only adaptation of the immutable V39 engine. Never served to offline clients.
+// All patch anchors are checked, so an incompatible future engine fails closed.
+import {repairMatchStart} from '../match-start-fix.mjs';
+import {validateInput} from './match-registry.mjs';
+const BLOCK='/* LEGACY 27 — self-contained WebGL';
+function replace(s,from,to,count=1){
+  if(s.split(from).length!==count+1)throw Error('V40 engine anchor mismatch: '+from.slice(0,100));
+  return s.split(from).join(to);
+}
+export function onlineEngineSource(verifiedOriginal){
+  const html=repairMatchStart(verifiedOriginal),start=html.indexOf(BLOCK),end=html.indexOf('</script>',start);
+  if(start<0||end<=start)throw Error('Missing V39 engine');
+  let s=html.slice(start,end);
+  const patches=[
+    ["this.callbacks=callbacks||{};try{","this.callbacks=callbacks||{};this.controlledTeam=0;this.controllers=[0,1].map(side=>({active:side*11+9,keys:{},stick:{x:0,z:0},sprint:false,secondDefender:false,inputBuffer:null,shotAimZ:null}));for(const key of ['active','keys','stick','sprint','secondDefender','inputBuffer','shotAimZ'])Object.defineProperty(this,key,{get:()=>this.controllers[this.controlledTeam][key],set:v=>{this.controllers[this.controlledTeam][key]=v;}});try{"],
+    ["this.formSpots=formationSpots[opts.formation]||spots;","this.formSpots=formationSpots[opts.formation]||spots;this.awayFormSpots=formationSpots[opts.awayFormation]||this.formSpots;"],
+    ["let x=this.formSpots[i][0]*FX*(team===0?1:-1),z=this.formSpots[i][1]*FZ*(team===0?1:-1);","let f=team===0?this.formSpots:this.awayFormSpots;let x=f[i][0]*FX*(team===0?1:-1),z=f[i][1]*FZ*(team===0?1:-1);"],
+    ["this.active=team===0?idx:this.closestHomeToBall();","for(let side=0;side<2;side++)this.controllers[side].active=team===side?idx:this.closestHomeToBall(side);"],
+    ["if(team===0)this.active=index;\n  else this.active=this.closestHomeToBall();","for(let side=0;side<2;side++)this.controllers[side].active=side===team?index:this.closestHomeToBall(side);"],
+    ["p.penaltyAim=team===1?rand(-.95,.95):restart.aimZ;","p.penaltyAim=restart.aimZ;"],
+    ["const stickLength=team===0?Math.hypot(this.stick.x,this.stick.z):0;","const stickLength=Math.hypot(this.controllers[team].stick.x,this.controllers[team].stick.z);"],
+    ["if(team===0&&this.opts.autoSwitch!==false)this.active=targetIndex;","if(this.opts.autoSwitch!==false)this.controllers[team].active=targetIndex;"],
+    ["if(r.team===0&&(r.type==='freekick'||r.type==='penalty')&&r.elapsed>.4){","if((r.type==='freekick'||r.type==='penalty')&&r.elapsed>.4){"],
+    ["if(r.team===1&&r.elapsed>(r.type==='freekick'||r.type==='penalty'?2.5:1.45)){\n   const shoot=(r.type==='penalty'||(r.type==='freekick'&&Math.abs(r.x)>FIELD_X-34&&Math.random()<.77));\n   if(shoot&&r.type==='freekick')r.aimZ=Math.random()<.5?-.74:.74;\n   this.takeRestart(false,.60+.12*Math.random(),shoot);\n  }else if(r.team===0&&r.type!=='freekick'&&r.type!=='penalty'&&r.elapsed>5.2)this.takeRestart();","if(r.type!=='freekick'&&r.type!=='penalty'&&r.elapsed>5.2)this.takeRestart();"],
+    ["closestHomeToBall(){let best=1e9,at=0;for(let i=0;i<11;i++){","closestHomeToBall(side=this.controlledTeam){let best=1e9,at=side*11;for(let i=side*11;i<(side+1)*11;i++){"],
+    ["this.players.slice(0,11).map((p,i)=>({i,d:Math.hypot(p.x-b.x,p.z-b.z)}))","this.players.slice(this.controlledTeam*11,(this.controlledTeam+1)*11).map((p,i)=>({i:i+this.controlledTeam*11,d:Math.hypot(p.x-b.x,p.z-b.z)}))"],
+    ["item.i!==0 && item.i!==this.active","item.i%11!==0 && item.i!==this.active"],
+    ["this.restart.team===0&&['pass','through','shoot'].includes(act)","this.restart.team===this.controlledTeam&&['pass','through','shoot'].includes(act)"],
+    ["this.restart.team===1&&act==='switch'","this.restart.team!==this.controlledTeam&&act==='switch'"],
+    ["if(team!==0){if(team===-1&&","if(team!==this.controlledTeam){if(team===-1&&"],
+    ["if(p.team===0&&this.players[this.active]===p&&Math.hypot(this.stick.x,this.stick.z)>.35)","if(p.team===this.controlledTeam&&this.players[this.active]===p&&Math.hypot(this.stick.x,this.stick.z)>.35)"],
+    ["const hasAim=p.team===0&&magnitude>.21;","const hasAim=p.team===this.controlledTeam&&magnitude>.21;"],
+    ["if(p.team===0&&this.opts.autoSwitch!==false)this.active=t.index;","if(this.opts.autoSwitch!==false)this.controllers[p.team].active=this.players.indexOf(t);"],
+    ["const rawStick=p.team===0?(Number(this.stick.z)||0):0;","const rawStick=Number(this.controllers[p.team].stick.z)||0;"],
+    ["this.restart?.team===0&&['penalty','freekick'].includes(this.restart.type)","this.restart?.team===p.team&&['penalty','freekick'].includes(this.restart.type)"],
+    ["p.team===0&&Number.isFinite(this.shotAimZ)?this.shotAimZ:rawStick","Number.isFinite(this.controllers[p.team].shotAimZ)?this.controllers[p.team].shotAimZ:rawStick"],
+    ["this.releaseShot(ps.owner,ps.power,ps.variant);","this.withTeam(shooter.team,()=>this.releaseShot(ps.owner,ps.power,ps.variant));"],
+    ["if(this.restart){this.tickRestart(dt);return;}","if(this.restart){this.withTeam(this.restart.team,()=>this.tickRestart(dt));return;}"],
+    ["this.updateUser(dt);this.updateAI(dt);","this.withTeam(0,()=>this.updateUser(dt));this.withTeam(1,()=>this.updateUser(dt));this.updateAI(dt);"],
+    ["if(this.inputBuffer){this.inputBuffer.ttl-=dt;if(this.inputBuffer.ttl<=0)this.inputBuffer=null;else if(this.ball.owner!==null&&this.players[this.ball.owner].team===0){const queued=this.inputBuffer;this.inputBuffer=null;this.action(queued.act,queued.power,queued.swipe);}}","for(let side=0;side<2;side++)this.withTeam(side,()=>{if(this.inputBuffer){this.inputBuffer.ttl-=dt;if(this.inputBuffer.ttl<=0)this.inputBuffer=null;else if(this.ball.owner!==null&&this.players[this.ball.owner].team===side){const queued=this.inputBuffer;this.inputBuffer=null;this.action(queued.act,queued.power,queued.swipe);}}});"],
+    ["if(p.team===0&&p.index===selected)continue;","if(this.controllers[p.team].active===this.players.indexOf(p))continue;",2],
+    ["if(p.team===1){p.aiTimer-=dt;","if(false){p.aiTimer-=dt;"],
+    ["!(q.team===0&&q.index===selected)","this.controllers[q.team].active!==this.players.indexOf(q)"],
+    ["const maxPressers=p.team===0&&this.secondDefender?2:1;","const maxPressers=this.controllers[p.team].secondDefender?2:1;"],
+    ["if(p.team===0&&this.opts.autoSwitch!==false)this.active=index;","if(this.opts.autoSwitch!==false)this.controllers[p.team].active=index;"],
+    ["if(keeper.team===0)this.active=outfield.index;","this.controllers[keeper.team].active=this.players.indexOf(outfield);"],
+    [" start(){if(this.running)return;"," withTeam(side,fn){const old=this.controlledTeam;this.controlledTeam=side;try{return fn();}finally{this.controlledTeam=old;}}\n start(){if(this.running)return;"]
+  ];
+  for(const [a,b,n] of patches)s=replace(s,a,b,n);
+  return s;
+}
+export function compileOnlineEngine(verifiedOriginal){
+  const window={devicePixelRatio:1};
+  const ctx={};const document={getElementById:()=>({width:200,height:100,getContext:()=>ctx})};
+  const canvas={clientWidth:960,clientHeight:540,width:960,height:540,getContext:k=>k==='2d'?ctx:null};
+  // This executes trusted, hash-verified repository code only, never input from users.
+  new Function('window','document','GameData','performance','requestAnimationFrame','console',onlineEngineSource(verifiedOriginal))(window,document,{players:[]},{now:()=>0},()=>{}, {warn(){},log(){},error(){}});
+  return (opts,callbacks={})=>{
+    if(!Array.isArray(opts.home)||opts.home.length!==11||!Array.isArray(opts.away)||opts.away.length!==11)throw Error('Two complete server-validated squads required');
+    const game=new window.LegacyMatch(canvas,opts,callbacks);
+    if(game.players.length!==22||game.controllers.length!==2)throw Error('Invalid original engine state');
+    return game;
+  };
+}
+const visualPlayerKeys=['x','z','vx','vz','face','anim','stamina','card','diveTimer','diveDirection','diveTotal','diveHeight','slide','standTackle','stumbleTimer','skill','skillOffsetX','skillOffsetZ','wallJump','keeperThreat'];
+const copy=(o,keys)=>Object.fromEntries(keys.filter(k=>o[k]!==undefined).map(k=>[k,o[k]]));
+export class AuthorityMatch{
+  constructor(make,opts){
+    this.events=[];this.result=null;this.sequence=0;
+    this.game=make(opts,{
+      onGoal:(team,score,scorer,metres)=>this.event('goal',{team,score,scorer,metres}),
+      onGoalCelebration:team=>this.event('celebration',{team}),
+      onGoalReplay:()=>this.event('replay',{}),
+      onRestart:(type,team)=>this.event('restart',{type,team}),
+      onFoul:()=>this.event('foul',{}),
+      onHalf:()=>this.event('halftime',{}),
+      onEnd:r=>{this.result={score:[...r.score]};this.event('end',this.result);}
+    });
+    this.halfWait=0;
+  }
+  event(kind,data){this.events.push({kind,...data});if(this.events.length>64)this.events.shift();}
+  input(side,message){
+    if(side!==0&&side!==1)throw Error('Invalid side');
+    if(this.game.ended||this.result)return false;
+    const m=validateInput(message),g=this.game;
+    if(m.type==='move'){
+      const c=g.controllers[side];c.stick={x:m.x,z:m.z};c.sprint=m.sprint;c.secondDefender=m.second;
+    }else if(!g.paused)g.withTeam(side,()=>g.action(m.action,m.power,m.swipe));
+    return true;
+  }
+  tick(){
+    const g=this.game;if(g.ended)return;
+    if(g.onHalf){
+      if(++this.halfWait>=180){g.continueHalf();this.halfWait=0;}
+      return;
+    }
+    if(!g.paused)g.tick(1/60);
+    if(!g.players.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.z))||!Number.isFinite(g.ball.x)||!Number.isFinite(g.ball.z))throw Error('Non-finite authoritative state');
+  }
+  snapshot(){
+    const g=this.game;
+    return {seq:++this.sequence,time:g.seconds,maxTime:g.halfSeconds*2,score:[...g.score],half:g.half,paused:g.paused,active:g.controllers.map(c=>c.active),ball:copy(g.ball,['x','y','z','vx','vy','vz','spin','owner','from']),players:g.players.map(p=>copy(p,visualPlayerKeys)),restart:g.restart?copy(g.restart,['type','team','index','x','z','elapsed','aimZ']):null,goalFlow:g.goalFlow?copy(g.goalFlow,['phase','team','scorer','metres','elapsed']):null,celebrationTimer:g.celebrationTimer,lastGoalScorer:g.lastGoalScorer,lastGoalTeam:g.lastGoalTeam,goalStyle:g.goalStyle,events:this.events.splice(0)};
+  }
+}

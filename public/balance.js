@@ -4,11 +4,11 @@ export const GOAL=Object.freeze({width:7.32,height:2.44,postRadius:.06,depth:2.1
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 export function runSpeed(p,sprint=false,carrying=false,ai=false){
  const pace=clamp(p.pace||65,1,99),old=ai?5.1+pace*.016:5.4+pace*.025;
- const speed=old*(sprint?1.32*.75*.80*(p.n===0?1:1.09):.8*.85*(p.n===0?1:1.07));return speed*(carrying?.92:1);
+ const speed=old*(sprint?1.32*.75* .80*(p.n===0?1:1.09*1.06):.8*.85*(p.n===0?1:1.07*1.06));return speed*(carrying?.92:1);
 }
 export function movePlayer(p,dx,dy,limit,dt){
  const old=p.velocity||(p.velocity={x:0,y:0}),len=Math.hypot(dx,dy),scale=Math.min(1,len)/(len||1),tx=dx*scale*limit,ty=dy*scale*limit;
- const reversing=old.x*tx+old.y*ty<0,rate=(p.n===0?(len<.01?39:reversing?30:35):(len<.01?29.4:reversing?17.6:25.76)*(1+(clamp(p.agility??p.dribble??65,1,99)-65)*.0015))*(.93+(p.dribble??65)*.0011),deltaX=tx-old.x,deltaY=ty-old.y,d=Math.hypot(deltaX,deltaY),factor=Math.min(1,rate*dt/(d||1));
+ const reversing=old.x*tx+old.y*ty<0,rate=(p.n===0?(len<.01?39:reversing?30:35):(len<.01?29.4:reversing?19.36:28.336)*(1+(clamp(p.agility??p.dribble??65,1,99)-65)*.0015))*(.93+(p.dribble??65)*.0011),deltaX=tx-old.x,deltaY=ty-old.y,d=Math.hypot(deltaX,deltaY),factor=Math.min(1,rate*dt/(d||1));
  old.x+=deltaX*factor;old.y+=deltaY*factor;
  const mag=Math.hypot(old.x,old.y);if(mag>limit&&len>.01){old.x*=limit/mag;old.y*=limit/mag}
  p.x+=old.x*dt;p.y+=old.y*dt;

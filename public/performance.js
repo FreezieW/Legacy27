@@ -1,6 +1,6 @@
 // Presentation-only timing and diagnostics. Fixed simulation is never scaled by graphics quality.
-export const FIXED_STEP=1/60,MAX_STEPS=4;
-export function frameBudget(acc,seconds){const total=Math.min(Math.max(0,acc)+Math.max(0,seconds),FIXED_STEP*MAX_STEPS);const steps=Math.min(MAX_STEPS,Math.floor((total+1e-9)/FIXED_STEP));return {steps,remainder:Math.max(0,total-steps*FIXED_STEP),discarded:Math.max(0,acc+seconds-total)}}
+export const FIXED_STEP=1/60,MAX_STEPS=8,MAX_DEBT=.25;
+export function frameBudget(acc,seconds){const total=Math.min(Math.max(0,acc)+Math.max(0,seconds),MAX_DEBT);const steps=Math.min(MAX_STEPS,Math.floor((total+1e-9)/FIXED_STEP));return {steps,remainder:Math.max(0,total-steps*FIXED_STEP),discarded:Math.max(0,acc+seconds-total)}}
 export class DynamicResolution{
  constructor(enabled=true){this.enabled=enabled;this.scale=1;this.slow=0;this.fast=0;this.last=-Infinity;this.ema=16.7}
  setEnabled(v){this.enabled=!!v;this.slow=this.fast=0;this.ema=16.7;if(!v)this.scale=1;return this.scale}
@@ -22,3 +22,15 @@ export class LocalInterpolation{
  for(const p of m.players){const q=this.rigs[p.id],i=p.id*8;if(Object.getPrototypeOf(q)!==p)Object.setPrototypeOf(q,p);const warp=Math.hypot(p.x-this.before[i],p.y-this.before[i+1])>3;q.x=warp?p.x:l(this.before[i],p.x);q.y=warp?p.y:l(this.before[i+1],p.y);if(p.anim){let a=Object.hasOwn(q,'anim')?q.anim:null;if(!a||Object.getPrototypeOf(a)!==p.anim){a=Object.create(p.anim);q.anim=a}const angle=p.anim.heading-this.before[i+2];a.heading=warp?p.anim.heading:this.before[i+2]+Math.atan2(Math.sin(angle),Math.cos(angle))*t;for(const [k,j] of MOTION_FIELDS)a[k]=warp?p.anim[k]:l(this.before[i+j],p.anim[k]||0)}}
  if(Object.getPrototypeOf(this.ball)!==m.ball)Object.setPrototypeOf(this.ball,m.ball);const snap=this.owner!==m.ball.owner||Math.hypot(m.ball.x-this.ballBefore[0],m.ball.y-this.ballBefore[1])>4;this.ball.x=snap?m.ball.x:l(this.ballBefore[0],m.ball.x);this.ball.y=snap?m.ball.y:l(this.ballBefore[1],m.ball.y);this.ball.z=snap?m.ball.z:l(this.ballBefore[2],m.ball.z);return this.render}
 }
+
+// Adaptive visual quality only. Settings are a user-selected ceiling; simulation never reads them.
+const TIERS=['low','medium','high','ultra'],SCALES=[1,.82,.76,.68,.59,.50],DENSITY=[1,1,.75,.50,.30,.18];
+export function graphicsProfile(quality,level=0){const base=Math.max(0,TIERS.indexOf(quality)),n=Math.max(0,Math.min(5,Math.round(level))),tier=Math.max(0,base-Math.max(0,n-1));return {level:n,tier:TIERS[tier],scale:SCALES[n],shadow:[0,512,1024,2048][tier],shadowHz:[0,15,25,60][tier],density:DENSITY[n],crowdHz:n>=4?0:n>=3?2:n===2?4:Infinity,stadiumDetail:n<3,minorDetails:n<3,headDetail:n<5,effects:n<4,playerDetail:tier>=2&&n<3}}
+export class AdaptiveGraphics{
+ constructor(quality='high',enabled=true,initial=0){this.quality=quality;this.enabled=enabled;this.level=enabled?Math.max(0,Math.min(5,initial)):0;this.ema=16.7;this.slow=0;this.fast=0;this.last=-Infinity}
+ get profile(){return graphicsProfile(this.quality,this.level)}
+ setEnabled(value){this.enabled=!!value;this.ema=16.7;this.slow=this.fast=0;if(!value)this.level=0;return this.profile}
+ observe(ms,now){if(!this.enabled||ms<=0||!Number.isFinite(ms))return false;const dt=Math.min(ms,250);this.ema+=(1-Math.exp(-dt/400))*(dt-this.ema);if(this.ema>23){this.slow+=dt;this.fast=0}else if(this.ema<18.4){this.fast+=dt;this.slow=0}else{this.slow=this.fast=0}if(now-this.last<1500)return false;const old=this.level;if(this.slow>=(this.ema>35?650:1500)){this.level=Math.min(5,this.level+1);this.slow=0}else if(this.fast>=10000){this.level=Math.max(0,this.level-1);this.fast=0}if(old!==this.level){this.last=now;return true}return false}
+ resetTiming(){this.ema=16.7;this.slow=this.fast=0}
+}
+export const passBoost=d=>1.15+.10*Math.max(0,Math.min(1,(d-8)/25));

@@ -1,8 +1,14 @@
 /* Central vector faces; preserve existing slot dimensions and interactions. */
-.m-card.v153-card,.m-card.v153-card.special,.m-card.v153-card.rare,.v131-squad-view .m-card.compact.v153-card,.v131-squad-view .m-card.compact.v153-card.special,.v131-squad-view .m-card.compact.v153-card.totw,.v131-squad-view .m-card.compact.v153-card.icon,.v131-squad-view .m-card.compact.v153-card.bronze,.v131-squad-view .m-card.compact.v153-card.silver{display:block;position:relative;aspect-ratio:240/332;min-height:0;height:auto;padding:0;border:0;border-radius:0;background:transparent;clip-path:none;box-shadow:none;outline:0;line-height:0;overflow:visible}
+.m-card.v153-card,.m-card.v153-card.special,.m-card.v153-card.rare,.v131-squad-view .m-card.compact.v153-card,.v131-squad-view .m-card.compact.v153-card.special,.v131-squad-view .m-card.compact.v153-card.totw,.v131-squad-view .m-card.compact.v153-card.icon,.v131-squad-view .m-card.compact.v153-card.bronze,.v131-squad-view .m-card.compact.v153-card.silver{display:block;position:relative;aspect-ratio:240/416;min-height:0;height:auto;padding:0;border:0;border-radius:0;background:transparent;clip-path:none;box-shadow:none;outline:0;line-height:0;overflow:visible}
 .m-card.v153-card .v153-face{display:block;width:100%;height:auto;overflow:visible;pointer-events:none}
 .m-card.v153-card.chosen,.m-market-cards .m-card.v153-card.chosen,.v131-squad-view .m-card.compact.v153-card.chosen{box-shadow:none;outline:0;filter:drop-shadow(0 0 3px #d8f74b80)}
 .m-card.v153-card:focus-visible{outline:2px solid #d8f74b;outline-offset:1px}
 .m-card.v153-card:disabled{opacity:1;cursor:default}
 .m-cardgrid{grid-template-columns:repeat(auto-fill,minmax(clamp(95px,12vw,145px),1fr))}
 .pack-reveal-card .m-card.v153-card{max-height:100%;height:auto;max-width:100%;width:clamp(120px,24vw,240px)}
+
+.m-card.v153-card[data-design^="potm-"]{aspect-ratio:240/376}
+.m-card.v153-card[data-design="forgotten-ballers"]{aspect-ratio:240/350}
+.v131-pitch .m-slot .m-card.compact.v153-card{width:85%;max-width:10vh}
+.v131-bank .m-card.compact.v153-card{width:clamp(32px,5.1vw,76px)}
+.pack-reveal-card .m-card.v153-card{width:min(clamp(120px,24vw,240px),32vh);max-height:none}

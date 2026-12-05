@@ -68,3 +68,6 @@ CREATE TABLE IF NOT EXISTS legacy_v40_invites (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS legacy_v40_one_pending_invite ON legacy_v40_invites(sender,recipient) WHERE state='pending';
 CREATE INDEX IF NOT EXISTS legacy_v40_invites_recipient ON legacy_v40_invites(recipient,state);
+
+ALTER TABLE legacy_v40_matches ADD COLUMN IF NOT EXISTS shootout_home integer CHECK(shootout_home>=0);
+ALTER TABLE legacy_v40_matches ADD COLUMN IF NOT EXISTS shootout_away integer CHECK(shootout_away>=0);

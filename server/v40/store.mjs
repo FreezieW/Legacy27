@@ -72,7 +72,7 @@ export class CompetitiveStore{
       await this.lockUsers(c,[id]);
       const profile=await this.profile(c,id),week=await this.week(c,id,p.rivalsKey,profile),entry=await this.entry(c,id,p.championsKey);
       // Materialize old weekly rewards lazily, without duplicate grants.
-      const oldWeeks=await rows(c,'SELECT w.week_key::text AS key,w.progress FROM legacy_v40_weeks w WHERE w.user_id=$1 AND w.week_key<$2 AND NOT EXISTS (SELECT 1 FROM legacy_v40_reward_grants g WHERE g.user_id=w.user_id AND g.kind=$3 AND g.period_key=w.week_key) AND (w.progress->>$4)::integer >= $5',[id,p.rivalsKey,'rivals','wins',this.config.rivals.weeklyWins[0]]);
+      const oldWeeks=await rows(c,'SELECT w.week_key::text AS key,w.progress FROM legacy_v40_weeks w WHERE w.user_id=$1 AND w.week_key<$2 AND NOT EXISTS (SELECT 1 FROM legacy_v40_matches m JOIN legacy_v40_participants a ON a.match_id=m.id WHERE a.user_id=w.user_id AND a.active AND m.week_key=w.week_key AND m.mode=\'rivals\') AND NOT EXISTS (SELECT 1 FROM legacy_v40_reward_grants g WHERE g.user_id=w.user_id AND g.kind=$3 AND g.period_key=w.week_key) AND (w.progress->>$4)::integer >= $5',[id,p.rivalsKey,'rivals','wins',this.config.rivals.weeklyWins[0]]);
       for(const w of oldWeeks)await this.grant(c,id,'rivals',w.key,R.weeklyReward(w.progress,this.config));
       // Closed weekends: award the rank actually reached, even if fewer than 20 games were used.
       // Do not close a competition while an authoritative match for that period is still active.
@@ -124,8 +124,8 @@ export class CompetitiveStore{
     ids=ids.map(requireId);const p=this.period();
     return this.tx(async c=>{await this.lockUsers(c,ids);return this.beginIn(c,ids,mode,p);});
   }
-  async settle(matchId,score,{forfeit=null,abandon=false}={}){
-    matchId=requireId(matchId);score=canonicalScore(score);if(forfeit!==null)forfeit=requireId(forfeit);
+  async settle(matchId,score,{forfeit=null,abandon=false,shootout=null}={}){
+    matchId=requireId(matchId);score=canonicalScore(score);if(forfeit!==null)forfeit=requireId(forfeit);if(shootout!==null){shootout=canonicalScore(shootout);if(score[0]!==score[1]||shootout[0]===shootout[1])throw Error('Invalid shootout result');}
     return this.tx(async c=>{
       const match=await one(c,'SELECT id,mode,status,week_key::text AS week,weekend_key::text AS weekend FROM legacy_v40_matches WHERE id=$1 FOR UPDATE',[matchId]);
       if(!match)throw Error('Unknown match');
@@ -135,10 +135,10 @@ export class CompetitiveStore{
       const ids=players.map(x=>x.user_id);await this.lockUsers(c,ids);
       if(forfeit!==null){
         const side=ids.indexOf(forfeit);if(side<0)throw Error('Unknown forfeiter');
-        score[1-side]=Math.max(score[1-side],score[side]+1);
+        score[1-side]=Math.max(score[1-side],score[side]+1);shootout=null;
       }
       if(!abandon){
-        const results=ids.map((_,side)=>R.outcome(score,side));
+        const results=ids.map((_,side)=>R.outcome(shootout??score,side));
         if((match.mode==='playoffs'||match.mode==='finals')&&results[0]==='draw')throw Error('Champions result must be decisive');
         if(match.mode==='rivals'){
           const profiles=[];for(const id of ids)profiles.push(await this.profile(c,id));
@@ -156,10 +156,10 @@ export class CompetitiveStore{
           }
         }
       }
-      const winner=abandon||score[0]===score[1]?null:ids[score[0]>score[1]?0:1];
-      await c.query('UPDATE legacy_v40_matches SET status=$2,score_home=$3,score_away=$4,winner=$5,finished_at=now() WHERE id=$1',[matchId,abandon?'abandoned':'finished',score[0],score[1],winner]);
+      const decisiveScore=shootout??score;const winner=abandon||decisiveScore[0]===decisiveScore[1]?null:ids[decisiveScore[0]>decisiveScore[1]?0:1];
+      await c.query('UPDATE legacy_v40_matches SET status=$2,score_home=$3,score_away=$4,winner=$5,shootout_home=$6,shootout_away=$7,finished_at=now() WHERE id=$1',[matchId,abandon?'abandoned':'finished',score[0],score[1],winner,shootout?.[0]??null,shootout?.[1]??null]);
       await c.query('UPDATE legacy_v40_participants SET active=false WHERE match_id=$1',[matchId]);
-      return {duplicate:false,score,winner,abandon};
+      return {duplicate:false,score,shootout,winner,abandon};
     });
   }
   async claim(id,kind,key,expectedRevision){

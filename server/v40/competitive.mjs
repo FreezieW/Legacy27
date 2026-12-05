@@ -46,7 +46,6 @@ export function rivalsResult(profile,week,result,opponentRating,c){
   if(!['win','loss','draw'].includes(result))fail('Invalid result');
   const p=clone(profile),w=clone(week),r=c.rivals;
   if(result==='draw'){
-    if(p.division===0&&Number.isFinite(opponentRating)){const expected=1/(1+10**((opponentRating-p.rating)/400));p.rating=Math.max(0,Math.round(p.rating+r.eliteK*(.5-expected)));}
     p.streak=0;return {profile:p,week:w};
   }
   if(p.division===0&&Number.isFinite(opponentRating)){const expected=1/(1+10**((opponentRating-p.rating)/400));p.rating=Math.max(0,Math.round(p.rating+r.eliteK*((result==='win'?1:0)-expected)));}

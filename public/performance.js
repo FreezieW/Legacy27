@@ -9,7 +9,7 @@ export class DynamicResolution{
 export class FrameMetrics{
  constructor(){this.samples=new Float32Array(240);this.cpu=new Float32Array(240);this.count=0;this.index=0;this.calls=0;this.triangles=0;this.geometries=0;this.textures=0}
  push(ms,cpu,info){if(ms>0&&Number.isFinite(ms)){this.samples[this.index]=ms;this.cpu[this.index]=cpu;this.index=(this.index+1)%this.samples.length;this.count=Math.min(this.count+1,this.samples.length)}this.calls=info.render.calls;this.triangles=info.render.triangles;this.geometries=info.memory.geometries;this.textures=info.memory.textures}
- report(){const n=this.count;if(!n)return null;const a=Array.from(this.samples.subarray(0,n)).sort((x,y)=>x-y),sum=a.reduce((s,x)=>s+x,0),tail=a.slice(-Math.max(1,Math.ceil(n*.01)));return {fps:1000*n/sum,low:1000*tail.length/tail.reduce((s,x)=>s+x,0),frameMs:sum/n,p95:a[Math.min(n-1,Math.ceil(n*.95)-1)],cpuMs:this.cpu.subarray(0,n).reduce((s,x)=>s+x,0)/n,calls:this.calls,triangles:this.triangles,geometries:this.geometries,textures:this.textures,samples:n}}
+ report(){const n=this.count;if(!n)return null;const a=Array.from(this.samples.subarray(0,n)).sort((x,y)=>x-y),sum=a.reduce((s,x)=>s+x,0),tail=a.slice(-Math.max(1,Math.ceil(n*.01)));const recent=Math.min(n,12);let recentSum=0;for(let i=0;i<recent;i++)recentSum+=this.samples[(this.index-1-i+this.samples.length)%this.samples.length];return {currentFps:1000*recent/recentSum,currentFrameMs:recentSum/recent,fps:1000*n/sum,low:1000*tail.length/tail.reduce((s,x)=>s+x,0),frameMs:sum/n,p95:a[Math.min(n-1,Math.ceil(n*.95)-1)],cpuMs:this.cpu.subarray(0,n).reduce((s,x)=>s+x,0)/n,calls:this.calls,triangles:this.triangles,geometries:this.geometries,textures:this.textures,samples:n}}
 }
 
 // Offline view is interpolated, not the authoritative simulation. Reuse its buffers and proxy objects.
@@ -25,7 +25,7 @@ export class LocalInterpolation{
 
 // Adaptive visual quality only. Settings are a user-selected ceiling; simulation never reads them.
 const TIERS=['low','medium','high','ultra'],SCALES=[1,.82,.76,.68,.59,.50],DENSITY=[1,1,.75,.50,.30,.18];
-export function graphicsProfile(quality,level=0){const base=Math.max(0,TIERS.indexOf(quality)),n=Math.max(0,Math.min(5,Math.round(level))),tier=Math.max(0,base-Math.max(0,n-1));return {level:n,tier:TIERS[tier],scale:SCALES[n],shadow:[0,512,1024,2048][tier],shadowHz:[0,15,25,60][tier],density:DENSITY[n],crowdHz:n>=4?0:n>=3?2:n===2?4:Infinity,stadiumDetail:n<3,minorDetails:n<3,headDetail:n<5,effects:n<4,playerDetail:tier>=2&&n<3}}
+export function graphicsProfile(quality,level=0){const base=Math.max(0,TIERS.indexOf(quality)),n=Math.max(0,Math.min(5,Math.round(level))),tier=Math.max(0,base-Math.max(0,n-1));return {level:n,tier:TIERS[tier],scale:SCALES[n],shadow:[0,512,1024,2048][tier],shadowHz:[0,15,25,60][tier],density:DENSITY[n],crowdHz:n>=4?0:n>=3?2:n===2?4:Infinity,stadiumDetail:n<3,minorDetails:tier>=1&&n<3,headDetail:n<5,effects:n<4,playerDetail:tier>=2&&n<3}}
 export class AdaptiveGraphics{
  constructor(quality='high',enabled=true,initial=0){this.quality=quality;this.enabled=enabled;this.level=enabled?Math.max(0,Math.min(5,initial)):0;this.ema=16.7;this.slow=0;this.fast=0;this.last=-Infinity}
  get profile(){return graphicsProfile(this.quality,this.level)}

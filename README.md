@@ -36,3 +36,5 @@ Stand: 5. Dezember 2026. Einstieg für jeden neuen Entwicklungs-Chat: zuerst die
 
 ## V40 development branch
 See [V40.md](docs/V40.md). Staged development only; no V40 production release.
+
+V40 staged components now include the authenticated transport, authoritative online adapter, additive DB store, client UI and news asset. See docs/V40.md for tests and release blockers. Production is unchanged.

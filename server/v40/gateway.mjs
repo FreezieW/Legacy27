@@ -27,7 +27,7 @@ export class CompetitiveGateway{
   socket.on('message',raw=>this.receive(c,raw));
   socket.on('close',()=>{if(this.clients.get(c.id)===c){this.clients.delete(c.id);this.registry.disconnect(c.id);const r=this.rooms.get(this.registry.byAccount.get(c.id));if(r){const side=r.record.users.indexOf(c.id);r.authority.input(side,{type:'move',x:0,z:0,sprint:false});}}});
   socket.on('error',()=>{try{socket.close()}catch{}});
-  this.send(c,{type:'hello',id:c.id,name:c.name,config:{rivals:this.config.rivals,champions:this.config.champions}});
+  this.send(c,{type:'hello',id:c.id,name:c.name,resume:matchId||null,config:{rivals:this.config.rivals,champions:this.config.champions}});
   if(matchId){const room=this.rooms.get(matchId);if(room){this.startPacket(c,room);if(room.lastSnapshot)this.send(c,{type:'snapshot',data:room.lastSnapshot});}}
   void this.social(c).catch(()=>this.fail(c,Error('Friend data unavailable')));
   return c;
@@ -45,6 +45,7 @@ export class CompetitiveGateway{
   const now=this.clock();if(now-c.rateAt>=1000){c.rateAt=now;c.rate=0;}if(++c.rate>80){c.socket.close(1008,'Rate limit');return;}
   c.last=now;this.registry.heartbeat(c.id);
   if(m.type==='ping'){this.send(c,{type:'pong'});return;}
+  if(m.type==='activity'){try{this.registry.setActivity(c.id,m.activity);}catch(e){this.fail(c,e);}return;}
   if(m.type==='cancel'){c.token++;this.registry.cancel(c.id);this.send(c,{type:'queue',active:false});return;}
   if(m.type==='move'||m.type==='action'){
    const r=this.rooms.get(this.registry.byAccount.get(c.id));if(!r||r.finishing)return;
@@ -66,13 +67,13 @@ export class CompetitiveGateway{
     await this.store.friend(c.id,m.target,m.action);await this.social(c);const other=this.clients.get(m.target);if(other)await this.social(other);return;
    }
    case 'invite':{
-    if(!this.clients.has(m.target)||this.registry.byAccount.has(m.target))throw Error('Friend not available');
+    if(!this.clients.has(m.target)||this.registry.status(m.target).status!=='online'||this.registry.status(c.id).status!=='online')throw Error('Friend not available');
     await this.store.invite(c.id,m.target);await this.social(c);const other=this.clients.get(m.target);if(other)await this.social(other);return;
    }
    case 'inviteResponse':{
     if(m.action==='accept'&&this.rooms.size>=this.config.matchmaking.maxMatches)throw Error('Server match capacity reached');
     const invitation=c.invites.find(i=>i.id===m.id);if(!invitation)throw Error('Refresh invitations');
-    if(m.action==='accept'&&!this.clients.has(invitation.sender))throw Error('Friend disconnected');
+    if(m.action==='accept'&&(!this.clients.has(invitation.sender)||this.registry.status(invitation.sender).status!=='online'||this.registry.status(c.id).status!=='online'))throw Error('Friend unavailable');
     const record=await this.store.respondInvite(c.id,m.id,m.action);
     if(record)await this.launch(record);
     await this.social(c);const other=this.clients.get(invitation.sender===c.id?invitation.recipient:invitation.sender);if(other)await this.social(other);return;
@@ -149,6 +150,7 @@ export class CompetitiveGateway{
    if(room.finishing){if(!room.saving&&now>=room.retryAt)void this.persistResult(room);continue;}
    // Bounded session lifetime; no reward if server cannot complete a match.
    if(now-room.created>30*60000){this.finish(room,{abandon:true});continue;}
+   if(this.registry.matches.get(room.record.id)?.disconnected.size)continue;
    try{
     room.authority.tick();
     if(this.frame%3===0||room.authority.result)this.snapshot(room);

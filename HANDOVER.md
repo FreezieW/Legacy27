@@ -30,3 +30,5 @@ Datum / Version / Auftrag / betroffene Dateien und Funktionen / Testbefehle und 
 
 ## V40 development branch
 See [docs/V40.md](docs/V40.md) for verified scope, tests, production blocker and remaining tasks. V39 live commit: 9759aea9c100dba4aefd58efcd622c7d75236aeb.
+
+V40 staging updated through client/UI integration; read docs/V40.md before continuing. Pending reviewed Render Blueprint plan exe-dcaa618u01pc73cee2u0 for existing DB connection; no approval yet.

@@ -16,25 +16,27 @@ export function validateInput(value){
 }
 export class MatchRegistry{
   constructor(config,clock=()=>Date.now()){
-    this.config=config;this.clock=clock;this.queue=new Map();this.presence=new Map();this.matches=new Map();this.byAccount=new Map();
+    this.config=config;this.clock=clock;this.queue=new Map();this.presence=new Map();this.activity=new Map();this.matches=new Map();this.byAccount=new Map();
   }
   heartbeat(id){this.presence.set(id,this.clock());}
   status(id){
     const matchId=this.byAccount.get(id),m=this.matches.get(matchId);
     if(m){const side=m.users.indexOf(id);return {status:'playing',mode:m.mode,score:[m.score[side],m.score[1-side]],minute:m.minute};}
-    const last=this.presence.get(id);
+    const last=this.presence.get(id),local=this.activity.get(id);
+    if(last!==undefined&&this.clock()-last<=this.config.presenceTimeoutMs&&local)return {status:'playing',...local};
     return {status:last!==undefined&&this.clock()-last<=this.config.presenceTimeoutMs?'online':'offline'};
   }
+  setActivity(id,value){if(value===null){this.activity.delete(id);return;}if(!value||!['squad','training','offlineFriendly'].includes(value.mode)||!Array.isArray(value.score)||value.score.length!==2||value.score.some(n=>!Number.isSafeInteger(n)||n<0||n>1000)||!Number.isFinite(value.minute)||value.minute<0||value.minute>90)throw Error('Invalid local activity');this.activity.set(id,{mode:value.mode,score:[...value.score],minute:value.minute});}
   enqueue(id,mode,division){
     if(!MODES.has(mode)||mode==='friendly'||!Number.isInteger(division)||division<0||division>10)throw Error('Invalid queue');
-    if(this.byAccount.has(id))throw Error('Already playing');
+    if(this.byAccount.has(id)||this.activity.has(id))throw Error('Already playing');
     if(this.queue.size>=this.config.maxQueued&&!this.queue.has(id))throw Error('Queue full');
     this.heartbeat(id);this.queue.set(id,{id,mode,division,since:this.clock()});
   }
   cancel(id){return this.queue.delete(id);}
   sweep(){
     const now=this.clock();for(const [id,q] of this.queue)if(now-q.since>=this.config.queueTimeoutMs||this.status(id).status!=='online')this.queue.delete(id);
-    for(const [id,t] of this.presence)if(now-t>this.config.presenceTimeoutMs&&!this.byAccount.has(id))this.presence.delete(id);
+    for(const [id,t] of this.presence)if(now-t>this.config.presenceTimeoutMs&&!this.byAccount.has(id)){this.presence.delete(id);this.activity.delete(id);}
   }
   nextPair(){
     this.sweep();if(this.matches.size>=this.config.maxMatches)return null;
@@ -59,7 +61,7 @@ export class MatchRegistry{
     m.score=[...score];m.minute=minute;return true;
   }
   disconnect(user){
-    this.cancel(user);this.presence.delete(user);
+    this.cancel(user);this.presence.delete(user);this.activity.delete(user);
     const m=this.matches.get(this.byAccount.get(user));if(m&&!m.disconnected.has(user))m.disconnected.set(user,this.clock());
   }
   reconnect(user){this.heartbeat(user);const m=this.matches.get(this.byAccount.get(user));if(m)m.disconnected.delete(user);return m?.id??null;}

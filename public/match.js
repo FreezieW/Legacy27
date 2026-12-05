@@ -83,5 +83,5 @@ export async function mountMatch(root,cards,quality,exit,cameraMode='standard',o
  if(m.finished&&!presentation.kind){clear();paused=true;audio.pause(true);menu.open('end')}else frame=requestAnimationFrame(loop)}
 
  function cleanup(){if(stopped)return;stopped=true;menu.close();cancelAnimationFrame(replayFrame);remote?.close();cancelAnimationFrame(frame);clear();listeners.forEach(f=>f());audio.dispose();visual.dispose();document.body.classList.remove('v2-playing')}
- end.onclick=()=>{if(!confirmExit())return;const result=m.finished?{score:[...m.score]}:null;if(remote&&!m.finished)remote.leave();cleanup();exit(result)};resize();sync();phaseUI(performance.now());frame=requestAnimationFrame(loop);return cleanup;
+ end.onclick=()=>{if(!confirmExit())return;const result=m.finished?{score:[...m.score]}:null;if(remote&&!m.finished)remote.leave();cleanup();exit(result)};resize();sync();updateHud(root,m,cards,options,m.clockLabel);phaseUI(performance.now());frame=requestAnimationFrame(loop);return cleanup;
 }

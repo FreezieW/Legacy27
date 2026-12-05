@@ -6,11 +6,11 @@ export const STADIUMS=Object.freeze({
  community:{name:'Community Park',capacity:8000,rows:4,ends:2,offset:4,roof:false,closed:false,seat:0x58675f,accent:0xb8aa78,noise:.43}
 });
 export const TIMES=Object.freeze({
- afternoon:{name:'Nachmittag',sky:0xa7c1d2,fog:0xa7c1d2,hemi:0xe6f0ff,ground:0x738064,ambient:1.55,sun:0xfff2d9,intensity:2.1,pos:[-48,62,24],flood:.08},
- sunset:{name:'Sonnenuntergang',sky:0xd19a81,fog:0xc9a18f,hemi:0xe9b9a2,ground:0x63736b,ambient:1.35,sun:0xffb878,intensity:2.05,pos:[-65,24,-30],flood:.22},
- night:{name:'Abendspiel',sky:0x172b43,fog:0x26384c,hemi:0xaec8ef,ground:0x536860,ambient:.85,sun:0xdce9ff,intensity:.65,pos:[-25,55,18],flood:1.75}
+ afternoon:{name:'Nachmittag',sky:0xa7c1d2,fog:0xa7c1d2,hemi:0xe8eff4,ground:0x76816d,ambient:1.32,sun:0xfff4e7,intensity:1.48,pos:[-46,68,31],flood:.08},
+ sunset:{name:'Sonnenuntergang',sky:0xd19a81,fog:0xc9a18f,hemi:0xe9b9a2,ground:0x63736b,ambient:1.28,sun:0xffd0a6,intensity:1.60,pos:[-65,24,-30],flood:.22},
+ night:{name:'Abendspiel',sky:0x172b43,fog:0x26384c,hemi:0xaec8ef,ground:0x536860,ambient:1.05,sun:0xe4eeff,intensity:.85,pos:[-25,55,18],flood:1.75}
 });
-export const DETAIL={low:{crowd:.26,rate:2,grass:128,roof:0},medium:{crowd:.48,rate:5,grass:256,roof:1},high:{crowd:.75,rate:10,grass:512,roof:1},ultra:{crowd:1,rate:15,grass:1024,roof:2}};
+export const DETAIL={low:{crowd:.26,rate:2,grass:256,roof:0},medium:{crowd:.48,rate:5,grass:512,roof:1},high:{crowd:.75,rate:10,grass:1024,roof:1},ultra:{crowd:1,rate:15,grass:2048,roof:2}};
 export const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export function venueOptions(stadium,time){return {stadium:Object.hasOwn(STADIUMS,stadium)?stadium:'legacy',time:Object.hasOwn(TIMES,time)?time:'afternoon'}}
 function rng(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}}
@@ -18,9 +18,9 @@ export function grassTexture(T,quality){
  const size=(DETAIL[quality]||DETAIL.high).grass,data=new Uint8Array(size*size*4),random=rng(276);
  // Full-pitch map: micro-structure, muted mowing direction and localized wear.
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){const u=x/(size-1),v=y/(size-1),X=(u-.5)*105,Z=(v-.5)*68;
-  const stripe=Math.floor(u*14)%2,noise=(random()-.5)*13+Math.sin(x*.49+y*.13)*2.8+Math.sin(u*48+v*19)*2.2;
+  const stripe=Math.floor(u*14)%2,edge=Math.abs(Math.sin(u*14*Math.PI)),noise=(random()-.5)*5.5+Math.sin(u*27+v*18)*1.4+Math.sin(u*65-v*38)*.9+Math.sin(X*1.6+Z*.83)*.6,mow=(stripe-.5)*3.2*Math.min(1,edge*8);
   const wear=.32*Math.exp(-((X/8)**2+(Z/7)**2))+.60*Math.exp(-(((Math.abs(X)-48)/5)**2+(Z/8)**2))+.14*Math.exp(-(((Math.abs(Z)-33)/1.8)**2));
-  const i=(y*size+x)*4;data[i]=clamp(53+stripe*7+noise+wear*34,0,255);data[i+1]=clamp(104+stripe*10+noise-wear*17,0,255);data[i+2]=clamp(53+stripe*5+noise+wear*14,0,255);data[i+3]=255;
+  const i=(y*size+x)*4;data[i]=clamp(65+mow+noise+wear*13,0,255);data[i+1]=clamp(105+mow+noise-wear*6,0,255);data[i+2]=clamp(48+mow*.7+noise+wear*5,0,255);data[i+3]=255;
  }
  const tex=new T.DataTexture(data,size,size,T.RGBAFormat);tex.colorSpace=T.SRGBColorSpace;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.generateMipmaps=true;tex.anisotropy=quality==='ultra'?8:quality==='high'?4:1;tex.needsUpdate=true;return tex;
 }
@@ -65,7 +65,7 @@ export function createStadium(T,scene,quality,stadium,time,cfg){
  const lightPanel=new T.MeshBasicMaterial({color:chosen.time==='night'?0xe0edff:0xc4d0d5});
  for(const x of [-62,62])for(const z of [-45,45]){const h=s.closed?25:s.roof?20:15;box(.46,h,.46,x,h/2,z,steel,true);box(5.2,1.2,.7,x,h,z,steel);box(4.8,.83,.76,x,h,z,lightPanel);if(t.flood>.1){const light=new T.DirectionalLight(0xdbe8ff,t.flood*.31);light.position.set(x,h,z);scene.add(light)}}
  const hemi=new T.HemisphereLight(t.hemi,t.ground,t.ambient);scene.add(hemi);
- const sun=new T.DirectionalLight(t.sun,t.intensity);sun.position.set(...t.pos);scene.add(sun);sun.castShadow=cfg.shadow>0;sun.shadow.mapSize.set(cfg.shadow||512,cfg.shadow||512);Object.assign(sun.shadow.camera,{left:-75,right:75,top:65,bottom:-65,near:1,far:180});sun.shadow.bias=-.0002;sun.shadow.normalBias=.035;
+ const sun=new T.DirectionalLight(t.sun,t.intensity);sun.position.set(...t.pos);scene.add(sun);sun.castShadow=cfg.shadow>0;sun.shadow.mapSize.set(cfg.shadow||512,cfg.shadow||512);Object.assign(sun.shadow.camera,{left:-75,right:75,top:65,bottom:-65,near:1,far:180});sun.shadow.bias=-.00012;sun.shadow.normalBias=.018;sun.shadow.radius=3;sun.shadow.intensity=.76;
  let last=-Infinity,mood=.2;
  function update(m,elapsed,dt,camera=null){for(const o of occluders)o.mesh.visible=!camera||camera.position[o.axis]*o.side<o.start-1||camera.position.y>o.h;mood+=(crowdMood(m)-mood)*Math.min(1,dt*3);if(elapsed-last>=1/detail.rate){last=elapsed;crowdUpdate(elapsed,mood);led.offset.x=(elapsed*.055)%1;for(const f of flags){const a=f.mesh.geometry.attributes.position;for(let i=0;i<a.count;i++){const x=f.base[i*3];a.setZ(i,Math.sin(elapsed*3+x*9)*.055*Math.max(0,x/f.mesh.geometry.parameters.width+.5))}a.needsUpdate=true}}}
  return {stadium:chosen.stadium,time:chosen.time,capacity:s.capacity,spectatorCount:spectators.length,body,heads,standGroups,flags,boards,sun,update};

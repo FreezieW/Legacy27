@@ -6,8 +6,8 @@ import {GRAPHICS} from './camera.js';
 export function createWorld(T,quality='high',stadium='legacy',time='afternoon'){
  const cfg=GRAPHICS[quality]||GRAPHICS.high,scene=new T.Scene();scene.background=new T.Color(0x9ab8c5);scene.fog=new T.Fog(0x9ab8c5,105,225);
  const material=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.88,...extra});
- const groundMat=material(0x397547),grassMat=material(0xffffff),white=new T.MeshBasicMaterial({color:0xe9f1dc});
- const grass=grassTexture(T,quality);grassMat.map=grass;
+ const groundMat=material(0x416930),grassMat=material(0xffffff,{roughness:.99,metalness:0}),white=new T.MeshBasicMaterial({color:0xe2e8d8});
+ const grass=grassTexture(T,quality);grassMat.map=grass;groundMat.map=grass;groundMat.color.setHex(0xf1f1e8);
  function mesh(geo,mat,x,y,z,cast=false,receive=false){const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=cast;m.receiveShadow=receive;scene.add(m);return m}
  function box(w,h,d,mat,x,y,z,cast=false){return mesh(new T.BoxGeometry(w,h,d),mat,x,y,z,cast,true)}
  box(145,.22,108,groundMat,0,-.15,0);
@@ -38,20 +38,20 @@ export function createWorld(T,quality='high',stadium='legacy',time='afternoon'){
  const panelMat=material(0x17252b),panelGeo=new T.CircleGeometry(.036,5);for(const [x,y,z] of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1],[1,1,1],[-1,-1,1],[-1,1,-1],[1,-1,-1]]){const n=new T.Vector3(x,y,z).normalize(),p=new T.Mesh(panelGeo,panelMat);p.position.copy(n.clone().multiplyScalar(.112));p.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),n);ball.add(p)}scene.add(ball);
  const shadowMat=new T.MeshBasicMaterial({color:0x0b2913,transparent:true,opacity:.34,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
  const ballShadow=mesh(new T.CircleGeometry(.18,20),shadowMat,0,.031,0);ballShadow.rotation.x=-Math.PI/2;
- const ring=mesh(new T.RingGeometry(.48,.57,32),new T.MeshBasicMaterial({color:0xe2ff55,side:T.DoubleSide,depthWrite:false}),0,.032,0);ring.rotation.x=-Math.PI/2;
+ const ring=mesh(new T.CircleGeometry(.49,32),new T.MeshBasicMaterial({color:0x52eee3,transparent:true,opacity:.68,side:T.DoubleSide,depthWrite:false}),0,.032,0);ring.rotation.x=-Math.PI/2;
  return {scene,ball,ballShadow,ring,cfg,sun,venue,nets,pitch};
 }
 // Original articulated bone rigs with shared instanced mesh parts.
 // No external models or licenses required. Geometry resolution follows graphics tier.
 export function createPlayers(T,world,cards=[],opponents=[]){
  const {scene,cfg}=world,seg=Math.max(6,cfg.segments),batches={},roots=[];
- const mat=new T.MeshStandardMaterial({roughness:.83});
- const clothMat=new T.MeshStandardMaterial({roughness:.94});
- const uv=new Uint8Array(32*32*4);for(let y=0;y<32;y++)for(let x=0;x<32;x++){const i=(y*32+x)*4,v=242-((x+y)%3===0?10:0);uv[i]=uv[i+1]=uv[i+2]=v;uv[i+3]=255}const tex=new T.DataTexture(uv,32,32,T.RGBAFormat);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.magFilter=T.LinearFilter;tex.needsUpdate=true;clothMat.map=tex;
+ const mat=new T.MeshStandardMaterial({roughness:.96,metalness:0});
+ const clothMat=new T.MeshStandardMaterial({roughness:1,metalness:0});
+ const uv=new Uint8Array(32*32*4);for(let y=0;y<32;y++)for(let x=0;x<32;x++){const i=(y*32+x)*4,v=249-((x+y)%3===0?5:0);uv[i]=uv[i+1]=uv[i+2]=v;uv[i+3]=255}const tex=new T.DataTexture(uv,32,32,T.RGBAFormat);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.magFilter=T.LinearFilter;tex.needsUpdate=true;clothMat.map=tex;
  const sphere=(x,y,z,segments=seg)=>new T.SphereGeometry(1,segments,Math.max(5,Math.round(segments*.72))).scale(x,y,z);
  const lathe=(points,depth=1)=>new T.LatheGeometry(points.map(([r,y])=>new T.Vector2(r,y)),seg).scale(1,1,depth);
  const spec={
- torso:[lathe([[.13,-.25],[.18,-.21],[.19,-.10],[.235,.11],[.23,.20],[.145,.25]],.65),22,clothMat],
+ torso:[lathe([[.13,-.25],[.18,-.21],[.19,-.10],[ .227,.11],[.226,.20],[.145,.25]],.65),22,clothMat],
  shorts:[lathe([[.13,-.12],[.19,-.095],[.20,.04],[.18,.12]],.72),22,clothMat],
  neck:[sphere(.07,.105,.07),22],head:[sphere(.112,.147,.105),22],hair:[new T.SphereGeometry(1,seg,Math.max(5,seg),0,Math.PI*2,0,Math.PI*.56).scale(.116,.149,.111),22],
  nose:[sphere(.026,.036,.036,6),22],ear:[sphere(.027,.047,.021,6),44],eye:[sphere(.021,.012,.008,6),44],brow:[sphere(.027,.007,.008,6),44],mouth:[sphere(.037,.006,.007,6),22],
@@ -68,7 +68,7 @@ export function createPlayers(T,world,cards=[],opponents=[]){
  };
  const detail=new Set(['nose','ear','eye','brow','mouth','thumb','lace','stripe','collar']);
  for(const [k,[g,count,material]] of Object.entries(spec)){const b=new T.InstancedMesh(g,material||mat,count);b.instanceMatrix.setUsage(T.DynamicDrawUsage);b.castShadow=cfg.shadow>0&&['torso','head','thigh','calf','shoe'].includes(k);b.receiveShadow=cfg.shadow>0;b.frustumCulled=false;scene.add(b);batches[k]=b}
- const jersey=[0x31a7e8,0xe64b64],pants=[0x173b57,0x561f38],keepers=[0xe9c548,0x56d685],sock=[0x2d99ca,0xd64660];
+ const jersey=[0x2272bc,0xc43246],pants=[0x183e70,0x601f30],keepers=[0xd4ad36,0x4ea97d],sock=[0x286aaf,0xb52e40];
  const zero=new T.Matrix4().makeScale(0,0,0);
  function bone(parent,x,y,z){const o=new T.Bone();o.position.set(x,y,z);parent.add(o);return o}
  function part(r,k,index,parent,x,y,z,color,sx=1,sy=1,sz=1){const o=new T.Object3D();o.position.set(x,y,z);o.scale.set(sx,sy,sz);parent.add(o);batches[k].setColorAt(index,new T.Color(color));r.parts.push({k,index,o});return o}

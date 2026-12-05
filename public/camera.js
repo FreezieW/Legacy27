@@ -7,7 +7,7 @@ export const GRAPHICS=Object.freeze({
  high:{scale:1,dpr:1.6,shadow:1024,texture:256,segments:10,light:1.15,antialias:true},
  ultra:{scale:1,dpr:2,shadow:2048,texture:512,segments:14,light:1.25,antialias:true}
 });
-export const CAMERAS=Object.freeze({standard:{height:22,back:28,fov:43},near:{height:19,back:23,fov:41},wide:{height:33,back:39,fov:45}});
+export const CAMERAS=Object.freeze({standard:{height:28,back:40,fov:41},near:{height:21,back:30,fov:40},wide:{height:35,back:48,fov:44}});
 export const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export const halfSign=half=>half===2?-1:1;
 export function fieldPoint(x,y,half){const s=halfSign(half);return {x:(x-52.5)*s,z:(y-34)*s}}
@@ -21,7 +21,7 @@ export function cameraTarget(m,preset='standard',aspect=16/9){
  if(['goalKick','corner','throw'].includes(m.phase)){const v=fieldPoint(b.x,b.y,m.half);return {x:v.x*.8,z:v.z*.7,height:16,back:23,fov:48,side:s,offsetX:0}}
  const flight=b.owner===null?clamp(Math.hypot(b.vx,b.vy)/35,0,1):0,look=fieldPoint(clamp(b.x+b.vx*flight*.32,0,105),clamp(b.y+b.vy*flight*.32,0,68),m.half);
  const separation=Math.hypot(look.x-a.x,look.z-a.z),zoom=1+clamp(separation/65,0,.25)+flight*.08+clamp((1.45-aspect)*.35,0,.25);
- const owner=m.ball.owner===null?null:m.players[m.ball.owner],ahead=owner?((owner.t?-1:1)*s)*3.2:0;const x=clamp(look.x*.72+a.x*.28+ahead,-46,46),z=clamp(look.z*.72+a.z*.28,-27,27);
+ const owner=m.ball.owner===null?null:m.players[m.ball.owner],ahead=owner?((owner.t?-1:1)*s)*4.1:0;const x=clamp(look.x*.72+a.x*.28+ahead,-46,46),z=clamp(look.z*.72+a.z*.28,-25,25);
  return {x,z,height:c.height*zoom*1.035,back:c.back*zoom*1.035,fov:c.fov,side:s,offsetX:0};
 }
 export function smoothCamera(prev,next,dt){if(!prev||prev.side!==next.side)return {...next};const t=1-Math.exp(-5.4*clamp(dt,0,.1));return {side:next.side,...Object.fromEntries(['x','z','height','back','fov','offsetX','targetY'].map(k=>[k,(prev[k]||0)+((next[k]||0)-(prev[k]||0))*t]))}}

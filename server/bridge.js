@@ -33,6 +33,8 @@ async function flush(){
 }
 Storage.prototype.getItem=function(key){if(this===localStorage&&String(key)===KEY)return current;return get.call(this,key);};
 Storage.prototype.setItem=function(key,value){if(this!==localStorage||String(key)!==KEY)return set.call(this,key,value);const str=String(value);if(str===current)return;const next=JSON.parse(str);current=str;pending=next;status='Änderungen ausstehend';persist();schedule();};
+// V40 can claim a server grant only after flushing pending V39 state.
+window.__legacyV40Flush=async()=>{if(timer!==null){clearTimeout(timer);timer=null;}while(busy)await new Promise(r=>setTimeout(r,50));for(let i=0;i<8&&(pending||inflight)&&!conflict;i++){if(timer!==null){clearTimeout(timer);timer=null;}if(!await flush())break;}if(conflict||pending||inflight)throw Error('Spielstand ist noch nicht sicher gespeichert.');return revision;};
 function exportState(){if(!current)return;const url=URL.createObjectURL(new Blob([current],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='LEGACY27-V39-Spielstand.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 async function logout(){
  if(logoutPending)return;logoutPending=true;

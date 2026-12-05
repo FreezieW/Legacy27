@@ -1,0 +1,175 @@
+// Authenticated WebSocket transport-independent coordinator.
+// Only AuthorityMatch generates snapshots and final scores. User messages cannot supply results.
+import {MatchRegistry,validateInput} from './match-registry.mjs';
+import {AuthorityMatch} from './authority.mjs';
+import {rosterFromState} from './roster.mjs';
+import * as R from './competitive.mjs';
+const MODES=new Set(['rivals','playoffs','finals']);
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export class CompetitiveGateway{
+ constructor({store,make,catalog,config,clock=()=>Date.now(),log=()=>{},minutes=2}){
+  this.store=store;this.make=make;this.catalog=catalog;this.config=config;this.clock=clock;this.log=log;this.minutes=minutes;
+  this.registry=new MatchRegistry(config.matchmaking,clock);this.clients=new Map();this.rooms=new Map();this.pumping=false;this.sweepBusy=false;this.frame=0;this.closed=false;
+ }
+ send(client,data,ephemeral=false){
+  if(!client||client.socket.readyState!==1)return false;
+  if((client.socket.bufferedAmount||0)>1024*1024){if(!ephemeral)client.socket.close(1013,'Backpressure');return false;}
+  try{client.socket.send(JSON.stringify(data));return true;}catch{return false;}
+ }
+ broadcast(room,data,ephemeral=false){for(const id of room.record.users)this.send(this.clients.get(id),data,ephemeral);}
+ fail(c,error){this.send(c,{type:'error',message:String(error?.message||error).slice(0,160)});}
+ connect(user,socket,verify=async()=>true){
+  if(this.closed||!uuid.test(user.id)||this.clients.size>=100&&!this.clients.has(user.id)){socket.close(1013,'Unavailable');return null;}
+  const old=this.clients.get(user.id),now=this.clock();
+  const c={id:user.id,name:user.name,socket,verify,last:now,verified:now,busy:false,token:0,rateAt:now,rate:0,actionAt:now,actions:0,friends:[],invites:[]};
+  this.clients.set(c.id,c);if(old)old.socket.close(1000,'New connection');
+  const matchId=this.registry.reconnect(c.id);
+  socket.on('message',raw=>this.receive(c,raw));
+  socket.on('close',()=>{if(this.clients.get(c.id)===c){this.clients.delete(c.id);this.registry.disconnect(c.id);const r=this.rooms.get(this.registry.byAccount.get(c.id));if(r){const side=r.record.users.indexOf(c.id);r.authority.input(side,{type:'move',x:0,z:0,sprint:false});}}});
+  socket.on('error',()=>{try{socket.close()}catch{}});
+  this.send(c,{type:'hello',id:c.id,name:c.name,config:{rivals:this.config.rivals,champions:this.config.champions}});
+  if(matchId){const room=this.rooms.get(matchId);if(room){this.startPacket(c,room);if(room.lastSnapshot)this.send(c,{type:'snapshot',data:room.lastSnapshot});}}
+  void this.social(c).catch(()=>this.fail(c,Error('Friend data unavailable')));
+  return c;
+ }
+ async social(c){
+  if(this.clients.get(c.id)!==c)return;
+  const [friends,invites,recent]=await Promise.all([this.store.friends(c.id),this.store.invites(c.id),this.store.recent(c.id)]);
+  if(this.clients.get(c.id)!==c)return;c.friends=friends;c.invites=invites;
+  this.send(c,{type:'social',friends:friends.map(f=>({...f,live:f.state==='accepted'?this.registry.status(f.id):undefined})),invites,recent});
+ }
+ async dashboard(c){const data=await this.store.dashboard(c.id);this.send(c,{type:'dashboard',data});return data;}
+ receive(c,raw){
+  if(this.clients.get(c.id)!==c||this.closed)return;
+  let m;try{const s=typeof raw==='string'?raw:String(raw);if(s.length>16384)throw Error('Message too large');m=JSON.parse(s);if(!m||typeof m!=='object'||Array.isArray(m)||typeof m.type!=='string')throw Error('Invalid message');}catch(e){this.fail(c,e);return;}
+  const now=this.clock();if(now-c.rateAt>=1000){c.rateAt=now;c.rate=0;}if(++c.rate>80){c.socket.close(1008,'Rate limit');return;}
+  c.last=now;this.registry.heartbeat(c.id);
+  if(m.type==='ping'){this.send(c,{type:'pong'});return;}
+  if(m.type==='cancel'){c.token++;this.registry.cancel(c.id);this.send(c,{type:'queue',active:false});return;}
+  if(m.type==='move'||m.type==='action'){
+   const r=this.rooms.get(this.registry.byAccount.get(c.id));if(!r||r.finishing)return;
+   if(m.type==='action'){if(now-c.actionAt>=1000){c.actionAt=now;c.actions=0;}if(++c.actions>14)return;}
+   try{r.authority.input(r.record.users.indexOf(c.id),validateInput(m));}catch(e){this.fail(c,e);}return;
+  }
+  if(m.type==='forfeit'){
+   const r=this.rooms.get(this.registry.byAccount.get(c.id));if(r&&!r.finishing)this.finish(r,{forfeit:c.id});return;
+  }
+  if(c.busy){this.fail(c,Error('Previous request still processing'));return;}
+  c.busy=true;void this.command(c,m).catch(e=>{this.log('v40_command_error',{type:m.type,code:e.code||'rejected'});this.fail(c,e.code?Error('Operation failed'):e);}).finally(()=>{c.busy=false;});
+ }
+ async command(c,m){
+  switch(m.type){
+   case 'dashboard':return this.dashboard(c);
+   case 'social':return this.social(c);
+   case 'search':return this.send(c,{type:'search',results:await this.store.search(c.id,m.name)});
+   case 'friend':{
+    await this.store.friend(c.id,m.target,m.action);await this.social(c);const other=this.clients.get(m.target);if(other)await this.social(other);return;
+   }
+   case 'invite':{
+    if(!this.clients.has(m.target)||this.registry.byAccount.has(m.target))throw Error('Friend not available');
+    await this.store.invite(c.id,m.target);await this.social(c);const other=this.clients.get(m.target);if(other)await this.social(other);return;
+   }
+   case 'inviteResponse':{
+    if(m.action==='accept'&&this.rooms.size>=this.config.matchmaking.maxMatches)throw Error('Server match capacity reached');
+    const invitation=c.invites.find(i=>i.id===m.id);if(!invitation)throw Error('Refresh invitations');
+    if(m.action==='accept'&&!this.clients.has(invitation.sender))throw Error('Friend disconnected');
+    const record=await this.store.respondInvite(c.id,m.id,m.action);
+    if(record)await this.launch(record);
+    await this.social(c);const other=this.clients.get(invitation.sender===c.id?invitation.recipient:invitation.sender);if(other)await this.social(other);return;
+   }
+   case 'enter':await this.store.enter(c.id);return this.dashboard(c);
+   case 'finishPlayoffs':await this.store.finishPlayoffs(c.id);return this.dashboard(c);
+   case 'claim':{
+    const result=await this.store.claim(c.id,m.kind,m.period,m.revision);this.send(c,{type:'claimed',result});return;
+   }
+   case 'queue':{
+    if(!MODES.has(m.mode)||this.registry.byAccount.has(c.id))throw Error('Invalid queue mode');
+    const token=++c.token,d=await this.store.dashboard(c.id);
+    if(!R.canPlay(m.mode,d.entry,d.period,this.config))throw Error('Mode unavailable');
+    if(this.clients.get(c.id)!==c||token!==c.token)return;
+    this.registry.enqueue(c.id,m.mode,d.profile.division);this.send(c,{type:'queue',active:true,mode:m.mode});void this.pump();return;
+   }
+   default:throw Error('Unsupported request');
+  }
+ }
+ async pump(){
+  if(this.pumping||this.closed)return;this.pumping=true;
+  try{
+   let pair;while((pair=this.registry.nextPair())){
+    const cs=pair.users.map(id=>this.clients.get(id));if(cs.some(x=>!x)){for(const id of pair.users)this.registry.cancel(id);continue;}
+    const tokens=cs.map(x=>x.token);for(const id of pair.users)this.registry.cancel(id);
+    try{
+     const record=await this.store.begin(pair.users,pair.mode);
+     if(cs.some((c,i)=>this.clients.get(c.id)!==c||c.token!==tokens[i])){await this.store.settle(record.id,[0,0],{abandon:true});for(const c of cs)this.send(c,{type:'queue',active:false});continue;}
+     await this.launch(record);
+    }catch(e){for(const c of cs){this.send(c,{type:'queue',active:false});this.fail(c,e.code?Error('Match creation failed'):e);}}
+   }
+  }finally{this.pumping=false;}
+ }
+ startPacket(c,r){const side=r.record.users.indexOf(c.id);this.send(c,{type:'match',room:{id:r.record.id,mode:r.record.mode,side,names:r.names,squads:r.squads}});}
+ async launch(record){
+  try{
+   if(this.closed||record.users.some(id=>!this.clients.has(id)))throw Error('Opponent disconnected');
+   const squads=record.clubs.map(c=>rosterFromState(this.catalog,c.state));
+   const authority=new AuthorityMatch(this.make,{home:squads[0].players,away:squads[1].players,formation:squads[0].formation,awayFormation:squads[1].formation,minutes:this.minutes,difficulty:3,zoom:2.05,autoSwitch:true,decisive:record.mode==='playoffs'||record.mode==='finals'});
+   this.registry.begin(record.id,record.users,record.mode);
+   // Do not retain complete save state or credentials in active match memory.
+   const room={record:{id:record.id,mode:record.mode,users:record.users},names:record.clubs.map(x=>x.name),squads,authority,created:this.clock(),finishing:false,pending:null,retryAt:0,lastSnapshot:null};
+   this.rooms.set(record.id,room);
+   for(const id of record.users){const c=this.clients.get(id);c.token++;this.send(c,{type:'queue',active:false});this.startPacket(c,room);}
+   this.snapshot(room);
+  }catch(e){await this.store.settle(record.id,[0,0],{abandon:true});this.registry.finish(record.id);throw e;}
+ }
+ snapshot(room){
+  const s=room.authority.snapshot();room.lastSnapshot=s;
+  this.registry.update(room.record.id,s.score,Math.min(120,s.time/s.maxTime*90));
+  this.broadcast(room,{type:'snapshot',data:s},true);
+ }
+ finish(room,options={}){
+  if(room.finishing)return;room.finishing=true;
+  const result=room.authority.result;
+  room.pending={score:result?.score??[...room.authority.game.score],options:{...options,shootout:result?.shootout??null}};
+  void this.persistResult(room);
+ }
+ async persistResult(room){
+  if(!room.pending||room.saving)return;room.saving=true;
+  try{
+   const r=await this.store.settle(room.record.id,room.pending.score,room.pending.options);
+   this.broadcast(room,{type:'result',data:r.duplicate?{duplicate:true}:r});
+   this.rooms.delete(room.record.id);this.registry.finish(room.record.id);
+   for(const id of room.record.users){const c=this.clients.get(id);if(c){void this.dashboard(c).catch(()=>{});void this.social(c).catch(()=>{});}}
+  }catch(e){room.retryAt=this.clock()+3000;this.log('v40_settlement_retry',{code:e.code||'unknown'});}
+  finally{room.saving=false;}
+ }
+ tick(){
+  if(this.closed)return;
+  this.frame++;
+  const now=this.clock();
+  for(const room of this.rooms.values()){
+   if(room.finishing){if(!room.saving&&now>=room.retryAt)void this.persistResult(room);continue;}
+   // Bounded session lifetime; no reward if server cannot complete a match.
+   if(now-room.created>30*60000){this.finish(room,{abandon:true});continue;}
+   try{
+    room.authority.tick();
+    if(this.frame%3===0||room.authority.result)this.snapshot(room);
+    if(room.authority.result)this.finish(room);
+   }catch(e){this.log('v40_engine_error',{code:e.name||'error'});this.finish(room,{abandon:true});}
+  }
+ }
+ async sweep(){
+  if(this.sweepBusy||this.closed)return;this.sweepBusy=true;
+  try{
+   for(const c of this.clients.values()){
+    const now=this.clock();
+    if(now-c.last>this.config.matchmaking.presenceTimeoutMs){c.socket.close(1001,'Heartbeat timeout');continue;}
+    if(now-c.verified>60000){c.verified=now;try{if(!await c.verify())c.socket.close(1008,'Session expired');}catch{c.socket.close(1013,'Authentication unavailable');}}
+    this.send(c,{type:'presence',friends:c.friends.filter(f=>f.state==='accepted').map(f=>({id:f.id,live:this.registry.status(f.id)}))},true);
+   }
+   const before=[...this.registry.queue.keys()];this.registry.sweep();
+   for(const id of before)if(!this.registry.queue.has(id))this.send(this.clients.get(id),{type:'queue',active:false,timeout:true});
+   for(const e of this.registry.expired()){const room=this.rooms.get(e.id);if(room&&!room.finishing)this.finish(room,e.forfeit?{forfeit:e.forfeit}:{abandon:true});}
+   await this.pump();
+  }finally{this.sweepBusy=false;}
+ }
+ close(){this.closed=true;for(const c of this.clients.values())c.socket.close(1001,'Server restart');this.clients.clear();}
+}

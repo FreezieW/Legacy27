@@ -4,6 +4,7 @@ import {randomBytes,randomUUID,scrypt as scryptCb,timingSafeEqual,createHash} fr
 import {promisify} from 'node:util';
 import pg from 'pg';
 import {repairMatchStart} from './match-start-fix.mjs';
+import {installCompetitive} from './v40/websocket.mjs';
 const {Pool}=pg;
 const scrypt=promisify(scryptCb);
 const original=await readFile(new URL('../public/index.html',import.meta.url));
@@ -12,13 +13,15 @@ if(createHash('sha256').update(original).digest('hex')!==checksum)throw new Erro
 const playable=repairMatchStart(original.toString('utf8'));
 const bridge=await readFile(new URL('./bridge.js',import.meta.url));
 const schema=await readFile(new URL('./schema.sql',import.meta.url),'utf8');
+const competitiveSchema=await readFile(new URL('./v40/schema.sql',import.meta.url),'utf8');
 const databaseURL=process.env.DATABASE_URL;
+const competitiveEnabled=process.env.V40_ENABLED==='1'&&!!databaseURL;
 const pool=databaseURL?new Pool({connectionString:databaseURL,max:5,idleTimeoutMillis:30000,connectionTimeoutMillis:5000,statement_timeout:8000,query_timeout:10000,application_name:'legacy27-v39'}):null;
 const log=(event,detail={})=>console.log(JSON.stringify({time:new Date().toISOString(),event,...detail}));
 pool?.on('error',e=>log('db_idle_error',{code:e.code||'unknown'}));
 let migrated=false, migrating=null, closing=false;
 async function tx(fn){const c=await pool.connect();try{await c.query('BEGIN');const value=await fn(c);await c.query('COMMIT');return value;}catch(e){try{await c.query('ROLLBACK');}catch{}throw e;}finally{c.release();}}
-async function ready(){if(!pool||closing)return false;if(migrated)return true;if(!migrating)migrating=tx(async c=>{await c.query('SELECT pg_advisory_xact_lock(270039)');await c.query(schema);}).then(()=>{migrated=true;log('migration_ready');return true;}).catch(e=>{log('migration_error',{code:e.code||'unknown'});return false;}).finally(()=>{migrating=null;});return migrating;}
+async function ready(){if(!pool||closing)return false;if(migrated)return true;if(!migrating)migrating=tx(async c=>{await c.query('SELECT pg_advisory_xact_lock(270039)');await c.query(schema);if(competitiveEnabled)await c.query(competitiveSchema);}).then(()=>{migrated=true;log('migration_ready');return true;}).catch(e=>{log('migration_error',{code:e.code||'unknown'});return false;}).finally(()=>{migrating=null;});return migrating;}
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const secure=process.env.NODE_ENV==='production';
 const cookieName=secure?'__Host-legacy27':'legacy27';
@@ -59,8 +62,9 @@ async function handle(req,res){const path=new URL(req.url,'http://localhost').pa
  return json(res,404,{error:'Nicht gefunden'});
 }
 const server=http.createServer((req,res)=>{handle(req,res).catch(e=>{if(!e.status)log('request_error',{code:e.code||'unknown',path:String(req.url).split('?')[0].slice(0,100)});if(!res.headersSent)json(res,e.status||503,{error:e.status?e.message:'Server vorübergehend nicht verfügbar'});else res.end();});});
-server.on('upgrade',(req,socket)=>{socket.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n');});
+let competitive=null;
+if(competitiveEnabled){competitive=installCompetitive({server,pool,tx,ready,sameOrigin,original:original.toString('utf8'),log,authenticate:async req=>{const token=sessionToken(req);if(!token)return null;return (await pool.query('SELECT u.id,u.name FROM legacy_sessions s JOIN legacy_users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now()',[hash(token)])).rows[0]||null;}});}else server.on('upgrade',(req,socket)=>{socket.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n');});
 server.requestTimeout=15000;server.headersTimeout=10000;
 server.listen(Number(process.env.PORT||3000),'0.0.0.0',()=>{log('server_listening',{databaseConfigured:!!pool,original:checksum});if(pool)void ready();});
-let shutdown=false;async function stop(signal){if(shutdown)return;shutdown=true;closing=true;log('shutdown',{signal});const timeout=setTimeout(()=>process.exit(1),10000);timeout.unref();server.close(async()=>{try{await pool?.end();clearTimeout(timeout);process.exit(0);}catch{process.exit(1);}});server.closeIdleConnections?.();}
+let shutdown=false;async function stop(signal){if(shutdown)return;shutdown=true;closing=true;competitive?.close();log('shutdown',{signal});const timeout=setTimeout(()=>process.exit(1),10000);timeout.unref();server.close(async()=>{try{await pool?.end();clearTimeout(timeout);process.exit(0);}catch{process.exit(1);}});server.closeIdleConnections?.();}
 process.on('SIGTERM',()=>void stop('SIGTERM'));process.on('SIGINT',()=>void stop('SIGINT'));

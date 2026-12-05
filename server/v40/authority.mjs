@@ -45,7 +45,7 @@ export function onlineEngineSource(verifiedOriginal){
     ["const maxPressers=p.team===0&&this.secondDefender?2:1;","const maxPressers=this.controllers[p.team].secondDefender?2:1;"],
     ["if(p.team===0&&this.opts.autoSwitch!==false)this.active=index;","if(this.opts.autoSwitch!==false)this.controllers[p.team].active=index;"],
     ["if(keeper.team===0)this.active=outfield.index;","this.controllers[keeper.team].active=this.players.indexOf(outfield);"],
-    [" start(){if(this.running)return;"," withTeam(side,fn){const old=this.controlledTeam;this.controlledTeam=side;try{return fn();}finally{this.controlledTeam=old;}}\n start(){if(this.running)return;"]
+    [" start(){if(this.running)return;"," onlinePenaltySpot(side){return (side===0?1:-1)*(FIELD_X-11);}\n withTeam(side,fn){const old=this.controlledTeam;this.controlledTeam=side;try{return fn();}finally{this.controlledTeam=old;}}\n start(){if(this.running)return;"]
   ];
   for(const [a,b,n] of patches)s=replace(s,a,b,n);
   return s;
@@ -101,8 +101,8 @@ export class AuthorityMatch{
     g.goalFlow=null;g.celebrationTimer=0;g.goalNetTarget=null;g.replayData=null;g.replayHistory=[];
     g.score=[...s.regularScore];g.paused=false;g.restart=null;g.pendingShot=null;
     s.scored=false;s.flight=0;s.shot=false;
-    // Original V39 penalty spot: 11m from the end line, in the 105m pitch.
-    g.beginRestart('penalty',s.turn,(s.turn===0?1:-1)*41.5,0);
+    // Original V39 penalty spot, derived inside the original engine coordinate system.
+    g.beginRestart('penalty',s.turn,g.onlinePenaltySpot(s.turn),0);
     this.event('penaltyTurn',{turn:s.turn,score:[...s.score],attempts:[...s.attempts]});
   }
   finishPenalty(){

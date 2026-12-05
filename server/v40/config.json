@@ -1,0 +1,30 @@
+{
+  "timeZone": "Europe/Berlin",
+  "rivals": {
+    "reset": {"weekday": 4, "hour": 8},
+    "stages": [6,6,6,6,6,6,6,6,6,6],
+    "checkpointEvery": 2,
+    "streakMultiplierFrom": 3,
+    "qualificationPoints": [50,55,60,65,75,85,100,115,130,150,175],
+    "eliteInitialRating": 1800,
+    "eliteK": 32,
+    "weeklyWins": [3,7],
+    "weeklyCoins": [[300,650],[350,750],[400,850],[450,950],[500,1100],[600,1250],[700,1450],[800,1650],[950,1900],[1100,2200],[1300,2600]]
+  },
+  "champions": {
+    "entryPoints": 1250,
+    "playoffs": {"games": 10, "qualificationScore": 20, "winPoints": 4, "lossPoints": 1, "rewardCoins": [200,450,750]},
+    "finals": {
+      "start": {"weekday": 5, "hour": 9}, "end": {"weekday": 1, "hour": 9},
+      "games": 20, "winPoints": 4, "lossPoints": 1,
+      "ranks": [
+        {"name":"I","points":76,"coins":8000},{"name":"II","points":72,"coins":7000},
+        {"name":"III","points":67,"coins":6000},{"name":"IV","points":60,"coins":5000},
+        {"name":"V","points":51,"coins":4000},{"name":"VI","points":45,"coins":3200},
+        {"name":"VII","points":36,"coins":2400},{"name":"VIII","points":24,"coins":1700},
+        {"name":"IX","points":12,"coins":1000},{"name":"X","points":4,"coins":500}
+      ]
+    }
+  },
+  "matchmaking": {"maxMatches": 4, "maxQueued": 100, "queueTimeoutMs": 120000, "disconnectGraceMs": 20000, "presenceTimeoutMs": 35000}
+}

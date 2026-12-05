@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import * as R from '../server/v40/competitive.mjs';
+import * as Q from '../server/v40/match-registry.mjs';
+function test(R,Q,config,assert){
+ const c=R.checkConfig(config);
+ const p0=R.periods(Date.parse('2026-12-03T06:59:59Z'),c),p1=R.periods(Date.parse('2026-12-03T07:00:00Z'),c);
+ assert(p0.rivalsKey==='2026-11-26'&&p1.rivalsKey==='2026-12-03','Thursday reset');
+ assert(R.periods(Date.parse('2026-12-04T08:00:00Z'),c).finalsOpen,'Friday start');
+ assert(!R.periods(Date.parse('2026-12-07T08:00:00Z'),c).finalsOpen,'Monday end');
+ assert(R.periods(Date.parse('2027-03-26T08:00:00Z'),c).finalsEnd===Date.parse('2027-03-29T07:00:00Z'),'DST weekend');
+ let p=R.newProfile(c),w=R.newWeek(p);
+ assert(p.division===10,'initial division');
+ for(let i=0;i<2;i++)({profile:p,week:w}=R.rivalsResult(p,w,'win',1800,c));
+ assert(p.stage===2&&p.checkpoint===2,'checkpoint');
+ ({profile:p,week:w}=R.rivalsResult(p,w,'loss',1800,c));assert(p.stage===2,'protected checkpoint');
+ for(let i=0;i<3;i++)({profile:p,week:w}=R.rivalsResult(p,w,'win',1800,c));
+ assert(p.division===9&&p.stage===0,'streak promotion');
+ let stages=p.stage;({profile:p,week:w}=R.rivalsResult(p,w,'draw',1800,c));assert(p.stage===stages&&p.streak===0,'draw');
+ while(p.division!==0)({profile:p,week:w}=R.rivalsResult(p,w,'win',1800,c));
+ assert(p.division===0&&R.weeklyReward(w,c).tier==='upgrade','elite and reward');
+ ({profile:p,week:w}=R.rivalsResult(p,w,'win',1800,c));assert(p.rating>1800,'elite Elo');
+ assert(R.weeklyReward({wins:2,bestDivision:10},c)===null&&R.weeklyReward({wins:3,bestDivision:10},c).tier==='base','reward thresholds');
+ let entry=R.newChampions(),profile=R.newProfile(c);
+ function throws(fn){let yes=false;try{fn()}catch{yes=true}assert(yes,'expected rejection');}
+ throws(()=>R.enterPlayoffs(profile,entry,c));profile.qualification=1250;
+ ({profile,entry}=R.enterPlayoffs(profile,entry,c));assert(profile.qualification===0&&entry.entered,'entry points');
+ throws(()=>R.enterPlayoffs(profile,entry,c));
+ for(let i=0;i<10;i++)entry=R.championsResult(entry,'playoffs',i<4?'win':'loss',c);
+ assert(entry.playoffs.points===22&&R.qualified(entry,c),'playoff qualification');
+ throws(()=>R.championsResult(entry,'playoffs','win',c));
+ assert(R.canPlay('finals',entry,R.periods(Date.parse('2026-12-04T10:00:00Z'),c),c),'finals allowed');
+ assert(!R.canPlay('finals',entry,R.periods(Date.parse('2026-12-07T10:00:00Z'),c),c),'finals closed');
+ throws(()=>R.championsResult(entry,'finals','draw',c));
+ for(let i=0;i<20;i++)entry=R.championsResult(entry,'finals',i<18?'win':'loss',c);
+ assert(entry.finals.points===74&&R.rank(74,c).name==='II'&&R.championsReward(entry,'finals',c).coins===7000,'finals ranks');
+ for(const r of c.champions.finals.ranks)assert(R.rank(r.points,c).name===r.name,'rank cutoff '+r.name);
+ let now=0;const reg=new Q.MatchRegistry(c.matchmaking,()=>now);
+ reg.enqueue('a','rivals',10);reg.enqueue('b','rivals',9);
+ assert(reg.nextPair().users.join(',')==='a,b','matchmaking independent accounts');
+ reg.begin('m1',['a','b'],'rivals');assert(reg.status('a').status==='playing','presence');
+ reg.update('m1',[2,1],67);assert(reg.status('b').score.join(',')==='1,2'&&reg.status('a').minute===67,'live status');
+ reg.enqueue('c','playoffs',8);reg.enqueue('d','finals',8);assert(reg.nextPair()===null,'mode isolation');
+ reg.cancel('c');reg.cancel('d');reg.enqueue('c','rivals',8);reg.enqueue('d','rivals',8);reg.begin('m2',reg.nextPair().users,'rivals');
+ assert(reg.matches.size===2,'multiple concurrent matches');
+ throws(()=>reg.begin('bad',['a','c'],'friendly'));reg.disconnect('a');now=19000;assert(reg.expired().length===0,'grace');
+ reg.reconnect('a');now=40000;assert(reg.expired().length===0,'reconnect');
+ reg.disconnect('a');now=61000;assert(reg.expired()[0].forfeit==='a','disconnect forfeit');
+ assert(reg.finish('m1')&&!reg.finish('m1')&&reg.matches.size===1,'idempotent cleanup');
+ assert(Q.validateInput({type:'move',x:10,z:10,sprint:true}).x<1,'normalized input');
+ throws(()=>Q.validateInput({type:'result',score:[99,0]}));throws(()=>Q.validateInput({type:'move',x:NaN,z:0,sprint:false}));
+}
+
+test(R,Q,JSON.parse(readFileSync(new URL('../server/v40/config.json',import.meta.url),'utf8')),assert);
+console.log('V40 pure competitive/match-registry tests passed (no database or network)');

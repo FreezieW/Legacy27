@@ -1,6 +1,18 @@
 {
-  "version": "15.0.0",
+  "version": "15.1.0",
   "updates": [
+    {
+      "version": "15.1.0",
+      "title": "V15.1 – Penalty & Free Kick Rework",
+      "date": "2026-12-05",
+      "image": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%221200%22%20height%3D%22500%22%20viewBox%3D%220%200%201200%20500%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23081b2a%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2338633c%22%2F%3E%3C%2FlinearGradient%3E%3CradialGradient%20id%3D%22b%22%3E%3Cstop%20stop-color%3D%22%23fff%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%239ca9a2%22%2F%3E%3C%2FradialGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%221200%22%20height%3D%22500%22%20fill%3D%22url(%23g)%22%2F%3E%3Cg%20transform%3D%22translate(630%2022)%22%3E%3Cpath%20d%3D%22M75%205H425L565%20465H0Z%22%20fill%3D%22%23466b42%22%20stroke%3D%22%2393b396%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M113%205L86%20125H469L421%205M194%205L183%2055H376L361%205%22%20fill%3D%22none%22%20stroke%3D%22%23d7dfd1%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M205%205V-2H348V5%22%20stroke%3D%22%23fff%22%20stroke-width%3D%224%22%20fill%3D%22none%22%2F%3E%3Cellipse%20cx%3D%22282%22%20cy%3D%22324%22%20rx%3D%2290%22%20ry%3D%2233%22%20fill%3D%22%2361f188%22%20fill-opacity%3D%22.09%22%20stroke%3D%22%2361f188%22%20stroke-width%3D%224%22%2F%3E%3Ccircle%20cx%3D%22282%22%20cy%3D%22311%22%20r%3D%2215%22%20fill%3D%22url(%23b)%22%2F%3E%3Cpath%20d%3D%22M282%20310Q165%20195%20280%2043%22%20fill%3D%22none%22%20stroke%3D%22%23d7f54e%22%20stroke-width%3D%223%22%20stroke-dasharray%3D%226%207%22%2F%3E%3Cg%20fill%3D%22%23b84a4a%22%3E%3Crect%20x%3D%22208%22%20y%3D%22130%22%20width%3D%2225%22%20height%3D%2245%22%2F%3E%3Crect%20x%3D%22236%22%20y%3D%22130%22%20width%3D%2225%22%20height%3D%2245%22%2F%3E%3Crect%20x%3D%22264%22%20y%3D%22130%22%20width%3D%2225%22%20height%3D%2245%22%2F%3E%3C%2Fg%3E%3C%2Fg%3E%3Cg%20font-family%3D%22Arial%22%20font-weight%3D%22900%22%3E%3Ctext%20x%3D%2245%22%20y%3D%2266%22%20font-size%3D%2221%22%20fill%3D%22%2360efe2%22%20letter-spacing%3D%223%22%3ELEGACY%2027%20%2F%20V15.1%3C%2Ftext%3E%3Ctext%20x%3D%2245%22%20y%3D%22168%22%20font-size%3D%2269%22%20fill%3D%22%23fff%22%20font-style%3D%22italic%22%3EMASTER%3C%2Ftext%3E%3Ctext%20x%3D%2245%22%20y%3D%22247%22%20font-size%3D%2269%22%20fill%3D%22%23d8fb52%22%20font-style%3D%22italic%22%3ETHE%20MOMENT.%3C%2Ftext%3E%3Ctext%20x%3D%2248%22%20y%3D%22316%22%20font-size%3D%2228%22%20fill%3D%22%23c6e8df%22%3EPENALTY%20%26amp%3B%20FREE%20KICK%20REWORK%3C%2Ftext%3E%3Ctext%20x%3D%2248%22%20y%3D%22444%22%20font-size%3D%2217%22%20fill%3D%22%23c6e8df%22%3EAIM.%20TIME.%20STRIKE.%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "changes": [
+        "Elfmeter mit normalem Joystick, SHOOT und farbigem Timing-Kreis am Ball",
+        "Freistöße mit getrenntem Ziel- und Kontaktjoystick, gespeicherten Werten und kurzer Flugkurvenvorschau",
+        "Anlauf vor dem tatsächlichen Ballkontakt; gemeinsame Engine für Online und Offline",
+        "Kompakte Schützenauswahl; übriges Gameplay und Ökonomie unverändert"
+      ]
+    },
     {
       "version": "15.0.0",
       "title": "V15 – Graphics & In-Game Visual Overhaul",

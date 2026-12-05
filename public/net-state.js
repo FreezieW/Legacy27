@@ -1,10 +1,10 @@
 // Authoritative snapshots, mirrored local perspective and bounded interpolation.
 import {interpolateMotion} from './animation.js';
-export function flipInput(input,team){if(!team)return {...input};const o={...input};for(const k of ['moveX','moveY','aimX','setAim','contactX'])if(Number.isFinite(o[k]))o[k]=-o[k];if(Number.isInteger(o.taker))o.taker=(o.taker+11)%22;return o}
+export function flipInput(input,team){if(!team)return {...input};const o={...input};for(const k of ['moveX','moveY','aimX','setAim','contactX','contactMoveX'])if(Number.isFinite(o[k]))o[k]=-o[k];if(Number.isInteger(o.taker))o.taker=(o.taker+11)%22;return o}
 const id=v=>Number.isInteger(v)&&v>=0&&v<22?(v+11)%22:v;
 function point(p){return p?{...p,x:105-p.x,y:68-p.y,...(Number.isFinite(p.heading)?{heading:p.heading+Math.PI}:{}),...(Number.isFinite(p.vx)?{vx:-p.vx,vy:-p.vy,spin:-(p.spin||0)}:{})}:p}
 function anim(a){return a?{...a,heading:a.heading+Math.PI,action:a.action?{...a.action,heading:a.action.heading+Math.PI,contact:point(a.action.contact)}:null}:a}
-function restart(r){if(!r)return r;return {...point(r),team:1-r.team,taker:id(r.taker),keeper:id(r.keeper),wall:r.wall?.map(id),aim:-(r.aim||0),curve:-(r.curve||0),keeperAim:-(r.keeperAim||0)}}
+function restart(r){if(!r)return r;return {...point(r),team:1-r.team,taker:id(r.taker),keeper:id(r.keeper),wall:r.wall?.map(id),aim:-(r.aim||0),contactX:-(r.contactX||0),curve:-(r.curve||0),keeperAim:-(r.keeperAim||0)}}
 export function localView(s,team){if(!team)return s;const out={...s,score:[s.score[1],s.score[0]],active:id(s.active),ball:{...point(s.ball),owner:id(s.ball.owner)},players:s.players.map(p=>({...point(p),id:id(p.id),t:1-p.t,anim:anim(p.anim)})).sort((a,b)=>a.id-b.id),lastTeam:1-s.lastTeam,referee:point(s.referee),restart:restart(s.restart),setFlight:restart(s.setFlight),throwMotion:s.throwMotion?{...s.throwMotion,id:id(s.throwMotion.id)}:null};
  if(s.goal)out.goal={...s.goal,team:1-s.goal.team,scorer:id(s.goal.scorer),celebrator:id(s.goal.celebrator)};
  if(s.decision)out.decision={...s.decision,offender:id(s.decision.offender),line:105-s.decision.line,attacker:105-s.decision.attacker};

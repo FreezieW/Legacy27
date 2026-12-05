@@ -40,6 +40,6 @@ export function createRenderer(canvas,radar,label,cards,quality,cameraMode,optio
  function lost(e){e.preventDefault();contextLost=true;canvas.dispatchEvent(new CustomEvent('legacy-render-error',{detail:'Die WebGL-Verbindung wurde unterbrochen. Bitte das Match neu starten.'}))}
  canvas.addEventListener('webglcontextlost',lost);
  function dispose(){if(disposed)return;disposed=true;canvas.removeEventListener('webglcontextlost',lost);disposeScene(scene);world.sun?.shadow?.dispose?.();renderer.renderLists.dispose();renderer.dispose();renderer.forceContextLoss()}
- resize();return {resize,draw,dispose,setAdaptive,get adaptive(){return resolution.enabled},getPerformance(){return {...(metrics.report()||{}),resolution:resolution.scale,quality:prefs.quality}}};
+ resize();return {resize,draw,dispose,setAdaptive,resetTiming(){lastTs=null},get adaptive(){return resolution.enabled},getPerformance(){return {...(metrics.report()||{}),resolution:resolution.scale,quality:prefs.quality}}};
 }
 function disposeScene(scene){const geos=new Set(),mats=new Set(),textures=new Set();scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)geos.add(o.geometry);for(const mat of (Array.isArray(o.material)?o.material:o.material?[o.material]:[])){mats.add(mat);for(const v of Object.values(mat))if(v?.isTexture)textures.add(v)}});geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());textures.forEach(t=>t.dispose())}

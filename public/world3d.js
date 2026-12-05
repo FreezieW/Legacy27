@@ -71,7 +71,7 @@ export function createPlayers(T,world,cards=[],opponents=[]){
  const jersey=[0x2272bc,0xc43246],pants=[0x183e70,0x601f30],keepers=[0xd4ad36,0x4ea97d],sock=[0x286aaf,0xb52e40];
  const zero=new T.Matrix4().makeScale(0,0,0),batchList=Object.values(batches),detailKeys=[...detail];
  function bone(parent,x,y,z){const o=new T.Bone();o.position.set(x,y,z);parent.add(o);return o}
- function part(r,k,index,parent,x,y,z,color,sx=1,sy=1,sz=1){const o=new T.Object3D();o.position.set(x,y,z);o.scale.set(sx,sy,sz);parent.add(o);batches[k].setColorAt(index,new T.Color(color));r.parts.push({k,index,o});return o}
+ function part(r,k,index,parent,x,y,z,color,sx=1,sy=1,sz=1){const o=new T.Object3D();o.position.set(x,y,z);o.scale.set(sx,sy,sz);if(seg>=8||!detail.has(k))parent.add(o);batches[k].setColorAt(index,new T.Color(color));r.parts.push({k,index,o});return o}
  for(let i=0;i<22;i++){
   const t=+(i>=11),n=i%11,b=bodyProfile(t===0?cards[n]:opponents[n],i),root=new T.Group();/* Bone transforms are consumed by instanced batches, not rendered a second time through the scene graph. */root.scale.set(b.build*b.scale,b.scale,b.scale);
   const pelvis=bone(root,0,.92,0),spine=bone(pelvis,0,.28,0),head=bone(spine,0,.46,0),r={root,pelvis,spine,head,parts:[],legs:[],arms:[],body:b};roots.push(r);

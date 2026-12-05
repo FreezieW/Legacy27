@@ -67,13 +67,13 @@ export function createPlayers(T,world,cards=[],opponents=[]){
  glove:[sphere(.056,.085,.039),44]
  };
  const detail=new Set(['nose','ear','eye','brow','mouth','thumb','lace','stripe','collar']);
- for(const [k,[g,count,material]] of Object.entries(spec)){const b=new T.InstancedMesh(g,material||mat,count);b.instanceMatrix.setUsage(T.DynamicDrawUsage);b.castShadow=cfg.shadow>0&&['torso','head','thigh','calf','shoe'].includes(k);b.receiveShadow=cfg.shadow>0;b.frustumCulled=false;scene.add(b);batches[k]=b}
+ for(const [k,[g,count,material]] of Object.entries(spec)){const b=new T.InstancedMesh(g,material||mat,count);b.instanceMatrix.setUsage(T.DynamicDrawUsage);b.castShadow=cfg.shadow>0&&['torso','head','thigh','calf','shoe'].includes(k);b.receiveShadow=cfg.shadow>0;b.frustumCulled=false;if(detail.has(k))b.visible=false;scene.add(b);batches[k]=b}
  const jersey=[0x2272bc,0xc43246],pants=[0x183e70,0x601f30],keepers=[0xd4ad36,0x4ea97d],sock=[0x286aaf,0xb52e40];
- const zero=new T.Matrix4().makeScale(0,0,0);
+ const zero=new T.Matrix4().makeScale(0,0,0),batchList=Object.values(batches),detailKeys=[...detail];
  function bone(parent,x,y,z){const o=new T.Bone();o.position.set(x,y,z);parent.add(o);return o}
  function part(r,k,index,parent,x,y,z,color,sx=1,sy=1,sz=1){const o=new T.Object3D();o.position.set(x,y,z);o.scale.set(sx,sy,sz);parent.add(o);batches[k].setColorAt(index,new T.Color(color));r.parts.push({k,index,o});return o}
  for(let i=0;i<22;i++){
-  const t=+(i>=11),n=i%11,b=bodyProfile(t===0?cards[n]:opponents[n],i),root=new T.Group();scene.add(root);root.scale.set(b.build*b.scale,b.scale,b.scale);
+  const t=+(i>=11),n=i%11,b=bodyProfile(t===0?cards[n]:opponents[n],i),root=new T.Group();/* Bone transforms are consumed by instanced batches, not rendered a second time through the scene graph. */root.scale.set(b.build*b.scale,b.scale,b.scale);
   const pelvis=bone(root,0,.92,0),spine=bone(pelvis,0,.28,0),head=bone(spine,0,.46,0),r={root,pelvis,spine,head,parts:[],legs:[],arms:[],body:b};roots.push(r);
   const shirt=n===0?keepers[t]:jersey[t],short=n===0?0x273b30:pants[t],socks=n===0?keepers[t]:sock[t];
   part(r,'shorts',i,pelvis,0,0,0,short);part(r,'torso',i,spine,0,.07,0,shirt);part(r,'neck',i,head,0,-.125,0,b.skin);part(r,'head',i,head,0,.015,0,b.skin);
@@ -92,9 +92,9 @@ export function createPlayers(T,world,cards=[],opponents=[]){
  }
  for(const b of Object.values(batches))if(b.instanceColor)b.instanceColor.needsUpdate=true;
  function update(states,sign,dt,reset=false,match=null,camera=null){
-  const m=match||{time:0,ball:{owner:null},players:states,phase:'play'};
-  for(const p of states){const r=roots[p.id],pose=poseFor(p,m),x=(p.x-52.5)*sign,z=(p.y-34)*sign;
-   const showDismissed=m.phase==='card'&&m.decision?.offender===p.id;if(p.body){r.body=p.body;r.root.scale.set(p.body.build*p.body.scale,p.body.scale,p.body.scale)}r.root.visible=!p.sentOff||showDismissed;r.root.position.set(x,0,z);r.root.rotation.y=pose.heading+(sign<0?Math.PI:0);
+  const m=match||{time:0,ball:{owner:null},players:states,phase:'play'};let anyDetail=false;
+  for(const p of states){const r=roots[p.id],x=(p.x-52.5)*sign,z=(p.y-34)*sign;
+   const showDismissed=m.phase==='card'&&m.decision?.offender===p.id;if(p.body){r.body=p.body;r.root.scale.set(p.body.build*p.body.scale,p.body.scale,p.body.scale)}r.root.visible=!p.sentOff||showDismissed;if(!r.root.visible){if(!r.hidden||reset){for(const part of r.parts)batches[part.k].setMatrixAt(part.index,zero)}r.hidden=true;continue}r.hidden=false;const pose=poseFor(p,m);r.root.position.set(x,0,z);r.root.rotation.y=pose.heading+(sign<0?Math.PI:0);
    r.pelvis.position.y=.92+pose.lift-pose.drop;r.pelvis.rotation.set(pose.lean,pose.twist,pose.roll);r.spine.rotation.set(-pose.lean*.27,pose.twist*.35,-pose.roll*.24);r.head.rotation.x=pose.neck;
    for(let j=0;j<2;j++){const leg=r.legs[j],arm=r.arms[j];leg.hip.rotation.set(pose.hip[j],0,pose.hipZ[j]);leg.knee.rotation.x=pose.knee[j];leg.ankle.rotation.x=pose.ankle[j];arm.shoulder.rotation.set(pose.arm[j],0,pose.armZ[j]);arm.elbow.rotation.x=pose.elbow[j]}
    // Contact-frame IK: solve a two-bone sagittal leg pose against the recorded ball position.
@@ -105,8 +105,8 @@ export function createPlayers(T,world,cards=[],opponents=[]){
    }
    r.root.updateMatrixWorld(true);
    const distance=camera?Math.hypot(camera.position.x-x,camera.position.y-1,camera.position.z-z):0,showDetail=seg>=8&&(distance<(seg>=14?48:32)||m.phase==='celebration'&&m.goal?.scorer===p.id);
-   for(const part of r.parts)batches[part.k].setMatrixAt(part.index,p.sentOff&&!showDismissed||detail.has(part.k)&&!showDetail?zero:part.o.matrixWorld)
-  }for(const b of Object.values(batches))b.instanceMatrix.needsUpdate=true;
+   anyDetail||=showDetail;for(const part of r.parts){const isDetail=detail.has(part.k);if(isDetail&&!showDetail){if(r.detailVisible!==false||reset)batches[part.k].setMatrixAt(part.index,zero);continue}batches[part.k].setMatrixAt(part.index,part.o.matrixWorld)}r.detailVisible=showDetail
+  }for(const key of detailKeys)batches[key].visible=anyDetail;for(const b of batchList)if(b.visible)b.instanceMatrix.needsUpdate=true;
  }
  return {roots,batches,update};
 }

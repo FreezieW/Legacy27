@@ -2,10 +2,10 @@ import {presentationCamera,SEQUENCES} from './presentation.js';
 // Canonical simulation remains unchanged. Rotate the presentation and input
 // together in half two so screen-right always means screen-right.
 export const GRAPHICS=Object.freeze({
- low:{scale:.72,dpr:1,shadow:0,texture:64,segments:6,light:.9,antialias:false},
- medium:{scale:.9,dpr:1.25,shadow:512,texture:128,segments:8,light:1,antialias:true},
- high:{scale:1,dpr:1.6,shadow:1024,texture:256,segments:10,light:1.15,antialias:true},
- ultra:{scale:1,dpr:2,shadow:2048,texture:512,segments:14,light:1.25,antialias:true}
+ low:{scale:.65,dpr:1,shadow:0,texture:64,segments:6,light:.9,antialias:false,shadowHz:0},
+ medium:{scale:.85,dpr:1.15,shadow:512,texture:128,segments:8,light:1,antialias:false,shadowHz:20},
+ high:{scale:1,dpr:1.5,shadow:1024,texture:256,segments:10,light:1.15,antialias:true,shadowHz:30},
+ ultra:{scale:1,dpr:2,shadow:2048,texture:512,segments:14,light:1.25,antialias:true,shadowHz:60}
 });
 export const CAMERAS=Object.freeze({standard:{height:20.16,back:28.8,fov:41},near:{height:16.8,back:24,fov:40},wide:{height:25.2,back:34.56,fov:44}});
 export const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));

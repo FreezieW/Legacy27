@@ -1,0 +1,504 @@
+lear],[data-confirm-sbc],[data-claim],[data-sell],[data-reset],[data-export],[data-close],[data-news-open],[data-news-back],[data-shop-tab]');if(!el||e.target.closest('#match-root'))return;const d=el.dataset;if(d.newsOpen){newsOpenVersion=d.newsOpen;render();window.scrollTo(0,0);return;}if(d.newsBack){newsOpenVersion=null;render();window.scrollTo(0,0);return;}if(d.shopTab){shopTab=d.shopTab;render();window.scrollTo(0,0);return;}if(d.seasonTab){seasonTab=d.seasonTab;changePage('season');return;}if(d.seasonClaim){seasonClaimReward(d.seasonClaim);return;}if(d.betaClaim){seasonClaimGoal(d.betaClaim);return;}if(d.betaPage){seasonRewardPage=Math.max(0,Math.min(3,seasonRewardPage+Number(d.betaPage)));render();return;}if(d.close){closeModal();return}if(d.page){closeModal();changePage(d.page);return;}if(d.match){startMatch(d.match);return;}if(d.sbTab){sbTab=d.sbTab;render();return;}if(d.sbSelect!==undefined){const sb=sbSetup();sb.selected=Number(d.sbSelect);save();render();return;}if(d.sbPlay){const sb=sbSetup();if(!sb.opponents.includes(d.sbPlay)||sb.played.includes(d.sbPlay))return;startMatch('squad',d.sbPlay);return;}if(d.sbRefresh){sbRoundRefresh();return;}if(d.sbClaim){sbClaimRewards();return;}if(d.cardOpen){showCard(d.cardOpen);return;}if(d.dbPlayer){showCatalogPlayer(d.dbPlayer);return;}if(d.catalogPage){catalogPage=Math.max(0,catalogPage+(d.catalogPage==='next'?1:-1));const panel=byId('catalog-results');if(panel)panel.innerHTML=catalogResultsHTML();return;}if(d.claimPro){claimProDuo();return;}if(d.squadSlot!==undefined){const slot=Number(d.squadSlot);if(view==='club'){
+ if(builderSelectedSlot===slot){pickSquadSlot(slot);}else{builderSelectedSlot=slot;render();}
+ }else pickSquadSlot(slot);return;}
+ if(d.builderReserve!==undefined){const cid=d.builderReserve;if(view!=='club'||!cardById(cid)||state.squad.includes(cid))return;
+ const p=pForCard(cid),slot=Math.max(0,Math.min(10,builderSelectedSlot));state.squad[slot]=cid;state.activity.clubChanges++;save();render();toast(`${name(p)} eingewechselt`);return;}
+ if(d.builderPick!==undefined){pickSquadSlot(Math.max(0,Math.min(10,builderSelectedSlot)));return;}if(d.sbcOpen){sbcGroup=d.sbcOpen;sbcSegment=0;sbcScreen='group';render();return;}
+ if(d.sbcBack){sbcScreen=d.sbcBack;render();return;}
+ if(d.sbcCategory){sbcCategory=d.sbcCategory;render();return;}
+ if(d.sbcLegacy){sbcScreen='legacy';render();return;}
+ if(d.sbcTask!==undefined){sbcSegment=Number(d.sbcTask);sbcScreen=state.sbcProgress[sbcGroup][sbcSegment]?'group':'squad';render();return;}
+ if(d.sbcPick!==undefined){sbc32Pick(Number(d.sbcPick));return;}
+ if(d.sbcAuto){sbc32Auto();return;}
+ if(d.sbcClearTask){sbcUpdateDraft(Array(SBC32[sbcGroup].tasks[sbcSegment].count||11).fill(null));render();return;}
+ if(d.sbcSubmitTask){sbc32Submit();return;}
+ if(d.sbcConfirmTask){sbc32Confirm();return;}
+ if(d.sbcChooseTask){const draft=sbcDraft();draft[sbcPickSlot]=d.sbcChooseTask;sbcUpdateDraft(draft);closeModal();render();return;}
+ if(d.sbcRemove){const draft=sbcDraft();draft[sbcPickSlot]=null;sbcUpdateDraft(draft);closeModal();render();return;}
+ if(d.sbcSlot!==undefined){pickSBC(Number(d.sbcSlot));return;}if(d.buy){buy(d.buy);return;}if(d.packPreview){const requested=d.packPreview;const filtered=DATA.players.filter(p=>requested==='gold'?p.rarity==='gold'&&p.ovr>=86:p.rarity===requested);const star=filtered.sort((a,b)=>b.ovr-a.ovr)[0]||DATA.players.find(p=>p.ovr>=87);if(star)playPackCinema({name:'WALKOUT-DEMO · '+requested.toUpperCase()},[{playerId:star.id}],true);return;}if(d.packBuy){openPack(packs.find(p=>p.id===d.packBuy));return;}if(d.openEarned){let i=Number(d.openEarned),p=state.unopened[i];if(p)openPack({...p,id:p.type,rarity:p.rarity||'gold'},i);return;}if(d.submitSbc){submitSBC();return;}if(d.confirmSbc){confirmSBC();return;}if(d.selectPlayer){let [slot,id]=d.selectPlayer.split('|');state.squad[Number(slot)]=id;state.activity.clubChanges++;save();closeModal();render();toast('Spieler in die Startelf übernommen.');return;}if(d.sbcChoose){let [slot,id]=d.sbcChoose.split('|');sbcSelection[Number(slot)]=id;closeModal();render();return;}if(d.sbcClear){sbcSelection[Number(d.sbcClear)]=null;closeModal();render();return;}if(d.claim){claim(d.claim);return;}if(d.sell){sell(d.sell);return;}if(d.export){exportSave();return;}if(d.reset){modal(`<h2>SPIELSTAND ZURÜCKSETZEN?</h2><p>Deine Karten, Münzen, Fortschritte und Match-Ergebnisse gehen dabei verloren.</p><div class="modal-actions"><button class="button-primary" id="confirm-reset">JA, ZURÜCKSETZEN</button><button class="button-dark" data-close="yes">ABBRECHEN</button></div>`);byId('confirm-reset').onclick=()=>{DATA.starter=DATA.makeStarter(DATA.players);state=fresh();sbcSelection=[null,null,null];save();closeModal();changePage('home');toast('Neuer Verein mit zufälligem Bronze-/Silber-/Gold-Starterkader erstellt.')};return;}});
+document.addEventListener('change',e=>{let t=e.target;if(t.id==='formation-select'){state.formation=t.value;save();render();}if(t.dataset.setting){let key=t.dataset.setting;state.settings[key]=['autoSwitch','volume'].includes(key)?t.value==='true':['minutes','difficulty','zoom','sensitivity'].includes(key)?Number(t.value):t.value;save();toast('Einstellung gespeichert.');}if(t.id==='catalog-type'){catalogCategory=t.value;catalogPage=0;byId('catalog-results').innerHTML=catalogResultsHTML();}if(t.id==='catalog-pos'){catalogPos=t.value;catalogPage=0;byId('catalog-results').innerHTML=catalogResultsHTML();}if(t.id==='inventory-pos'||t.id==='market-pos'){searchPosition=t.value;render();}});
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='sbc32-search'){sbcCardSearch=t.value;const cursor=t.selectionStart;sbc32PickModal();const fld=byId('sbc32-search');if(fld){fld.focus();try{fld.setSelectionRange(cursor,cursor)}catch(_){}}return;}if(t.id==='catalog-search'){catalogQuery=t.value;catalogPage=0;const box=byId('catalog-results');if(box)box.innerHTML=catalogResultsHTML();return;}if(t.id==='market-search'||t.id==='inventory-search'){search=t.value;let start=t.selectionStart;render();const id=t.id;let input=byId(id);if(input){input.focus();input.setSelectionRange(start,start);}}});
+const root=byId('match-root'),overlay=byId('match-overlay');
+function overlayPanel(html){overlay.innerHTML=`<div class="overlay-panel">${html}</div>`;overlay.classList.remove('hidden');}
+/* V31 – all match UI uses real engine events, position samples and goal replay frames. */
+let matchHubKind='pause',matchHubTab='overview',matchSummary=null,lastBattleAward=null,matchOpponentName='GASTTEAM';
+let matchSubsUsed=0,matchSubSelected=9,matchSubBenchUsed=new Set(),highlightPlayback=null,highlightToken=0;
+let progressToken=0;
+function matchData(){if(matchSummary)return matchSummary;if(!game)return null;return {score:[...game.score],shots:[...game.shots],passes:[...game.passes],successfulPasses:[...game.successfulPasses],possession:[...game.possession],fouls:[...game.fouls],saves:[...game.saves],distanceCovered:[...game.distanceCovered],heatCells:game.heatCells.map(c=>[...c]),shotLocations:game.shotLocations.map(c=>[...c]),playerMetrics:game.playerMetrics.map((m,i)=>({...m,name:game.players[i].info?.last,ovr:game.players[i].info?.ovr})),highlights:[...game.highlights]};}
+function matchComparison(data,label,values,format=x=>number(Math.round(x))){const a=Math.max(0,Number(values?.[0])||0),b=Math.max(0,Number(values?.[1])||0),r=a+b?Math.round(a/(a+b)*100):50;return `<div class="mh-stat-line"><b>${format(a)}</b><div><div class="mh-stat-label">${label}</div><div class="mh-stat-meter"><i style="width:${r}%"></i><em style="width:${100-r}%"></em></div></div><b>${format(b)}</b></div>`;}
+function matchFacts(data){if(!data)return '';const pos=data.possession,percent=pos?.[0]+pos?.[1]?100*pos[0]/(pos[0]+pos[1]):50;const accuracy=(data.successfulPasses||[0,0]).map((v,i)=>data.passes[i]?v/data.passes[i]*100:0);return `<div class="mh-section"><h3>MATCH FACTS · LIVE-SPIELDATEN</h3><div class="mh-stats">${[
+ ['Ballbesitz %',[percent,100-percent]],['Schüsse',data.shots],['Tore',data.score],['Pässe',data.passes],['Passgenauigkeit %',accuracy],['Fouls',data.fouls],['Torwartparaden',data.saves],['Laufdistanz (m)',data.distanceCovered||[0,0]]
+ ].map(([label,v])=>matchComparison(data,label,v)).join('')}</div></div>`;}
+function matchHeatmap(data,team){const cells=data.heatCells?.[team]||Array(160).fill(0),max=Math.max(1,...cells);return `<div class="mh-section"><h3>${team===0?'DEIN TEAM':'GASTMANNSCHAFT'} · LAUFWEGE</h3><div class="mh-heatmap">${cells.map(v=>`<span class="mh-heat-cell" title="${v} erfasste Positionen" style="background:rgba(${team===0?'44,243,210':'248,87,121'},${(v/max*.83).toFixed(3)})"></span>`).join('')}</div><p class="mh-heat-help">Heatmap aus tatsächlich erfassten Spielerpositionen; stärkeres Leuchten bedeutet höhere Präsenz.</p></div>`;}
+function matchShots(data){const shots=(data.shotLocations||[[],[]]);return `<div class="mh-section"><h3>SCHUSSKARTE</h3><div class="mh-heatmap" style="display:block">${shots.map((team,i)=>team.map(p=>`<span title="${i===0?'Heim':'Gast'} · ${escapeHtml(p.variant||'normal')}" style="position:absolute;left:${Math.max(2,Math.min(98,((p.x+60)/120*100)))}%;top:${Math.max(3,Math.min(97,(p.z+39)/78*100))}%;width:9px;height:9px;border-radius:50%;background:${i===0?'#62f9ee':'#ff648a'};z-index:4;border:1px solid #fff8;box-shadow:0 0 7px #000c"></span>`).join('')).join('')}</div><p class="mh-heat-help">Türkis: Heimteam · Rosa: Gastteam. Punkte zeigen die tatsächlichen Schusspositionen.</p></div>`;}
+function matchHighlights(data){const list=data.highlights||[];return `<div class="mh-section"><h3>SCHLÜSSELMOMENTE · TORE</h3>${list.length?`<div class="mh-highlights">${list.map((h,i)=>`<button class="mh-highlight" data-match-highlight="${i}"><small>${h.minute||'?'}' · ${h.team===0?'HEIMTOR':'GASTTOR'} · 3D-REPLAY</small><strong>${escapeHtml(h.scorerName||'Torschütze')}</strong><small>${Math.round(h.metres||0)} Meter · ${Math.round(h.speedKmh||0)} km/h · ${Math.round(h.simChance||0)}% Torchance</small><span style="color:#52f2df;font:800 11px var(--head)">▶ ANSEHEN</span></button>`).join('')}</div>`:'<p class="muted">Noch keine Tore gefallen. Aufgezeichnete Torszenen erscheinen hier.</p>'}</div>`;}
+function matchPlayerStats(data){const all=(data.playerMetrics||[]).map((x,i)=>({...x,team:i<11?0:1})).sort((a,b)=>(b.goals*10+b.shots*2+b.passes*.18+b.receives*.10)-(a.goals*10+a.shots*2+a.passes*.18+a.receives*.10));return `<div class="mh-section"><h3>SPIELERLEISTUNGEN</h3><div class="mh-player-stats">${all.slice(0,16).map(p=>`<div class="mh-player-row"><span>${escapeHtml(p.name||'SPIELER')} <small>${p.team===0?'LEG':'GAST'} · ${p.ovr||'–'} OVR</small></span><b>${p.goals||0} T · ${p.shots||0} S · ${p.passes||0} P</b></div>`).join('')}</div></div>`;}
+function matchSubstitutions(){if(!game)return '';const myPlayers=game.players.slice(0,11),already=new Set(myPlayers.map(p=>p.info?.id));const bench=[...state.cards].filter(c=>!already.has(c.playerId)&&!matchSubBenchUsed.has(c.playerId)).map(c=>pById(c.playerId)).filter(Boolean).sort((a,b)=>b.ovr-a.ovr).slice(0,24);return `<div class="mh-section"><h3>AUSWECHSLUNGEN · ${matchSubsUsed} / 5</h3><p class="muted">Erst einen Startelf-Spieler auswählen, dann einen Ersatzspieler. Nur für diese Partie.</p><div class="mh-sub-box"><div><div class="small-head">STARTELF</div><div class="mh-sub-list">${myPlayers.map((p,i)=>`<button class="mh-sub-choice ${matchSubSelected===i?'selected':''}" data-match-sub-slot="${i}"><span>${escapeHtml(p.info?.last||'SPIELER')} · ${p.info?.pos||'?'} </span><b>${p.info?.ovr||0}</b></button>`).join('')}</div></div><div><div class="small-head">ERSATZBANK</div><div class="mh-sub-list">${bench.map(p=>`<button class="mh-sub-choice" data-match-sub-player="${escapeHtml(p.id)}" ${matchSubsUsed>=5?'disabled':''}><span>${escapeHtml(name(p))} · ${escapeHtml(p.pos)}</span><b>${p.ovr}</b></button>`).join('')||'<p class="muted">Keine Ersatzspieler verfügbar.</p>'}</div></div></div></div>`;}
+function matchHubContent(kind,tab,data){
+ if(tab==='facts')return matchFacts(data);
+ if(tab==='highlights')return matchHighlights(data);
+ if(tab==='heatmaps')return `<div class="mh-heat-wrap">${matchHeatmap(data,0)}${matchHeatmap(data,1)}</div>${matchShots(data)}`;
+ if(tab==='players')return matchPlayerStats(data);
+ if(tab==='subs')return matchSubstitutions();
+ if(tab==='quit')return `<div class="mh-section"><h3>MATCH VERLASSEN?</h3><div class="mh-quit-warning">Wenn du die Partie vor dem Abpfiff verlässt, erhältst du keine Squad-Battles-Punkte.</div><div class="mh-actions"><button class="button-dark" data-match-hub-tab="overview">ABBRECHEN</button><button class="button-primary" data-match-exit>SPIEL WIRKLICH VERLASSEN</button></div></div>`;
+ return `<div class="mh-overview"><div class="mh-tile"><h3>${kind==='end'?'MATCH-HIGHLIGHTS & STATISTIKEN':kind==='halftime'?'HALBZEITANALYSE':'SPIEL PAUSIERT'}</h3><p>Schau dir Ballbesitz, Schüsse, Spielerleistungen, Laufwege und gespeicherte Torwiederholungen an.</p><p><strong style="color:#78f3e5">${data.highlights?.length||0} Torwiederholung(en)</strong> verfügbar.</p><p class="muted">${kind==='end'?'Alle Matchdaten bleiben bis zum Verlassen der Partie verfügbar.':'Die Spieluhr läuft während der Pause nicht weiter.'}</p></div><div>${matchFacts(data)}</div></div>`;
+}
+function showMatchHub(kind='pause',tab='overview'){
+ if(!game)return;matchHubKind=kind;matchHubTab=tab;
+ const data=matchData();if(!data)return;
+ const end=kind==='end',half=kind==='halftime';const names=[state.clubName,sbActiveBattle?.club||matchOpponentName];
+ const buttons=[['overview',end?'SPIELZUSAMMENFASSUNG':'RESÜMEE'],['facts','MATCH FACTS'],['highlights','HIGHLIGHTS'],['heatmaps','HEATMAPS'],['players','SPIELER'],...(!end?[['subs','AUSWECHSLUNGEN'],['quit','SPIEL VERLASSEN']]:[])];
+ const continueBtn=end?(lastBattleAward?'<button class="button-primary" data-match-sb-progress>SQUAD-BATTLE-FORTSCHRITT ›</button>':'<button class="button-primary" data-match-exit>ULTIMATE CLUB ›</button>'):half?'<button class="button-primary" data-match-continue>ZWEITE HÄLFTE STARTEN ▶</button>':'<button class="button-primary" data-match-resume>SPIEL FORTSETZEN ▶</button>';
+ overlay.innerHTML=`<div class="overlay-panel match-hub"><header class="mh-scoreboard"><div class="mh-team">${escapeHtml(names[0])}</div><div class="mh-result"><small>${end?'ABPFIFF':half?'HALBZEIT':'PAUSE'}</small>${data.score[0]} : ${data.score[1]}</div><div class="mh-team" style="text-align:right">${escapeHtml(names[1])}</div></header><div class="mh-title"><strong>${end?'SPIEL BEENDET':half?'HALBZEIT':'MATCH PAUSIERT'}</strong><span class="muted">${game.half===2?'2.':'1.'} HALBZEIT · LEGACY 27</span></div><div class="mh-tabs">${buttons.map(([id,label])=>`<button class="mh-tab ${tab===id?'selected':''}" data-match-hub-tab="${id}">${label}</button>`).join('')}</div><div class="mh-content">${matchHubContent(kind,tab,data)}<div class="mh-actions"><span class="muted">${end?`+ ${number(matchCoinsAward)} MÜNZEN · + ${matchXPAward} XP`:matchSubsUsed+'/5 AUSWECHSLUNGEN'}${lastBattleAward&&end?' · +'+number(lastBattleAward.total)+' SB-PUNKTE':''}</span>${continueBtn}</div></div></div>`;
+ overlay.classList.remove('hidden');root.classList.add('match-menu-open');
+}
+let matchCoinsAward=0,matchXPAward=0;
+function playMatchHighlight(i){if(!game||highlightPlayback)return;const data=matchData(),clip=data?.highlights?.[i];if(!clip?.frames?.length)return;
+ const snapshot={players:game.players.map(p=>({x:p.x,z:p.z,vx:p.vx,vz:p.vz,face:p.face,anim:p.anim,diveTimer:p.diveTimer,diveDirection:p.diveDirection,diveHeight:p.diveHeight,slide:p.slide,standTackle:p.standTackle})),ball:{...game.ball},cameraX:game.cameraX,cameraZ:game.cameraZ,flow:game.goalFlow,replay:game.replayData};
+ const token=++highlightToken;highlightPlayback={token,snapshot};const label=document.createElement('div');label.className='mh-replay-float';label.id='mh-replay-float';label.innerHTML=`<strong>${escapeHtml(clip.scorerName)} · ${clip.minute}'</strong><small>${Math.round(clip.speedKmh||0)} km/h · ${Math.round(clip.metres||0)} m · ${Math.round(clip.simChance||0)}% SIMULIERTE TORCHANCE</small><button data-match-highlight-stop>WIEDERHOLUNG BEENDEN</button>`;root.appendChild(label);overlay.classList.add('hidden');root.classList.remove('match-menu-open');game.replayData=clip;game.goalFlow={phase:'replay',elapsed:0};game.paused=true;const start=performance.now();
+ const step=now=>{if(token!==highlightToken||!game||!highlightPlayback)return;const t=(now-start)/1000;game.applyReplayFrame(Math.min(t,clip.duration));if(t>=clip.duration){stopMatchHighlight();return;}requestAnimationFrame(step);};requestAnimationFrame(step);
+}
+function stopMatchHighlight(){if(!highlightPlayback)return;highlightToken++;const o=highlightPlayback.snapshot;highlightPlayback=null;byId('mh-replay-float')?.remove();if(game){game.players.forEach((p,i)=>Object.assign(p,o.players[i]));Object.assign(game.ball,o.ball);game.cameraX=o.cameraX;game.cameraZ=o.cameraZ;game.goalFlow=o.flow;game.replayData=o.replay;game.paused=true;}overlay.classList.remove('hidden');root.classList.add('match-menu-open');}
+function showBattleProgress(){if(!lastBattleAward||!game)return;const aw=lastBattleAward;const token=++progressToken;const oldR=sbRank(aw.oldPoints),newR=sbRank(aw.newPoints);overlay.innerHTML=`<div class="overlay-panel match-hub"><div class="mh-progress-layout"><div class="mh-progress-title">SQUAD-BATTLE-FORTSCHRITT</div><div class="mh-progress-total"><span id="mh-total-count">${number(aw.oldPoints)}</span> <small>PKT.</small></div><div class="mh-progress-breakdown"><div><span>ERGEBNIS</span><b>+${aw.base}</b></div><div><span>TORE</span><b>+${aw.goals}</b></div><div><span>GEGENTORE</span><b>−${aw.conceded}</b></div><div><span>ZU NULL</span><b>+${aw.cleanSheet}</b></div><div><span>KI-BONUS</span><b>+${aw.level}</b></div></div><div class="mh-rank-line"><div id="mh-rank-old">${oldR.name}</div><div class="mh-rank-track"><span id="mh-rank-fill"></span></div><div id="mh-rank-next">${newR.name}</div></div><div class="mh-rank-reveal" id="mh-rank-reveal">+ ${number(aw.total)} PUNKTE</div><div class="mh-actions" style="justify-content:center"><button class="button-primary" data-match-exit>WEITER ZUR GEGNERAUSWAHL ›</button></div></div></div>`;overlay.classList.remove('hidden');root.classList.add('match-menu-open');
+ const start=performance.now(),duration=2700;let previousRank=oldR.name;
+ const animate=t=>{if(token!==progressToken||!game)return;const f=Math.min(1,(t-start)/duration),eased=1-Math.pow(1-f,2.0),points=Math.round(aw.oldPoints+(aw.newPoints-aw.oldPoints)*eased);const r=sbRank(points),next=SB_RANKS.find(x=>x.at>points);const frac=next?Math.max(0,Math.min(100,(points-r.at)/(next.at-r.at)*100)):100;byId('mh-total-count').textContent=number(points);byId('mh-rank-fill').style.width=frac+'%';byId('mh-rank-old').textContent=r.name;byId('mh-rank-next').textContent=next?.name||r.name;
+ if(r.name!==previousRank){previousRank=r.name;const reveal=byId('mh-rank-reveal');reveal.textContent='NEUER RANG · '+r.name;reveal.classList.remove('mh-rank-up');void reveal.offsetWidth;reveal.classList.add('mh-rank-up');}
+ if(f<1)requestAnimationFrame(animate);else if(oldR.name===newR.name)byId('mh-rank-reveal').textContent='+ '+number(aw.total)+' PUNKTE · '+r.name;
+ };requestAnimationFrame(animate);
+}
+
+// LEGACY 27 V27 – each viewer sees the OPPONENT starting eleven before kickoff
+let lineupToken=0;
+let lineupTimers=[];
+const lineupIntroEl=byId('lineup-intro');
+function stopLineupIntro(resume=true){
+ lineupToken++;
+ for(const timer of lineupTimers)clearTimeout(timer);
+ lineupTimers=[];
+ lineupIntroEl.classList.add('hidden');
+ lineupIntroEl.classList.remove('li-exit');
+ lineupIntroEl.innerHTML='';
+ root.classList.remove('lineup-mode');
+ if(resume&&game&&!game.ended&&game.running){game.paused=false;game.lastFrame=performance.now();}
+}
+function startLineupIntro(displayedTeam,mode){
+ stopLineupIntro(false);
+ if(!game)return;
+ game.paused=true;
+ const token=++lineupToken;
+ const chosenFormation=DATA.formations[state.formation]||DATA.formations['4-2-4'];
+ const gk=[0],def=[1,2,3,4],mid=[],attack=[];
+ const spots=game.formSpots||[];
+ for(let i=5;i<11;i++) ((spots[i]?.[0]??0)>=9?attack:mid).push(i);
+ const groups=[{name:'TORHÜTER',tag:'DIE LETZTE LINIE',slots:gk},{name:'VERTEIDIGUNG',tag:'DIE VIERERKETTE',slots:def},{name:'MITTELFELD',tag:'DAS ZENTRUM',slots:mid},{name:'STURM',tag:'DIE OFFENSIVE',slots:attack}];
+ const stageOf=i=>i===0?0:i<5?1:attack.includes(i)?3:2;
+ const opponentPlayers=game.players.slice(displayedTeam*11,displayedTeam*11+11).map(p=>p.info);
+ const rating=Math.round(opponentPlayers.reduce((s,p)=>s+(Number(p.ovr)||0),0)/Math.max(1,opponentPlayers.length));
+ const clubNames=[...new Set(opponentPlayers.map(p=>p.club).filter(Boolean))];
+ const opponentName=displayedTeam===0?state.clubName:clubNames.length===1?clubNames[0]:'KI-AUSWAHL';
+ const introChemistry=displayedTeam===0?`${chemistry()} CHEMIE`:'GEGNERTEAM';
+ const positions=opponentPlayers.map((p,i)=>{
+  const pos=spots[i]||[-30,0];
+  const left=clamp(50+pos[1]/29*39,11,89);
+  const top=clamp(16+(39-pos[0])/92*74,9,91);
+  return `<div class="li-pitch-spot" data-lineup-group="${stageOf(i)}" style="--xx:${left.toFixed(2)}%;--yy:${top.toFixed(2)}%;" aria-label="${escapeHtml(name(p))}">${cardHTML(p,{size:'tiny'})}</div>`;
+ }).join('');
+ lineupIntroEl.innerHTML=`
+  <div class="li-ambient"></div>
+  <div class="li-shell">
+   <header class="li-top">
+    <div class="li-logo">LEGACY <b>27</b><small>MATCHDAY · GEGNER-AUFSTELLUNG</small></div>
+    <div class="li-teamname"><strong>${escapeHtml(opponentName)}</strong><span>${escapeHtml(state.formation)} · ${rating} TEAM-OVR · ${introChemistry}</span></div>
+    <button class="li-skip" id="lineup-skip" type="button">INTRO ÜBERSPRINGEN ›</button>
+   </header>
+   <div class="li-main">
+    <div class="li-pitch-side" id="li-pitch-side" data-phase="keeper">
+     <div class="li-pitch-frame"><div class="li-pitch">
+      <div class="li-center-circle"></div><div class="li-box-top"></div><div class="li-box-bottom"></div><div class="li-goal-top"></div><div class="li-goal-bottom"></div>
+      <span class="li-board-label">${escapeHtml(state.formation)} · GEGNER-STARTELF</span>
+      ${positions}
+     </div></div>
+    </div>
+    <div class="li-spotlight" id="li-spotlight" data-all="0">
+      <div class="li-kicker" id="li-kicker">01 / 04 · STARTAUFSTELLUNG</div>
+      <h2 class="li-stage-name" id="li-stage-name">TORHÜTER</h2>
+      <div class="li-subtitle" id="li-subtitle">DIE LETZTE LINIE</div>
+      <div class="li-showcase count-1" id="li-showcase"></div>
+      <div class="li-ready"><small>GEGNERISCHE STARTELF VORGESTELLT</small><strong>ANPFIFF!</strong><small>${escapeHtml(opponentName)} · ${escapeHtml(state.formation)}</small></div>
+    </div>
+   </div>
+   <div class="li-footer"><div class="li-track" id="li-track"><span></span><span></span><span></span><span></span></div><div class="li-footer-caption" id="li-footer-caption">TORHÜTER · 1 SPIELER</div></div>
+  </div>`;
+ const frames=[...lineupIntroEl.querySelectorAll('.li-pitch-spot')];
+ const lights=[...lineupIntroEl.querySelectorAll('#li-track span')];
+ const phaseNames=['keeper','defence','midfield','attack','all'];
+ function stage(group){
+  if(token!==lineupToken||!game||!game.running)return;
+  const finished=group>=groups.length;
+  const current=groups[group];
+  byId('li-pitch-side').dataset.phase=phaseNames[group];
+  byId('li-spotlight').dataset.all=finished?'1':'0';
+  for(const [i,p] of frames.entries()){
+   const idx=stageOf(i);
+   p.classList.toggle('revealed',finished||idx<=group);
+   p.classList.toggle('current',!finished&&idx===group);
+  }
+  for(const [i,el] of lights.entries()){
+   el.classList.toggle('done',finished||i<group);
+   el.classList.toggle('now',!finished&&i===group);
+  }
+  byId('li-kicker').textContent=finished?'GEGNERISCHE MANNSCHAFT · 11 / 11':`${String(group+1).padStart(2,'0')} / 04 · STARTAUFSTELLUNG`;
+  byId('li-stage-name').textContent=finished?'GEGNERISCHE STARTELF':current.name;
+  byId('li-subtitle').textContent=finished?'BEREIT FÜR DEN ANSTOSS':current.tag;
+  byId('li-footer-caption').textContent=finished?'11 SPIELER · BEREIT FÜR DEN ANSTOSS':`${current.name} · ${current.slots.length} SPIELER`;
+  if(!finished){
+   const cards=current.slots.map((slot,j)=>{
+    const p=opponentPlayers[slot];
+    const exactPos=chosenFormation[slot]||p.pos;
+    return `<article class="li-feature-card" style="--card-delay:${j*105}ms">
+     ${cardHTML(p,{size:'small'})}
+     <div class="li-feature-name">${escapeHtml(name(p))}</div>
+     <div class="li-feature-position">${escapeHtml(exactPos)} · ${p.ovr} OVR</div>
+    </article>`;
+   }).join('');
+   const showcase=byId('li-showcase');
+   showcase.className=`li-showcase count-${current.slots.length}`;
+   showcase.innerHTML=cards;
+   if(state.settings.volume){soundTone(245+group*64,.17,'triangle',.012);soundTone(490+group*90,.21,'sine',.008,.07);}
+  }else if(state.settings.volume){soundTone(622,.28,'triangle',.015);soundTone(832,.25,'sine',.012,.11);}
+ }
+ lineupIntroEl.classList.remove('hidden');
+ root.classList.add('lineup-mode');
+ stage(0);
+ const phaseDuration=2400;
+ for(let i=1;i<=4;i++)lineupTimers.push(setTimeout(()=>stage(i),i*phaseDuration));
+ lineupTimers.push(setTimeout(()=>stopLineupIntro(true),4*phaseDuration+1900));
+}
+lineupIntroEl.addEventListener('click',e=>{if(e.target.closest('#lineup-skip')){e.stopPropagation();stopLineupIntro(true);}});
+document.addEventListener('keydown',e=>{if(!lineupIntroEl.classList.contains('hidden')&&['Escape','Enter','Space'].includes(e.code)){e.preventDefault();e.stopImmediatePropagation();stopLineupIntro(true);}},true);
+
+// Assemble the actual AI lineup from ONE club, not the first 11 unrelated catalog entries.
+// This also ensures the opponent presentation shows a real club and its actual match players.
+function pickOppositionEleven(home,forcedClub=null){
+ const buckets=new Map();
+ const homeClub=home?.[0]?.club;
+ for(const p of DATA.players){
+  if(!p||!p.club||(p.club===homeClub&&p.club!==forcedClub)||p.type==='icon'||p.type==='hero'||p.type==='pro')continue;
+  if(p.club.toLowerCase().includes('legacy '))continue;
+  if(!buckets.has(p.club))buckets.set(p.club,[]);
+  buckets.get(p.club).push(p);
+ }
+ const candidates=[...buckets.entries()].filter(([,roster])=>roster.length>=11&&roster.some(p=>p.pos==='TW'));
+ if(!candidates.length)return DATA.players.filter(p=>p.club!==homeClub).slice(0,11);
+ const [,roster]=candidates.find(([club])=>club===forcedClub)||candidates[Math.floor(Math.random()*candidates.length)];
+ const desired=DATA.formations[state.formation]||DATA.formations['4-2-4'];
+ const defense=new Set(['IV','RV','LV']);
+ const midfield=new Set(['ZM','ZDM','ZOM','RM','LM']);
+ const attack=new Set(['ST','LF','RF','LW','RW']);
+ const used=new Set();
+ return desired.map(wanted=>{
+  const available=roster.filter(p=>!used.has(p.id));
+  const match=p=>{
+   if(p.pos===wanted)return 150;
+   if(wanted==='TW')return -500;
+   if(p.pos==='TW')return -800;
+   if(defense.has(wanted)&&defense.has(p.pos))return 78;
+   if(midfield.has(wanted)&&midfield.has(p.pos))return 72;
+   if(attack.has(wanted)&&attack.has(p.pos))return 75;
+   if(attack.has(wanted)&&midfield.has(p.pos))return 28;
+   if(midfield.has(wanted)&&attack.has(p.pos))return 24;
+   return 0;
+  };
+  available.sort((a,b)=>(match(b)+(b.ovr||70)*.16)-(match(a)+(a.ovr||70)*.16));
+  const chosen=available[0];
+  if(chosen)used.add(chosen.id);
+  return chosen||roster[0];
+ });
+}
+function startMatch(mode,forcedClub=null){root.classList.remove('match-menu-open');matchSummary=null;lastBattleAward=null;matchCoinsAward=0;matchXPAward=0;matchSubsUsed=0;matchSubSelected=9;matchSubBenchUsed=new Set();stopMatchHighlight();progressToken++;if(mode==='squad'&&!forcedClub){sbTab='opponents';changePage('squadBattles');return;}stopLineupIntro(false);resetMatchInputs();byId('setpiece-panel')?.classList.add('hidden');root.classList.remove('setpiece-mode');closeModal();if(game){game.stop();game=null;}endGoalCelebration();endGoalReplay();root.classList.remove('hidden');document.body.style.overflow='hidden';const baseHome=squadPlayers(),chemData=chemistryDetails(state.squad.map(pForCard)),home=baseHome.map((p,i)=>effectiveMatchPlayer(p,chemData.perPlayer[i]));const away=pickOppositionEleven(baseHome,forcedClub);matchOpponentName=away[0]?.club||'GASTTEAM';if(mode==='squad'&&forcedClub){const sb=sbSetup();if(!sb.opponents.includes(forcedClub)||sb.played.includes(forcedClub)){toast('Dieser Gegner ist nicht mehr verfügbar.');root.classList.add('hidden');document.body.style.overflow='';changePage('squadBattles');return;}sbActiveBattle=sbData(forcedClub);}else sbActiveBattle=null;const opts={...state.settings,home,away,formation:state.formation,chemistry:chemistry(),difficulty:mode==='squad'&&sbActiveBattle?sbActiveBattle.difficulty:state.settings.difficulty,minutes:mode==='training'?8:state.settings.minutes};try{game=new LegacyMatch(byId('game-canvas'),opts,{onUpdate(data){byId('match-time').textContent=data.time;byId('match-score').textContent=data.score.join(' - ');byId('active-player-name').textContent=data.player?.info.last.toUpperCase()||'SPIELER';byId('stamina-fill').style.width=(data.stamina*100)+'%';setDefenceButtons(!data.possessing);},onGoal(team,score,scorer,metres){soundEvent('goal');byId('match-score').textContent=score.join(' - ');const scorerName=scorer>=0&&game?.players?.[scorer]?.info?name(game.players[scorer].info):'SPIELER';showGoalLowerThird(team,scorerName,metres);if(team===0&&scorer>=0&&scorer<11){const scorerCard=state.cards.find(c=>c.playerId===game.players[scorer].info?.id)||cardById(state.squad[scorer]);if(scorerCard){scorerCard.goals=(scorerCard.goals||0)+1;save();}}},onGoalCelebration(team){showGoalCelebration(team);},onGoalReplay(data){showGoalReplay(data);},onReplayProgress(t){const el=byId('replay-progress-fill');if(el)el.style.width=Math.round(t*100)+'%';},onGoalEnd(){endGoalCelebration();endGoalReplay();},onRestart(type,team){showRestart(type,team);},onSetpieceAim(value){updateSetpieceAimUI(value);},onFoul(data){resetMatchInputs();soundTone(920,.14,'triangle',.018);soundTone(740,.18,'triangle',.014,.12);},onKick(kind){soundEvent(kind);},onHalf(score){resetMatchInputs();showMatchHub('halftime');},onEnd(result){resetMatchInputs();finishMatch(result,mode);},onPause(paused){if(paused)resetMatchInputs();if(paused&&!game.onHalf&&!game.ended)showMatchHub('pause');else if(!paused){overlay.classList.add('hidden');root.classList.remove('match-menu-open');}}});}catch(err){root.classList.add('hidden');document.body.style.overflow='';toast('WebGL konnte nicht gestartet werden: '+err.message);console.error(err);return;}byId('match-mode').textContent={squad:'SQUAD BATTLES',training:'TRAININGSARENA',friendly:'FREUNDSCHAFTSSPIEL'}[mode];overlay.classList.add('hidden');byId('shot-coach').classList.toggle('hidden',mode!=='training');byId('match-score').textContent='0 - 0';byId('match-time').textContent='00:00';game.paused=true;game.start();if(mode==='training')game.paused=false;else startLineupIntro(1,mode);}
+function finishMatch(result,mode){
+ const award=mode==='squad'&&sbActiveBattle?sbRecordResult(result,sbActiveBattle):null;
+ lastBattleAward=award;matchSummary=result;
+ const a=result.score[0],b=result.score[1],won=a>b,draw=a===b;
+ const coins=mode==='training'?0:(won?380:draw?220:130)+a*65,xp=mode==='training'?0:(won?220:draw?135:90);
+ matchCoinsAward=coins;matchXPAward=xp;
+ if(mode!=='training'){
+  state.matches++;state.goals+=a;state.conceded+=b;if(won)state.wins++;else if(draw)state.draws++;else state.losses++;
+  state.coins+=coins;state.xp+=xp;betaEarnXP(xp);state.lastResult={...result,highlights:undefined,mode,date:Date.now()};
+  const ac=state.activity;
+  if(b===0)ac.cleanSheets++;
+  if(mode==='squad'){ac.goalsInSquad+=a;if(won){ac.squadWins++;if(b===0)ac.shutoutSquad++;}}
+  if(mode==='friendly')ac.goalsInFriendly+=a;
+  ac.maxGoals=Math.max(ac.maxGoals,a);if(won&&a-b>=3)ac.bigWins++;
+  ac.streak=won?(ac.streak||0)+1:0;ac.bestStreak=Math.max(ac.bestStreak,ac.streak);
+  if(won&&Number(state.settings.difficulty)>=4)ac.topDifficultyWins++;
+  if(a>=3)ac.hatTricks++;
+
+  for(let i=0;i<11;i++){const c=cardById(state.squad[i]);if(c)c.games++;}
+  save();
+ }
+ showMatchHub('end');
+}
+function exitMatch(){root.classList.remove('match-menu-open');progressToken++;stopMatchHighlight();lastBattleAward=null;matchSummary=null;stopLineupIntro(false);resetMatchInputs();endGoalCelebration();endGoalReplay();byId('setpiece-hint')?.classList.add('hidden');byId('setpiece-panel')?.classList.add('hidden');root.classList.remove('setpiece-mode');if(game){game.stop();game=null;}root.classList.add('hidden');overlay.classList.add('hidden');document.body.style.overflow='';resetJoy();setDefenceButtons(false);if(view==='squadBattles'){sbTab='opponents';}render();}
+root.addEventListener('click',e=>{
+ const b=e.target.closest('[data-match-hub-tab],[data-match-sub-slot],[data-match-sub-player],[data-match-highlight],[data-match-highlight-stop],[data-match-sb-progress],[data-match-continue],[data-match-resume],[data-match-exit],[data-match-replay]');
+ if(!b||!game)return;
+ if(b.hasAttribute('data-match-hub-tab')){showMatchHub(matchHubKind,b.dataset.matchHubTab);return;}
+ if(b.hasAttribute('data-match-highlight-stop')){stopMatchHighlight();return;}
+ if(b.hasAttribute('data-match-highlight')){playMatchHighlight(Number(b.dataset.matchHighlight));return;}
+ if(b.hasAttribute('data-match-sub-slot')){matchSubSelected=Number(b.dataset.matchSubSlot);showMatchHub(matchHubKind,'subs');return;}
+ if(b.hasAttribute('data-match-sub-player')){
+  const p=pById(b.dataset.matchSubPlayer),slot=matchSubSelected;
+  if(!p||matchSubsUsed>=5||!game.players[slot]||slot<0||slot>=11)return;
+  if(game.players.some(q=>q.team===0&&q.info?.id===p.id)||matchSubBenchUsed.has(p.id))return;
+  const old=game.players[slot].info;
+  matchSubBenchUsed.add(p.id);game.players[slot].info=p;game.players[slot].stamina=1;
+  if(game.opts.home)game.opts.home[slot]=p;
+  matchSubsUsed++;toast(`${name(p)} für ${name(old)} eingewechselt`);showMatchHub(matchHubKind,'subs');return;
+ }
+ if(b.hasAttribute('data-match-sb-progress')){showBattleProgress();return;}
+ if(b.hasAttribute('data-match-continue')){game.continueHalf();overlay.classList.add('hidden');root.classList.remove('match-menu-open');return;}
+ if(b.hasAttribute('data-match-resume')){game.pause(false);root.classList.remove('match-menu-open');return;}
+ if(b.hasAttribute('data-match-exit')){exitMatch();return;}
+ if(b.hasAttribute('data-match-replay')){startMatch(b.dataset.matchReplay);return;}
+});
+byId('match-pause').onclick=()=>{if(game)game.pause()};
+byId('match-home-v37').onclick=()=>{if(!game)return;const wasPaused=game.paused;if(!wasPaused)game.pause();if(window.confirm('Match verlassen und zum Hauptmenü zurückkehren? Nicht abgeschlossene Spiele geben keine Belohnung.')){exitMatch();changePage('home');}else if(!wasPaused){game.pause();}};
+function setDefenceButtons(def){const actions=[...byId('action-grid').children],labels=def?['SWITCH','2ND<br>DEFENDER','GRÄTSCHE','SPRINT<br>& TACKLE']:['PASS','THROUGH','SHOOT<span class="drag-down" aria-hidden="true"></span>','SPRINT<br>& SKILL'];let keys=def?['switch','second','slide','tackle']:['pass','through','shoot','sprint'];for(let i=0;i<4;i++)if(actions[i].dataset.action!==keys[i]){actions[i].dataset.action=keys[i];actions[i].innerHTML=labels[i];}}
+const joystick=byId('joystick'),knob=byId('joystick-knob');
+let joyPointer=null,joyLastMove=0;
+function updateJoy(e){
+ if(!game||game.paused||joyPointer!==e.pointerId)return;
+ const r=joystick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,max=Math.max(15,r.width*.38);
+ let dx=e.clientX-cx,dz=e.clientY-cy,mag=Math.hypot(dx,dz);
+ if(mag>max){dx=dx/mag*max;dz=dz/mag*max;}
+ knob.style.left=`calc(50% + ${dx}px)`;knob.style.top=`calc(50% + ${dz}px)`;
+ const factor=clamp(Number(state.settings.sensitivity)||100,35,170)/100;
+ game.stick={x:dx/max*factor,z:dz/max*factor};joyLastMove=performance.now();
+}
+function resetJoy(){
+ const held=joyPointer;joyPointer=null;
+ knob.style.left='50%';knob.style.top='50%';
+ joystick.dataset.joyActive='false';
+ if(game)game.stick={x:0,z:0};
+ if(held!==null){try{if(joystick.hasPointerCapture(held))joystick.releasePointerCapture(held);}catch(_){}}
+}
+joystick.addEventListener('pointerdown',e=>{
+ if(!game||!game.running||game.paused)return;
+ // A stale pointer must never block the next touch.
+ if(joyPointer!==null&&joyPointer!==e.pointerId)resetJoy();
+ joyPointer=e.pointerId;joystick.dataset.joyActive='true';
+ try{joystick.setPointerCapture(e.pointerId);}catch(_){}
+ updateJoy(e);e.preventDefault();
+});
+joystick.addEventListener('pointermove',e=>{
+ if(joyPointer===e.pointerId){updateJoy(e);e.preventDefault();}
+});
+for(const type of ['pointerup','pointercancel','lostpointercapture'])joystick.addEventListener(type,e=>{if(joyPointer===e.pointerId)resetJoy();});
+// Global release handlers cover touch interruptions outside the joystick,
+// multi-touch handoffs and browsers that unexpectedly lose pointer capture.
+for(const type of ['pointerup','pointercancel'])window.addEventListener(type,e=>{if(joyPointer===e.pointerId)resetJoy();},true);
+function resetMatchInputs(){
+ resetJoy();if(game){game.keys={};game.sprint=false;game.secondDefender=false;game.stick={x:0,z:0};}
+ for(const obj of pointerActions.values())obj.btn?.classList.remove('pressed');
+ pointerActions.clear();currentShoot=null;keyboardShootStart=null;endCharge();
+}
+let keyboardShootStart=null;
+ function beginCharge(start){
+  if(!game)return;
+  if(!game.restart||!['freekick','penalty'].includes(game.restart.type))game.shotAimZ=null;
+  byId('power-wrap').classList.remove('hidden');
+  clearInterval(holdTick);
+  const refresh=()=>{if(!game)return;let power=clamp((performance.now()-start)/1100,.16,1);
+    game.shotCharging=power;
+    byId('power-fill').style.width=(power*100)+'%';
+    const owner=game.restart&&['penalty','freekick'].includes(game.restart.type)?game.restart.index:game.ball.owner;
+    if(owner!==null&&game.players[owner]?.team===0){
+     const chosen=game.aimShot(game.players[owner],power);
+     byId('shot-target-label').textContent=Math.abs(chosen.targetZ)>2.35?
+      `ZIELHILFE · ${chosen.targetZ>0?'RECHTES':'LINKES'} ECK`:
+      'SCHUSS-ASSISTENT AKTIV';
+    }
+    const drag=currentShoot!==null?pointerActions.get(currentShoot)?.btn?.dataset?.drag:'';
+    byId('power-note').textContent=drag==='finesse'?'FINESSE · EFFET':drag==='power'?'POWERSHOT · ANLAUF':drag==='chip'?'LUPFER':power<.35?'FLACHER SCHUSS':power<=.78?'MITTLERE HÖHE':'HOHER SCHUSS';
+    byId('power-note').className=drag==='finesse'?'ideal':drag==='power'?'danger':drag==='chip'?'ideal':power<.35?'':power<=.78?'ideal':'danger';
+  };
+  refresh();holdTick=setInterval(refresh,35);
+ }
+ function endCharge(){clearInterval(holdTick);holdTick=null;byId('power-wrap').classList.add('hidden');if(game){game.shotCharging=0;game.shotAimZ=null;}}
+ const actionGrid=byId('action-grid');const pointerActions=new Map();
+actionGrid.addEventListener('pointermove',e=>{
+ const obj=pointerActions.get(e.pointerId);if(!game||!obj)return;
+ if(obj.a==='shoot'){
+  const dx=e.clientX-obj.x,dy=e.clientY-obj.y;
+  const dir=Math.hypot(dx,dy)>24?(Math.abs(dx)>Math.abs(dy)?(dx<0?'power':''):(dy<0?'chip':dy>0?'finesse':'')):'';
+  obj.btn.dataset.drag=dir;
+ }
+ e.preventDefault();
+});
+actionGrid.addEventListener('pointerdown',e=>{const btn=e.target.closest('.act');if(!btn||!game)return;const a=btn.dataset.action;btn.setPointerCapture(e.pointerId);btn.classList.add('pressed');pointerActions.set(e.pointerId,{a,x:e.clientX,y:e.clientY,t:performance.now(),btn});if(a==='sprint'){game.sprint=true;}else if(['switch','slide','second','tackle'].includes(a)){game.action(a);if(a==='tackle')game.sprint=true;}else if(a==='shoot'){currentShoot=e.pointerId;beginCharge(performance.now());}e.preventDefault();});
+function endAction(e){const obj=pointerActions.get(e.pointerId);if(!obj)return;pointerActions.delete(e.pointerId);obj.btn.classList.remove('pressed');obj.btn.dataset.drag='';if(!game||game.paused||e.type==='pointercancel'||e.type==='lostpointercapture'){if(game&&(obj.a==='sprint'||obj.a==='tackle'))game.sprint=false;if(game&&obj.a==='second')game.secondDefender=false;if(currentShoot===e.pointerId){currentShoot=null;endCharge();}return;}const dur=performance.now()-obj.t,dx=e.clientX-obj.x,dy=e.clientY-obj.y;let swipe=Math.hypot(dx,dy)>30?(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy<0?'up':'down')):'';if(obj.a==='shoot'){if(Math.abs(dx)>Math.abs(dy)){swipe=dx<-24?'left':'';}else if(dy<-24)swipe='up';else if(dy>24)swipe='down';else swipe='';}if(['shoot','pass','through'].includes(obj.a))game.action(obj.a,clamp(dur/(obj.a==='shoot'?1100:1250),.16,1),swipe);if(obj.a==='sprint'){game.sprint=false;if(dur<260||swipe)game.action('skill',.5,swipe)}if(obj.a==='tackle')game.sprint=false;if(obj.a==='second')game.secondDefender=false;if(currentShoot===e.pointerId){currentShoot=null;endCharge();}}
+for(let type of ['pointerup','pointercancel','lostpointercapture'])actionGrid.addEventListener(type,endAction);
+for(const type of ['pointerup','pointercancel'])window.addEventListener(type,e=>{if(pointerActions.has(e.pointerId))endAction(e);},true);
+window.addEventListener('pagehide',()=>resetMatchInputs());
+document.addEventListener('visibilitychange',()=>{if(document.hidden)resetMatchInputs();});
+ window.addEventListener('keydown',e=>{
+  if(packSequence&&e.code==='Escape'){e.preventDefault();endPackCinema();return;}
+  if(!game||!game.running)return;
+  const tag=document.activeElement?.tagName;if(['INPUT','SELECT'].includes(tag))return;
+  if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code))e.preventDefault();
+  game.keys[e.code]=true;
+  if(e.repeat)return;
+  if(e.code==='Escape'){game.pause();return;}
+  if(game.paused)return;
+  if(e.code==='KeyL'){keyboardShootStart=performance.now();beginCharge(keyboardShootStart);return;}
+  const acts={KeyJ:'pass',KeyK:'through',KeyU:'switch',KeyM:'tackle',KeyN:'slide'};
+  if(acts[e.code])game.action(acts[e.code],.55);
+  if(e.code==='KeyI')game.action('skill',.5,'right');
+ });
+ window.addEventListener('keyup',e=>{
+  if(!game)return;
+  game.keys[e.code]=false;
+  if(e.code==='KeyL'&&keyboardShootStart!==null){let duration=performance.now()-keyboardShootStart;keyboardShootStart=null;
+   if(!game.paused)game.action('shoot',clamp(duration/1100,.16,1));endCharge();
+  }
+  if(e.code==='ShiftLeft'||e.code==='ShiftRight')game.sprint=false;
+ });
+ window.addEventListener('blur',()=>{resetMatchInputs();if(game&&!game.paused&&!game.ended)game.pause(true);});
+
+window.LegacyCard=(id,size='tiny')=>{const p=DATA.byId.get(id);return p?cardHTML(p,{size}):'';};
+byId('game-canvas').addEventListener('pointerdown',e=>{if(!game||state.settings.mode!=='combined')return;const r=e.currentTarget.getBoundingClientRect(),px=e.clientX-r.left;if(px<r.width*.42)return;const owner=game.ball.owner;if(owner!==null&&game.players[owner].team===0)game.action('pass',.6);});
+render();
+
+// JSON/CSV importer: do not scrape source websites. Only user-owned or licensed catalogs.
+function safeNum(x,defaultVal){const v=Number(x);return Number.isFinite(v)?clamp(Math.round(v),20,99):defaultVal;}
+function cleanRow(row,i){if(!row||typeof row!=='object')return null;const first=String(row.first||row.firstName||row.firstname||'').trim().slice(0,60),last=String(row.last||row.lastName||row.lastname||row.name||'').trim().slice(0,90);
+ if(!last)return null;const pos=String(row.pos||row.position||'ZM').toUpperCase();const allowed=['TW','GK','RV','LV','IV','ZDM','ZM','ZOM','RM','LM','RF','LF','ST','RW','LW','CAM','CM','CB','LB','RB','CDM','CF'];
+ if(!allowed.includes(pos))return null;const map={GK:'TW',RW:'RF',LW:'LF',CAM:'ZOM',CM:'ZM',CB:'IV',LB:'LV',RB:'RV',CDM:'ZDM',CF:'ST'};
+ const ovr=safeNum(row.ovr??row.rating??row.overall,72),realPos=map[pos]||pos;
+ const raw={id:String(row.id||row.playerId||'import-'+i).slice(0,80),first,last,pos:realPos,ovr,club:String(row.club||row.team||'Unbekannt').slice(0,120),league:String(row.league||'Unbekannte Liga').slice(0,100),nation:String(row.nation||row.nationality||'Unbekannt').slice(0,80),flag:String(row.flag||'⚽').slice(0,8),portraitAsset:String(row.portraitAsset||row.portraitUrl||row.image||'').slice(0,1000),portraitCredit:String(row.portraitCredit||'Vom Import bereitgestelltes Asset').slice(0,160),ratingSource:String(row.ratingSource||'Importierte Daten – Quelle nicht geprüft').slice(0,160),skills:safeNum(row.skills,3),weakFoot:safeNum(row.weakFoot,3)};
+ const attrs=['PAC','SHO','PAS','DRI','DEF','PHY','DIV','HAN','KIC','REF','SPD','POS'];const statRow=row.stats||{};const vals={};for(const attr of attrs){const entry=row[attr]??row[attr.toLowerCase()]??statRow[attr]??statRow[attr.toLowerCase()];if(entry!==undefined)vals[attr]=safeNum(entry,ovr);}
+ if(Object.keys(vals).length>=6){const fallback=DATA.makePlayer({...raw},i).stats;raw.stats={...fallback,...vals};}return DATA.makePlayer(raw,i);
+}
+// V36: no custom catalog importing or restoring; the built-in roster is fixed for all players.
+setInterval(marketTimerTick,1000);
+
+})();
+
+
+
+
+
+</script>
+<script>
+/* LEGACY27 v34 online client. Not used by offline matches. */
+(function(){'use strict';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Number(n||0).toLocaleString('de-DE');
+const $=id=>document.getElementById(id);
+const C=window.GameData;
+const store={page:'online',tab:'landing',market:null,filter:{query:'',position:'',quality:'',club:'',nation:'',maxPrice:'',status:'all'},account:null,room:null,ws:null,connected:false,server:localStorage.getItem('legacy27-server-url')||((location.protocol==='http:'||location.protocol==='https:')?location.origin:'http://localhost:3000'),token:localStorage.getItem('legacy27-online-key')||'',error:'',notice:'',selectedSlot:9,renderer:null,onlineMatch:null,frame:null,keys:new Set(),input:{x:0,z:0,sprint:false},roomResult:null};
+function isPage(){return store.page==='communityMarket'||store.page==='online';}
+function stateBadge(){return store.connected?'<span class="ln-status ln-good">● SERVER VERBUNDEN</span>':'<span class="ln-status ln-off">○ SERVER OFFLINE</span>';}
+function currentPlayer(id){return C.byId.get(id)||null;}
+function card(id,small=true){return window.LegacyCard?.(id,small?'tiny':'small')||`<strong>${esc(id)}</strong>`;}
+function playerName(id){const p=currentPlayer(id);return p?(p.first+' '+p.last).trim():String(id);}
+function cardItem(c){return `<div class="ln-inventory-row"><div class="ln-card">${card(c.playerId)}</div><div><strong>${esc(playerName(c.playerId))}</strong><small>${esc(currentPlayer(c.playerId)?.club||'')} · ${esc(currentPlayer(c.playerId)?.pos||'')} · ${currentPlayer(c.playerId)?.ovr||'?'} OVR</small></div></div>`;}
+function address(){return `<div class="ln-connect"><label>ONLINE-SERVER-ADRESSE <input id="ln-server" placeholder="https://dein-server.example" value="${esc(store.server)}" spellcheck="false"></label><button data-ln="connect" class="button-primary">VERBINDEN</button>${stateBadge()}</div><p class="ln-help">Für den lokalen Test: <b>http://localhost:3000</b> · Bei der späteren Veröffentlichung die Server-URL eintragen. Das Online-Profil ist getrennt von deinem bisherigen Offline-Verein.</p>`;}
+function register(){if(!store.connected)return '<div class="ln-empty">Starte zuerst den Online-Server und stelle die Verbindung her. Das Offline-Spiel funktioniert weiterhin unabhängig.</div>';
+if(store.account)return `<div class="ln-user"><strong>${esc(store.account.name)}</strong><span>◉ ${fmt(store.account.coins)} Online-Münzen</span><span>${store.account.inventory.length} Karten</span><button class="button-dark" data-ln="show-key">ZUGANGSSCHLÜSSEL ANZEIGEN</button></div>`;
+return `<div class="ln-auth"><div><label>DEIN ONLINE-SPIELERNAME</label><input id="ln-username" class="legacy-input" maxlength="22" placeholder="z. B. FUTMaster27"><input id="ln-invite" class="legacy-input" placeholder="Einladungscode (falls erforderlich)" autocomplete="off"><button class="button-primary" data-ln="register">KOSTENLOSES ONLINE-PROFIL ERSTELLEN</button></div><div><label>BESTEHENDES PROFIL WIEDERHERSTELLEN</label><input id="ln-key" class="legacy-input" placeholder="Zugangsschlüssel (64 Zeichen)" autocomplete="off"><button class="button-dark" data-ln="login">MIT SCHLÜSSEL ANMELDEN</button></div></div><p class="ln-help">Testversion ohne Passwort: Der geheime Zugangsschlüssel ist deine Anmeldung. Teile ihn niemals mit anderen. Ohne Schlüssel ist eine Wiederherstellung derzeit nicht möglich.</p>`;}
+function tabs(){return `<nav class="ln-tabs"><button data-ln-tab="landing" class="${store.tab==='landing'?'active':''}">TRANSFER-ZENTRALE</button><button data-ln-tab="search" class="${store.tab==='search'?'active':''}">SPIELER SUCHEN</button><button data-ln-tab="sales" class="${store.tab==='sales'?'active':''}">MEINE ANGEBOTE</button><button data-ln-tab="sell" class="${store.tab==='sell'?'active':''}">KARTE ANBIETEN</button></nav>`;}
+function tiles(){const mine=store.market?.listings?.filter(x=>x.sellerId===store.account?.id).length||0;return `<div class="ln-market-tiles"><button data-ln-tab="search" class="ln-feature ln-gold"><small>COMMUNITY-MARKT</small><h2>TRANSFER<br>MARKT</h2><span>SPIELER SUCHEN UND KAUFEN ›</span></button><button data-ln-tab="sales" class="ln-feature ln-list"><small>TRANSFER LISTE</small><h2>MEINE ANGEBOTE</h2><span>${mine} AKTUELLE ANGEBOTE</span></button><button data-ln-tab="sell" class="ln-feature ln-sale"><small>SPIELER VERKAUFEN</small><h2>KARTE LISTEN</h2><span>WÄHLE AUS DEINEM ONLINE-CLUB ›</span></button><button data-ln-tab="search" class="ln-feature ln-search"><small>TRANSFER SUCHE</small><h2>GOLD PLAYERS</h2><span>NAME · POSITION · LIGA · VEREIN ›</span></button></div>`;}
+function filters(){const f=store.filter;return `<div class="ln-filter-grid"><label>SPIELERNAME<input id="ln-f-query" value="${esc(f.query)}" placeholder="Alle Spieler"></label><label>QUALITÄT<select id="ln-f-quality"><option value="">Alle Qualitäten</option>${[['gold','GOLD'],['silver','SILBER'],['bronze','BRONZE'],['icon','ICON'],['hero','HERO'],['pro','PRO']].map(([v,n])=>`<option value="${v}" ${f.quality===v?'selected':''}>${n}</option>`).join('')}</select></label><label>POSITION<select id="ln-f-position"><option value="">Alle Positionen</option>${['TW','IV','LV','RV','ZDM','ZM','ZOM','LM','RM','LF','RF','ST'].map(p=>`<option ${f.position===p?'selected':''}>${p}</option>`).join('')}</select></label><label>VEREIN<input id="ln-f-club" value="${esc(f.club)}" placeholder="z. B. Barcelona"></label><label>MAXIMALPREIS<input id="ln-f-price" type="number" min="0" max="3000000" value="${esc(f.maxPrice)}" placeholder="Alle Preise"></label><label>LAND / REGION<input id="ln-f-nation" value="${esc(f.nation)}" placeholder="z. B. Brasilien"></label></div><div class="ln-filter-foot"><button data-ln="search" class="button-primary">SPIELER SUCHEN</button><button data-ln="clear" class="button-dark">FILTER ZURÜCKSETZEN</button></div>`;}
+function listingView(){const data={listings:[],count:0,page:0,...(store.market||{})};return `<div class="ln-results-header"><b>${fmt(data.count)} ANGEBOTE</b><span>Transaktionen mit serverseitig bestätigten Karten und Münzen</span></div><div class="ln-listing-grid">${data.listings.map(l=>`<article class="ln-listing"><div class="ln-card">${card(l.card.playerId)}</div><div class="ln-listing-info"><b>${esc(playerName(l.card.playerId))}</b><small>${esc(currentPlayer(l.card.playerId)?.club||'')} · ${esc(l.sellerName||'')}</small><strong>◉ ${fmt(l.price)}</strong><button class="${l.sellerId===store.account?.id?'button-dark':'button-primary'}" data-ln="${l.sellerId===store.account?.id?'cancel':'buy'}" data-id="${esc(l.id)}">${l.sellerId===store.account?.id?'ANGEBOT ZURÜCKNEHMEN':'SOFORT KAUFEN'}</button></div></article>`).join('')||'<div class="ln-empty">Keine passenden Angebote. Erstelle mit einem zweiten Online-Profil ein Testangebot oder ändere die Filter.</div>'}</div><div class="ln-pagination"><button class="button-dark" data-ln="prev" ${data.page<=0?'disabled':''}>‹ ZURÜCK</button><b>SEITE ${(data.page||0)+1}</b><button class="button-dark" data-ln="next" ${data.page>=Math.ceil(data.count/40)-1?'disabled':''}>WEITER ›</button></div>`;}
+function sellPage(){const a=store.account;if(!a)return '<div class="ln-empty">Bitte zuerst anmelden.</div>';const protectedCards=new Set(a.squad);const offered=a.inventory.filter(c=>!protectedCards.has(c.instanceId));return `<div class="ln-section-intro"><h2>SPIELER AUS DEINEM ONLINE-VEREIN VERKAUFEN</h2><p>Nur Karten außerhalb deiner Online-Startelf sind verfügbar. Die Karte wird bis zum Kauf oder Abbruch sicher aus deinem verfügbaren Inventar genommen.</p></div><div class="ln-sell-list">${offered.map(c=>`<div class="ln-sell-entry">${cardItem(c)}<input type="number" min="100" max="3000000" value="${Math.max(100,Math.round((currentPlayer(c.playerId)?.ovr||70)*25))}" id="ln-price-${esc(c.instanceId)}" aria-label="Kaufpreis"><button class="button-primary" data-ln="list" data-id="${esc(c.instanceId)}">ANBIETEN</button></div>`).join('')||'<div class="ln-empty">Keine freien Karten. Entferne einen Spieler aus deiner Online-Startelf oder kaufe zunächst eine neue Karte.</div>'}</div>`;}
+function marketPage(){return `<div class="section-eyebrow">ONLINE · COMMUNITY-TRANSFERMARKT · TESTBETRIEB</div><h1 class="page-title">TRANSFER-ZENTRALE</h1><p class="page-subtitle">Kaufe und verkaufe Karten mit anderen LEGACY-27-Spielern. Dein bisheriger 5-Minuten-Offline-Markt bleibt unter TRANSFERS erhalten.</p>${address()}${register()}${store.error?`<div class="ln-error">${esc(store.error)}</div>`:''}${store.notice?`<div class="ln-notice">${esc(store.notice)}</div>`:''}${store.account?`${tabs()}${store.tab==='landing'?tiles():store.tab==='sell'?sellPage():`${store.tab==='search'?filters():''}${listingView()}`}`:''}`;}
+function squadPage(){const a=store.account;if(!a)return '';return `<section class="ln-squad-setup"><div class="ln-section-intro"><h2>MEIN ONLINE-KADER</h2><p>Wähle erst einen der elf Plätze, dann eine eigene Karte. Die erste Position ist für den Torwart reserviert.</p></div><div class="ln-squad-slots">${a.squad.map((id,i)=>{const c=a.inventory.find(x=>x.instanceId===id);return `<button class="ln-squad-slot ${store.selectedSlot===i?'selected':''}" data-ln="slot" data-slot="${i}"><b>${i===0?'TW':`PLATZ ${i+1}`}</b><span>${esc(playerName(c?.playerId))}</span><small>${currentPlayer(c?.playerId)?.ovr||'?'} OVR</small></button>`;}).join('')}</div><div class="ln-squad-list">${a.inventory.map(c=>`<button data-ln="choose" data-id="${esc(c.instanceId)}" class="ln-player-choice">${card(c.playerId)}<strong>${esc(playerName(c.playerId))}</strong></button>`).join('')}</div></section>`;}
+function lobby(){if(!store.account)return '';return `<section class="ln-lobby"><div class="ln-section-intro"><h2>PRIVATES 1 GEGEN 1</h2><p>Erstelle einen Raum, teile den sechsstelligen Code und spiele mit deinem Online-Team gegen einen Freund.</p></div>${store.room?`<div class="ln-room"><span>DEIN RAUMCODE</span><strong>${esc(store.room.code)}</strong><p>${esc(store.room.hostName||'')} ${store.room.guestName?'gegen '+esc(store.room.guestName):'– wartet auf zweiten Spieler'}</p><small>${store.room.status==='playing'?'MATCH GESTARTET':'WARTE AUF FREUND'}</small><button class="button-dark" data-ln="leave">RAUM VERLASSEN</button></div>`:`<div class="ln-room-actions"><button class="button-primary" data-ln="create">NEUEN RAUM ERSTELLEN</button><div><input id="ln-room-code" maxlength="6" placeholder="RAUMCODE" class="legacy-input"><button class="button-dark" data-ln="join">RAUM BEITRETEN</button></div></div>`}</section>`;}
+function onlinePage(){return `<div class="section-eyebrow">LEGACY 27 · ONLINE TESTVERSION</div><h1 class="page-title">ONLINE-FREUNDSCHAFTSSPIELE</h1><p class="page-subtitle">Private Matches mit Raumcode. Der Server synchronisiert ein gemeinsames 11-gegen-11-Testmatch. Die fortgeschrittenen Offline-Standardsituationen und Torjubel sind noch nicht vollständig auf die Serverphysik übertragen.</p>${address()}${register()}${store.error?`<div class="ln-error">${esc(store.error)}</div>`:''}${store.notice?`<div class="ln-notice">${esc(store.notice)}</div>`:''}${store.account?`${lobby()}${squadPage()}`:''}`;}
+function page(kind){store.page=kind==='market'?'communityMarket':'online';return store.page==='communityMarket'?marketPage():onlinePage();}
+function show(){if(!isPage()||!$('main-content')||$('ln-match-overlay'))return;$('main-content').innerHTML=store.page==='communityMarket'?marketPage():onlinePage();}
+function mount(view){store.page=view;if(!isPage())return;show();if(!store.ws||store.ws.readyState>1)connect();if(store.account&&view==='communityMarket')requestMarket();}
+function requestMarket(){if(!store.account||!store.connected)return;send({type:'market',...store.filter,page:store.market?.page||0,status:store.tab==='sales'?'mine':'all'});}
+function send(data){if(store.ws?.readyState!==1){store.error='Keine Verbindung zum Server.';show();return false;}store.ws.send(JSON.stringify(data));return true;}
+function endpoint(){let u=String(store.server||'').trim();if(!/^https?:\/\//i.test(u))u='http://'+u;return u.replace(/\/+$/,'');}
+function connect(){let url;try{url=endpoint();const v=new URL(url);store.server=v.origin;}catch(_){store.error='Bitte eine gültige Server-URL eingeben.';show();return;}if(store.ws&&store.ws.readyState<2)store.ws.close();store.connected=false;store.account=null;store.room=null;store.error='';let socket;try{const v=new URL(store.server);socket=new WebSocket((v.protocol==='https:'?'wss://':'ws://')+v.host+'/ws');}catch(e){store.error=e.message;show();return;}store.ws=socket;
+socket.addEventListener('open',()=>{store.connected=true;store.error='';localStorage.setItem('legacy27-server-url',store.server);if(store.token)send({type:'login',token:store.token});show();});
+socket.addEventListener('close',()=>{if(store.ws!==socket)return;store.connected=false;store.account=null;if(store.onlineMatch)stopMatch(true);store.notice='Serververbindung getrennt. Prüfe, ob der Server läuft.';show();});
+socket.addEventListener('error',()=>{store.error='Server nicht erreichbar. Starte zuerst den Node-Server oder prüfe die Adresse.';show();});
+socket.addEventListener('message',e=>{let m;try{m=JSON.parse(e.data);}catch(_){return;}onServer(m);});}
+function onServer(m){if(m.type==='hello')return;
+ if(m.type==='credential'){store.token=m.token;localStorage.setItem('legacy27-online-key',m.token);store.notice='Profil erstellt! Bewahre den Zugangsschlüssel sicher auf.';show();return;}
+ if(m.type==='account'){store.account=m.account;store.error='';show();if(store.page==='communityMarket')requestMarket();return;}
+ if(m.type==='error'){store.error=m.message||'Fehler';show();return;}
+ if(m.type==='notice'){store.notice=m.message||'';show();return;}
+ if(m.type==='market'){store.market=m;show();return;}
+ if(m.type==='room'){store.room=m.room;store.roomResult=null;show();if(m.room.status==='playing'&&!store.onlineMatch)startMatch(m.room);return;}
+ if(m.type==='snapshot'){if(store.onlineMatch)drawSnapshot(m);return;}
+ if(m.type==='result'){store.roomResult=m;showResult(m);return;}
+ if(m.type==='roomClosed'){store.room=null;store.notice=m.message||'Raum geschlossen';stopMatch();show();}
+}
+const button=(s,cl='')=>`<button class="${cl}" data-ln-act="${s}">${s.toUpperCase()}</button>`;
+function matchHTML(){return `<section id="ln-match-overlay" aria-label="Online-Match"><canvas id="ln-canvas"></canvas><div class="ln-match-top"><span id="ln-clock">00:00</span><b>ONLINE 1V1</b><strong id="ln-score">0 – 0</strong><button data-ln="leave">⌂ ZUM HAUPTMENÜ</button></div><div class="ln-match-name" id="ln-match-name">LIVE · SERVER</div><canvas id="ln-minimap" width="180" height="115"></canvas><div id="ln-stick" class="ln-stick"><div id="ln-knob"></div></div><div class="ln-match-buttons"><button data-ln-act="pass" class="ln-pass">PASS</button><button data-ln-act="through" class="ln-through">THROUGH</button><button data-ln-act="shoot" class="ln-shoot">SHOOT</button><button data-ln-act="sprint" class="ln-sprint">SPRINT<br>SKILL</button><button data-ln-act="switch" class="ln-switch">SWITCH</button><button data-ln-act="tackle" class="ln-tackle">TACKLE</button></div><div class="ln-match-note">WASD / PFEILE · J PASS · K STEILPASS · L SCHUSS · U WECHSEL · M TACKLE</div></section>`;}
+function startMatch(room){if(store.onlineMatch)return;const d=document.createElement('div');d.innerHTML=matchHTML();document.body.appendChild(d.firstElementChild);document.body.style.overflow='hidden';const ids=room.home.concat(room.away);const infos=ids.map(id=>C.byId.get(id)||C.players.find(p=>p.id===id)||C.players[0]);let scene;
+ try{scene=new window.LegacyMatch($('ln-canvas'),{home:infos.slice(0,11),away:infos.slice(11),minutes:1.5,formation:'4-2-4',zoom:2.05},{});scene.tick=()=>{};scene.paused=true;scene.minimap=$('ln-minimap');scene.mctx=scene.minimap.getContext('2d');scene.start();}catch(e){store.error='3D-Renderer: '+e.message;console.error(e);return;}
+ store.renderer=scene;store.onlineMatch={room,scene,team:store.account?.name===room.hostName?0:1,last:0};
+ let stick=$('ln-stick'),knob=$('ln-knob'),pid=null;
+ const update=e=>{const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=clamp((e.clientX-cx)/(r.width*.4),-1,1),dy=clamp((e.clientY-cy)/(r.height*.4),-1,1);store.input.x=dx;store.input.z=dy;knob.style.transform=`translate(${dx*38}px,${dy*38}px)`;sendMove();};
+ stick.addEventListener('pointerdown',e=>{pid=e.pointerId;stick.setPointerCapture(pid);update(e);e.preventDefault();});stick.addEventListener('pointermove',e=>{if(pid===e.pointerId)update(e);});const release=e=>{if(pid!==e.pointerId)return;pid=null;store.input.x=0;store.input.z=0;knob.style.transform='';sendMove();};stick.addEventListener('pointerup',release);stick.addEventListener('pointercancel',release);stick.addEventListener('lostpointercapture',release);
+ let shotStart=null;const buttons=$('ln-match-overlay');buttons.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-ln-act]');if(!b)return;const a=b.dataset.lnAct;b.setPointerCapture(e.pointerId);b.dataset.sx=e.clientX;b.dataset.sy=e.clientY;b.dataset.time=performance.now();if(a==='sprint'){store.input.sprint=true;sendMove();}else if(a==='shoot')shotStart=performance.now();else send({type:'action',action:a,power:.55});e.preventDefault();});
+ const endBtn=e=>{const b=e.target.closest('[data-ln-act]');if(!b)return;const a=b.dataset.lnAct;if(a==='sprint'){store.input.sprint=false;sendMove();return;}if(a==='shoot'){const dx=e.clientX-Number(b.dataset.sx),dy=e.clientY-Number(b.dataset.sy),v=Math.abs(dx)>Math.abs(dy)?(dx<-20?'power':'normal'):(dy>20?'finesse':dy<-20?'chip':'normal');send({type:'action',action:'shoot',power:clamp((performance.now()-shotStart)/1200,.2,1),variant:v});}};buttons.addEventListener('pointerup',endBtn);buttons.addEventListener('pointercancel',()=>{store.input.sprint=false;sendMove();});
+ store.frame=setInterval(()=>sendMove(),90);
+}
+function sendMove(){if(!store.onlineMatch||!store.connected)return;send({type:'move',x:store.input.x,z:store.input.z,sprint:store.input.sprint});}
+function drawSnapshot(s){const o=store.onlineMatch;if(!o)return;const g=o.scene;g.seconds=s.time;g.score=s.score;g.ball.x=s.ball.x;g.ball.z=s.ball.z;g.ball.y=s.ball.y;g.ball.owner=s.ball.owner;for(let i=0;i<Math.min(22,s.players.length);i++){const p=g.players[i],q=s.players[i];p.x=q.x;p.z=q.z;p.vx=q.vx;p.vz=q.vz;p.face=q.face;p.anim=q.anim;}
+ g.active=s.active[o.team]||0;g.cameraX+=(g.ball.x-g.cameraX)*.12;g.cameraZ+=(g.ball.z-g.cameraZ)*.12;
+ $('ln-score').textContent=s.score.join(' – ');let min=Math.floor(s.time/s.maxTime*90),sec=Math.floor((s.time/s.maxTime*90-min)*60);$('ln-clock').textContent=String(min).padStart(2,'0')+':'+String(sec).padStart(2,'0');$('ln-match-name').textContent=o.team===0?`${esc(o.room.hostName)} gegen ${esc(o.room.guestName)}`:`${esc(o.room.guestName)} gegen ${esc(o.room.hostName)}`;
+ if(s.events?.some(e=>e.kind==='goal')){$('ln-match-name').textContent='TOOOR! '+s.score.join(' – ');}
+}
+function showResult(r){if(!$('ln-match-overlay'))return;const el=document.createElement('div');el.className='ln-end-banner';el.innerHTML=`<h2>ABPFIFF</h2><strong>${r.score.join(' – ')}</strong><p>Der Server hat das Ergebnis gespeichert.</p><button class="button-primary" data-ln="leave">ZUR ONLINE-LOBBY</button>`;$('ln-match-overlay').appendChild(el);}
+function stopMatch(disconnected=false){if(store.frame)clearInterval(store.frame);store.frame=null;store.renderer?.stop();store.renderer=null;store.onlineMatch=null;store.input={x:0,z:0,sprint:false};$('ln-match-overlay')?.remove();document.body.style.overflow='';}
+function act(cmd,e){store.error='';const id=e.target.dataset.id;
+ switch(cmd){case 'connect':store.server=$('ln-server')?.value?.trim()||store.server;connect();return;
+ case 'register':send({type:'register',name:$('ln-username')?.value,code:$('ln-invite')?.value||''});return;
+ case 'login':store.token=$('ln-key')?.value?.trim()||'';localStorage.setItem('legacy27-online-key',store.token);send({type:'login',token:store.token});return;
+ case 'show-key':window.prompt('Geheimer Online-Zugangsschlüssel – niemandem weitergeben:',store.token);return;
+ case 'search':store.market={page:0};store.tab='search';store.filter.query=$('ln-f-query')?.value||'';store.filter.club=$('ln-f-club')?.value||'';store.filter.nation=$('ln-f-nation')?.value||'';store.filter.position=$('ln-f-position')?.value||'';store.filter.quality=$('ln-f-quality')?.value||'';store.filter.maxPrice=$('ln-f-price')?.value||'';requestMarket();return;
+ case 'clear':store.filter={query:'',position:'',quality:'',club:'',nation:'',maxPrice:'',status:'all'};store.market={page:0};requestMarket();return;
+ case 'prev':store.market.page=Math.max(0,store.market.page-1);requestMarket();return;
+ case 'next':store.market.page++;requestMarket();return;
+ case 'buy':send({type:'buy',listingId:id});return;
+ case 'cancel':send({type:'cancel',listingId:id});return;
+ case 'list':send({type:'list',instanceId:id,price:Number($('ln-price-'+id)?.value)});return;
+ case 'create':send({type:'createRoom'});return;
+ case 'join':send({type:'joinRoom',code:$('ln-room-code')?.value?.toUpperCase()});return;
+ case 'leave':{const fromMatch=!!store.onlineMatch;send({type:'leaveRoom'});stopMatch();store.room=null;show();if(fromMatch)document.querySelector('.brand')?.click();return;}
+ case 'slot':store.selectedSlot=Number(e.target.closest('[data-slot]')?.dataset.slot||0);show();return;
+ case 'choose':{const slot=store.selectedSlot,a=store.account;if(!a)return;const card=a.inventory.find(x=>x.instanceId===id);if(!card)return;if(slot===0&&C.byId.get(card.playerId)?.pos!=='TW'){store.error='Auf Platz 1 muss ein Torwart stehen.';show();return;}const squad=a.squad.slice(),old=squad.indexOf(id);if(old>=0){[squad[slot],squad[old]]=[squad[old],squad[slot]];}else squad[slot]=id;send({type:'squad',squad});return;}
+ }
+}
+document.addEventListener('click',e=>{const tab=e.target.closest('[data-ln-tab]');if(tab){store.tab=tab.dataset.lnTab;store.market={page:0};show();if(store.tab==='search'||store.tab==='sales')requestMarket();return;}const b=e.target.closest('[data-ln]');if(b){act(b.dataset.ln,e);return;}});
+window.addEventListener('keydown',e=>{if(!store.onlineMatch||e.target.matches('input,textarea'))return;store.keys.add(e.code);const keys={KeyJ:'pass',KeyK:'through',KeyL:'shoot',KeyU:'switch',KeyM:'tackle',KeyN:'slide'};if(keys[e.code]&&!e.repeat)send({type:'action',action:keys[e.code],power:.6});const x=(store.keys.has('KeyD')||store.keys.has('ArrowRight')?1:0)-(store.keys.has('KeyA')||store.keys.has('ArrowLeft')?1:0),z=(store.keys.has('KeyS')||store.keys.has('ArrowDown')?1:0)-(store.keys.has('KeyW')||store.keys.has('ArrowUp')?1:0);store.input.x=x;store.input.z=z;store.input.sprint=store.keys.has('ShiftLeft')||store.keys.has('ShiftRight');sendMove();if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();});
+window.addEventListener('keyup',e=>{if(!store.onlineMatch)return;store.keys.delete(e.code);const k=store.keys;store.input.x=(k.has('KeyD')||k.has('ArrowRight')?1:0)-(k.has('KeyA')||k.has('ArrowLeft')?1:0);store.input.z=(k.has('KeyS')||k.has('ArrowDown')?1:0)-(k.has('KeyW')||k.has('ArrowUp')?1:0);store.input.sprint=k.has('ShiftLeft')||k.has('ShiftRight');sendMove();});
+window.addEventListener('blur',()=>{if(store.onlineMatch){store.keys.clear();store.input={x:0,z:0,sprint:false};sendMove();}});
+window.LegacyOnline={page,mount,store,connect,stopMatch};
+})();
+
+</script>
+<script>
+/* V36 – Original motion intro with synthesized spoken slogan, not EA audio/branding. */
+(function(){'use strict';const overlay=document.getElementById('legacy-boot');if(!overlay)return;
+ let killed=false;const close=()=>{if(killed)return;killed=true;overlay.classList.add('boot-end');window.setTimeout(()=>overlay.remove(),420);};
+ const timer=window.setTimeout(close,5800);
+ document.getElementById('boot-skip')?.addEventListener('click',()=>{window.clearTimeout(timer);close();});
+ document.getElementById('boot-audio')?.addEventListener('click',()=>{
+  const btn=document.getElementById('boot-audio');if(btn)btn.textContent='♪ INTRO MIT TON';
+  try {const AC=window.AudioContext||window.webkitAudioContext;if(AC){const ctx=new AC();for(const [i,freq] of [147,294,392,588].entries()){const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+i*.14;o.type='sine';o.frequency.value=freq;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.055,t+.025);g.gain.exponentialRampToValueAtTime(.0001,t+.4);o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+.42);}}}catch(_){}
+  try{if(window.speechSynthesis){window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance("Chat G P T. It's in the game.");u.lang='en-US';u.rate=.81;u.pitch=.79;u.volume=.96;window.speechSynthesis.speak(u);}}catch(_){}
+  window.clearTimeout(timer);window.setTimeout(close,3000);
+ });
+ if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){overlay.classList.add('boot-reduced');}
+})();
+</script>
+</body></html>

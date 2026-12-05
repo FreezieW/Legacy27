@@ -88,7 +88,7 @@ export function passTarget(m,p,kind,dir,requested=null,power=.58){
  const through=kind==='through'||kind==='highThrough',high=kind==='cross'||kind==='highThrough',t=p.t,s=t?-1:1,a=skills(p),opps=m.players.filter(q=>!q.sentOff&&q.t!==t),[dx,dy]=unit(...dir);
  const mates=m.players.filter(q=>!q.sentOff&&q.t===t&&q.id!==p.id&&q.n!==0);
  const scored=mates.map(q=>{const [ux,uy]=unit(q.x-p.x,q.y-p.y),d=dist(q,p),f=(q.x-p.x)*s,{tx,ty}=leadPass(m,p,q,kind,power),target={x:tx,y:ty},lane=clearance(p,target,opps),align=ux*dx+uy*dy,run=m.ai?.targets?.[q.id]?.sprint?1:0;
- const score=align*43-(align<.15?22:0)-d*(through?.11:.32)+(through?Math.max(-10,Math.min(22,f))*.25+run*4:0)+freeSpace(q,opps)*.65+Math.min(7,lane)*(high?.35:1.55)*a.vision+(kind==='cross'&&Math.abs(q.y-34)<15?7:0)+(requested===q.id?200:0);
+ const [px,py]=unit(tx-p.x,ty-p.y),futureAlign=px*dx+py*dy,aim=align*.65+futureAlign*.35;const score=aim*52-(align<.15?28:0)-d*(through?.16:.43)+(through?Math.max(-10,Math.min(22,f))*.25+run*4:0)+freeSpace(q,opps)*.65+Math.min(7,lane)*(high?.35:1.55)*a.vision+(kind==='cross'&&Math.abs(q.y-34)<15?7:0)+(requested===q.id?200:0);
  return {q,tx,ty,score,clearance:lane,d};
  }).sort((u,v)=>v.score-u.score||u.q.id-v.q.id);return scored[0];
 }

@@ -7,6 +7,6 @@ export function configureMatch(m,cards,options={}){
   if(p.t===1&&opp?.cards?.[p.n]){const c=opp.cards[p.n];p.pace=c.stats.PAC;p.shot=c.stats.SHO;p.pass=c.stats.PAS;p.def=c.stats.DEF;p.dribble=c.stats.DRI??65;p.physical=c.stats.PHY??65;p.gk=c.stats.GK??c.stats.DEF;p.body=bodyProfile(c,p.id);p.brain=intelligence(p,c)}
   p.anim=newMotion(p);
  }
- m.players[9].x=51.5;m.players[9].y=34;m.ball.x=52.5;m.ball.y=34;m.replayBuffer.clear();
+ m.reset(0);
  return m;
 }

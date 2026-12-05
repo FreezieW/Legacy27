@@ -1,5 +1,5 @@
 // Pure presentation clock, independent from match simulation.
-export const SEQUENCES={intro:4.2,halftime:3.1,outro:3.8};
+export const SEQUENCES={intro:8,halftime:3.1,outro:3.8};
 export class Presentation{
  constructor(){this.kind='intro';this.time=0;this.half=1;this.ended=false}
  observe(m){if(m.finished&&!this.ended){this.ended=true;this.kind='outro';this.time=0}else if(m.half!==this.half){this.half=m.half;this.kind='halftime';this.time=0}}

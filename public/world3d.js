@@ -69,7 +69,7 @@ export function createPlayers(T,world,cards=[],opponents=[]){
  const detail=new Set(['nose','ear','eye','brow','mouth','thumb','lace','stripe','collar']);
  for(const [k,[g,count,material]] of Object.entries(spec)){const b=new T.InstancedMesh(g,material||mat,count);b.instanceMatrix.setUsage(T.DynamicDrawUsage);b.castShadow=cfg.shadow>0&&['torso','head','thigh','calf','shoe'].includes(k);b.receiveShadow=cfg.shadow>0;b.frustumCulled=false;if(detail.has(k))b.visible=false;scene.add(b);batches[k]=b}
  const jersey=[0x2272bc,0xc43246],pants=[0x183e70,0x601f30],keepers=[0xd4ad36,0x4ea97d],sock=[0x286aaf,0xb52e40];
- const zero=new T.Matrix4().makeScale(0,0,0),batchList=Object.values(batches),detailKeys=[...detail],frustum=new T.Frustum(),projection=new T.Matrix4(),bounds=new T.Sphere(new T.Vector3(),3.4),minor=new Set(['sole','cuff','neck']);let compact=false,profile={playerDetail:true,minorDetails:true};
+ const zero=new T.Matrix4().makeScale(0,0,0),batchList=Object.values(batches),detailKeys=[...detail],frustum=new T.Frustum(),projection=new T.Matrix4(),bounds=new T.Sphere(new T.Vector3(),3.4),minor=new Set(['sole','cuff']);let compact=false,profile={playerDetail:true,minorDetails:true};
  function bone(parent,x,y,z){const o=new T.Bone();o.position.set(x,y,z);parent.add(o);return o}
  function part(r,k,index,parent,x,y,z,color,sx=1,sy=1,sz=1){const o=new T.Object3D();o.position.set(x,y,z);o.scale.set(sx,sy,sz);if(seg>=8||!detail.has(k))parent.add(o);batches[k].setColorAt(index,new T.Color(color));r.parts.push({k,index,o,parent});return o}
  for(let i=0;i<22;i++){

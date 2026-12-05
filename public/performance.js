@@ -33,4 +33,4 @@ export class AdaptiveGraphics{
  observe(ms,now){if(!this.enabled||ms<=0||!Number.isFinite(ms))return false;const dt=Math.min(ms,250);this.ema+=(1-Math.exp(-dt/400))*(dt-this.ema);if(this.ema>23){this.slow+=dt;this.fast=0}else if(this.ema<18.4){this.fast+=dt;this.slow=0}else{this.slow=this.fast=0}if(now-this.last<1500)return false;const old=this.level;if(this.slow>=(this.ema>35?650:1500)){this.level=Math.min(5,this.level+1);this.slow=0}else if(this.fast>=10000){this.level=Math.max(0,this.level-1);this.fast=0}if(old!==this.level){this.last=now;return true}return false}
  resetTiming(){this.ema=16.7;this.slow=this.fast=0}
 }
-export const passBoost=d=>1.15+.10*Math.max(0,Math.min(1,(d-8)/25));
+

@@ -28,7 +28,7 @@ export function crowdMood(m){if(m.phase==='celebration')return m.goal?.team===0?
 // Conservative camera-side cutaway: every stadium structure is outside the playable rectangle.
 // A segment from an interior camera to a point on the pitch cannot cross an exterior side.
 // Use a small safety margin so geometry does not pop in at the touchline.
-export function cameraCutaway(position){if(!position)return 0;return (position.z>=33?1:0)|(position.z<=-33?2:0)|(position.x>=51.5?4:0)|(position.x<=-51.5?8:0)}
+export function cameraCutaway(position,previous=0){if(!position)return 0;return (position.z>=(previous&1?31.5:33)?1:0)|(position.z<=-(previous&2?31.5:33)?2:0)|(position.x>=(previous&4?50:51.5)?4:0)|(position.x<=-(previous&8?50:51.5)?8:0)}
 const sideMask=(axis,side)=>axis==='z'?(side>0?1:2):(side>0?4:8);
 export function createStadium(T,scene,quality,stadium,time,cfg){
  const chosen=venueOptions(stadium,time),s=STADIUMS[chosen.stadium],t=TIMES[chosen.time],detail=DETAIL[quality]||DETAIL.high,random=rng(6291);
@@ -73,6 +73,6 @@ export function createStadium(T,scene,quality,stadium,time,cfg){
  const hemi=new T.HemisphereLight(t.hemi,t.ground,t.ambient);scene.add(hemi);
  const sun=new T.DirectionalLight(t.sun,t.intensity);sun.position.set(...t.pos);scene.add(sun);sun.castShadow=cfg.shadow>0;sun.shadow.mapSize.set(cfg.shadow||512,cfg.shadow||512);Object.assign(sun.shadow.camera,{left:-75,right:75,top:65,bottom:-65,near:1,far:180});sun.shadow.bias=-.00012;sun.shadow.normalBias=.018;sun.shadow.radius=3;sun.shadow.intensity=.76;
  let last=-Infinity,mood=.2;
- function update(m,elapsed,dt,camera=null){const nextMask=cameraCutaway(camera?.position),changed=nextMask!==hiddenMask;if(changed){hiddenMask=nextMask;for(const o of occluders)o.mesh.visible=!(o.mask&hiddenMask)}mood+=(crowdMood(m)-mood)*Math.min(1,dt*3);if(changed||elapsed-last>=1/detail.rate){last=elapsed;crowdUpdate(elapsed,mood);led.offset.x=(elapsed*.055)%1;for(const f of flags){const a=f.mesh.geometry.attributes.position;for(let i=0;i<a.count;i++){const x=f.base[i*3];a.setZ(i,Math.sin(elapsed*3+x*9)*.055*Math.max(0,x/f.mesh.geometry.parameters.width+.5))}a.needsUpdate=true}}}
+ function update(m,elapsed,dt,camera=null){const nextMask=cameraCutaway(camera?.position,hiddenMask),changed=nextMask!==hiddenMask;if(changed){hiddenMask=nextMask;for(const o of occluders)o.mesh.visible=!(o.mask&hiddenMask)}mood+=(crowdMood(m)-mood)*Math.min(1,dt*3);if(changed||elapsed-last>=1/detail.rate){last=elapsed;crowdUpdate(elapsed,mood);led.offset.x=(elapsed*.055)%1;for(const f of flags){const a=f.mesh.geometry.attributes.position;for(let i=0;i<a.count;i++){const x=f.base[i*3];a.setZ(i,Math.sin(elapsed*3+x*9)*.055*Math.max(0,x/f.mesh.geometry.parameters.width+.5))}a.needsUpdate=true}}}
  return {stadium:chosen.stadium,time:chosen.time,capacity:s.capacity,spectatorCount:spectators.length,body,heads,standGroups,flags,boards,sun,occluders,update};
 }

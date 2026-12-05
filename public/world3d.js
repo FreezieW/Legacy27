@@ -69,9 +69,9 @@ export function createPlayers(T,world,cards=[],opponents=[]){
  const detail=new Set(['nose','ear','eye','brow','mouth','thumb','lace','stripe','collar']);
  for(const [k,[g,count,material]] of Object.entries(spec)){const b=new T.InstancedMesh(g,material||mat,count);b.instanceMatrix.setUsage(T.DynamicDrawUsage);b.castShadow=cfg.shadow>0&&['torso','head','thigh','calf','shoe'].includes(k);b.receiveShadow=cfg.shadow>0;b.frustumCulled=false;if(detail.has(k))b.visible=false;scene.add(b);batches[k]=b}
  const jersey=[0x2272bc,0xc43246],pants=[0x183e70,0x601f30],keepers=[0xd4ad36,0x4ea97d],sock=[0x286aaf,0xb52e40];
- const zero=new T.Matrix4().makeScale(0,0,0),batchList=Object.values(batches),detailKeys=[...detail];
+ const zero=new T.Matrix4().makeScale(0,0,0),batchList=Object.values(batches),detailKeys=[...detail],frustum=new T.Frustum(),projection=new T.Matrix4(),bounds=new T.Sphere(new T.Vector3(),3.4),minor=new Set(['sole','cuff','neck']);let compact=false,profile={playerDetail:true,minorDetails:true};
  function bone(parent,x,y,z){const o=new T.Bone();o.position.set(x,y,z);parent.add(o);return o}
- function part(r,k,index,parent,x,y,z,color,sx=1,sy=1,sz=1){const o=new T.Object3D();o.position.set(x,y,z);o.scale.set(sx,sy,sz);if(seg>=8||!detail.has(k))parent.add(o);batches[k].setColorAt(index,new T.Color(color));r.parts.push({k,index,o});return o}
+ function part(r,k,index,parent,x,y,z,color,sx=1,sy=1,sz=1){const o=new T.Object3D();o.position.set(x,y,z);o.scale.set(sx,sy,sz);if(seg>=8||!detail.has(k))parent.add(o);batches[k].setColorAt(index,new T.Color(color));r.parts.push({k,index,o,parent});return o}
  for(let i=0;i<22;i++){
   const t=+(i>=11),n=i%11,b=bodyProfile(t===0?cards[n]:opponents[n],i),root=new T.Group();/* Bone transforms are consumed by instanced batches, not rendered a second time through the scene graph. */root.scale.set(b.build*b.scale,b.scale,b.scale);
   const pelvis=bone(root,0,.92,0),spine=bone(pelvis,0,.28,0),head=bone(spine,0,.46,0),r={root,pelvis,spine,head,parts:[],legs:[],arms:[],body:b};roots.push(r);
@@ -90,11 +90,12 @@ export function createPlayers(T,world,cards=[],opponents=[]){
   }
   r.skeleton=new T.Skeleton([pelvis,spine,head,...r.legs.flatMap(l=>[l.hip,l.knee,l.ankle]),...r.arms.flatMap(a=>[a.shoulder,a.elbow,a.wrist])]);
  }
- for(const b of Object.values(batches))if(b.instanceColor)b.instanceColor.needsUpdate=true;
+ for(const r of roots)for(const part of r.parts){part.o.updateMatrix();part.o.matrixAutoUpdate=false}for(const b of batchList)if(b.instanceColor){b.instanceColor.needsUpdate=true;b.userData.sourceColors=b.instanceColor.array.slice();b.userData.slots=new Int16Array(b.count).fill(-1)}
+ function setRenderProfile(next){compact=true;profile=next;for(const r of roots)for(const part of r.parts){const allow=!(detail.has(part.k)&&(seg<8||!profile.playerDetail)||minor.has(part.k)&&!profile.minorDetails);if(allow&&!part.o.parent)part.parent.add(part.o);else if(!allow&&part.o.parent)part.o.removeFromParent()}}
  function update(states,sign,dt,reset=false,match=null,camera=null){
-  const m=match||{time:0,ball:{owner:null},players:states,phase:'play'};let anyDetail=false;
+  const m=match||{time:0,ball:{owner:null},players:states,phase:'play'};let anyDetail=false;const cull=compact&&camera?.projectionMatrix&&camera?.matrixWorldInverse;if(cull)frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));if(compact)for(const b of batchList){b.count=0;b.userData.colorDirty=false}
   for(const p of states){const r=roots[p.id],x=(p.x-52.5)*sign,z=(p.y-34)*sign;
-   const showDismissed=m.phase==='card'&&m.decision?.offender===p.id;if(p.body){r.body=p.body;r.root.scale.set(p.body.build*p.body.scale,p.body.scale,p.body.scale)}r.root.visible=!p.sentOff||showDismissed;if(!r.root.visible){if(!r.hidden||reset){for(const part of r.parts)batches[part.k].setMatrixAt(part.index,zero)}r.hidden=true;continue}r.hidden=false;const pose=poseFor(p,m);r.root.position.set(x,0,z);r.root.rotation.y=pose.heading+(sign<0?Math.PI:0);
+   const showDismissed=m.phase==='card'&&m.decision?.offender===p.id;if(p.body){r.body=p.body;r.root.scale.set(p.body.build*p.body.scale,p.body.scale,p.body.scale)}bounds.center.set(x,1,z);const onScreen=!cull||p.id===m.active||frustum.intersectsSphere(bounds);r.root.visible=(!p.sentOff||showDismissed)&&onScreen;if(!r.root.visible){if(!compact&&(!r.hidden||reset)){for(const part of r.parts)batches[part.k].setMatrixAt(part.index,zero)}r.hidden=true;continue}r.hidden=false;const pose=poseFor(p,m);r.root.position.set(x,0,z);r.root.rotation.y=pose.heading+(sign<0?Math.PI:0);
    r.pelvis.position.y=.92+pose.lift-pose.drop;r.pelvis.rotation.set(pose.lean,pose.twist,pose.roll);r.spine.rotation.set(-pose.lean*.27,pose.twist*.35,-pose.roll*.24);r.head.rotation.x=pose.neck;
    for(let j=0;j<2;j++){const leg=r.legs[j],arm=r.arms[j];leg.hip.rotation.set(pose.hip[j],0,pose.hipZ[j]);leg.knee.rotation.x=pose.knee[j];leg.ankle.rotation.x=pose.ankle[j];arm.shoulder.rotation.set(pose.arm[j],0,pose.armZ[j]);arm.elbow.rotation.x=pose.elbow[j]}
    // Contact-frame IK: solve a two-bone sagittal leg pose against the recorded ball position.
@@ -104,11 +105,11 @@ export function createPlayers(T,world,cards=[],opponents=[]){
     const leg=r.legs[ev.foot===-1?0:1];leg.hip.rotation.x=leg.hip.rotation.x*(1-blend)+(-theta-bend*.5)*blend;leg.knee.rotation.x=leg.knee.rotation.x*(1-blend)+bend*blend;leg.ankle.rotation.x=-(leg.hip.rotation.x+leg.knee.rotation.x)*.5;
    }
    r.root.updateMatrixWorld(true);
-   const distance=camera?Math.hypot(camera.position.x-x,camera.position.y-1,camera.position.z-z):0,showDetail=seg>=8&&(distance<(seg>=14?48:32)||m.phase==='celebration'&&m.goal?.scorer===p.id);
-   anyDetail||=showDetail;for(const part of r.parts){const isDetail=detail.has(part.k);if(isDetail&&!showDetail){if(r.detailVisible!==false||reset)batches[part.k].setMatrixAt(part.index,zero);continue}batches[part.k].setMatrixAt(part.index,part.o.matrixWorld)}r.detailVisible=showDetail
-  }for(const key of detailKeys)batches[key].visible=anyDetail;for(const b of batchList)if(b.visible)b.instanceMatrix.needsUpdate=true;
+   const distance=camera?Math.hypot(camera.position.x-x,camera.position.y-1,camera.position.z-z):0,showDetail=seg>=8&&(!compact||profile.playerDetail)&&(distance<(seg>=14?48:32)||m.phase==='celebration'&&m.goal?.scorer===p.id);
+   anyDetail||=showDetail;for(const part of r.parts){const isDetail=detail.has(part.k);if(compact){if(!part.o.parent||isDetail&&!showDetail||part.k==='glove'&&p.n!==0)continue;const b=batches[part.k],slot=b.count++;b.setMatrixAt(slot,part.o.matrixWorld);const u=b.userData;if(u.slots[slot]!==part.index){u.slots[slot]=part.index;const from=part.index*3,to=slot*3;for(let i=0;i<3;i++)b.instanceColor.array[to+i]=u.sourceColors[from+i];u.colorDirty=true}continue}if(isDetail&&!showDetail){if(r.detailVisible!==false||reset)batches[part.k].setMatrixAt(part.index,zero);continue}batches[part.k].setMatrixAt(part.index,part.o.matrixWorld)}r.detailVisible=showDetail
+  }if(compact){for(const b of batchList){b.visible=b.count>0;if(b.visible){b.instanceMatrix.clearUpdateRanges?.();b.instanceMatrix.addUpdateRange?.(0,b.count*16);b.instanceMatrix.needsUpdate=true;if(b.userData.colorDirty){b.instanceColor.clearUpdateRanges?.();b.instanceColor.addUpdateRange?.(0,b.count*3);b.instanceColor.needsUpdate=true}}}}else{for(const key of detailKeys)batches[key].visible=anyDetail;for(const b of batchList)if(b.visible)b.instanceMatrix.needsUpdate=true;}
  }
- return {roots,batches,update};
+ return {roots,batches,update,setRenderProfile};
 }
 
 // Shared teardown also works without a WebGL context (automated lifecycle checks).

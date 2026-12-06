@@ -28,7 +28,7 @@
   const incoming=S.friends.filter(f=>f.state==='pending'&&f.requester!==S.id).length+S.invites.filter(i=>i.recipient===S.id).length;
   $('v40-badge').textContent=incoming?String(incoming):'';
   const invite=S.invites.find(i=>i.recipient===S.id);
-  $('v40-alert').hidden=!invite||!!S.match;
+  $('v40-alert').hidden=!invite||!!S.match||!!window.LegacyV40Local?.inMatch();
   $('v40-alert').textContent=invite?'Spieleinladung von '+invite.sender_name+' – öffnen':'';
   for(const node of root.querySelectorAll('[data-v40-live]')){const f=S.friends.find(x=>x.id===node.dataset.v40Live);node.className='v40-live '+statusClass(f?.live);node.textContent=showStatus(f?.live);}
  }
@@ -173,13 +173,13 @@
  window.addEventListener('keyup',e=>{const m=S.match;if(!m)return;m.keys.delete(e.code);keyboardMove(m);if(e.code==='KeyL'&&m.shotStart!==null){action('shoot',clamp((performance.now()-m.shotStart)/1100,.16,1));m.shotStart=null;$('v40-power').classList.add('hidden');}},true);
  window.addEventListener('blur',resetInputs);document.addEventListener('visibilitychange',()=>{if(document.hidden)resetInputs();});
  function showResult(data){
-  const m=S.match;if(!m)return;m.ended=true;m.scene?.stop();resetInputs();
+  const m=S.match;if(!m||m.ended)return;m.ended=true;m.scene?.stop();resetInputs();
   const end=document.createElement('div');end.className='v40-result';end.innerHTML=`<section class="v40-card"><small>LEGACY 27 · ONLINE</small><h1>${data.abandon?'MATCH ABGEBROCHEN':'ABPFIFF'}</h1><div class="v40-big">${esc((data.score||m.scene?.score||[0,0]).join(' : '))}</div>${data.shootout?'<p>Elfmeterschießen: '+esc(data.shootout.join(':'))+'</p>':''}<p>${data.abandon?'Keine kompetitive Wertung.':'Ergebnis serverseitig verarbeitet.'}</p><button class="v40-btn primary" id="v40-return">ZUM MENÜ</button></section>`;$('v40-match').append(end);$('v40-return').onclick=()=>{stopMatch();open(m.room.mode==='rivals'?'rivals':m.room.mode==='friendly'?'connect':'champions');};
  }
  function stopMatch(){S.match?.scene?.stop();S.match=null;$('v40-match')?.remove();document.body.style.overflow='';$('v40-connect').hidden=false;refreshPresence();}
  window.LegacyV40={open,busy:()=>!!S.match||S.queue||S.preparing||S.claiming||S.invites.some(i=>i.sender===S.id)};
  setInterval(()=>{if(S.connected){const activity=window.LegacyV40Local?.activity();if(activity){send({type:'activity',activity:{...activity,mode:activity.mode==='friendly'?'offlineFriendly':activity.mode}});}else send({type:'activity',activity:null});}},3000);
  setInterval(()=>{if(S.match&&!S.match.ended)sendMove();},80);
- setInterval(()=>{updateCountdowns();const offline=window.LegacyV40Local?.inMatch();$('v40-connect').hidden=!!S.match||!!offline;if(S.open&&S.dash&&!S.queue&&!S.preparing&&!S.claiming&&Date.now()>=S.dash.period.nextReset){send({type:'dashboard'});S.dash=null;}},1000);
+ setInterval(()=>{updateCountdowns();const prev=S.invites.length;S.invites=S.invites.filter(i=>Date.parse(i.expires_at)>Date.now());if(prev!==S.invites.length){refreshPresence();if(S.open&&S.tab==='connect'&&!S.queue&&!S.preparing)render();}const offline=window.LegacyV40Local?.inMatch();$('v40-connect').hidden=!!S.match||!!offline;if(S.open&&S.dash&&!S.queue&&!S.preparing&&!S.claiming&&Date.now()>=S.dash.period.nextReset){send({type:'dashboard'});S.dash=null;}},1000);
  connect();
 })();

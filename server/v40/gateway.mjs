@@ -55,8 +55,8 @@ export class CompetitiveGateway{
   if(m.type==='forfeit'){
    const r=this.rooms.get(this.registry.byAccount.get(c.id));if(r&&!r.finishing)this.finish(r,{forfeit:c.id});return;
   }
-  if(c.busy){this.fail(c,Error('Previous request still processing'));return;}
-  c.busy=true;void this.command(c,m).catch(e=>{this.log('v40_command_error',{type:m.type,code:e.code||'rejected'});this.fail(c,e.code?Error('Operation failed'):e);}).finally(()=>{c.busy=false;});
+  if(c.busy){if(m.type==='queue'&&!this.registry.queue.has(c.id))this.send(c,{type:'queue',active:false});this.fail(c,Error('Previous request still processing'));return;}
+  c.busy=true;void this.command(c,m).catch(e=>{this.log('v40_command_error',{type:m.type,code:e.code||'rejected'});if(m.type==='queue'&&!this.registry.queue.has(c.id))this.send(c,{type:'queue',active:false});this.fail(c,e.code?Error('Operation failed'):e);}).finally(()=>{c.busy=false;});
  }
  async command(c,m){
   switch(m.type){

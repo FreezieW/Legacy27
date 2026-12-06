@@ -14,7 +14,7 @@ assert.throws(()=>economy.command(club,'objective',{id:'firstMatch'}));
 const prepared={...club,matches:1};
 const claim=economy.command(prepared,'objective',{id:'firstMatch'});assert.equal(claim.state.coins,2750);assert.throws(()=>economy.command(claim.state,'objective',{id:'firstMatch'}));
 const withProgress={...club,seasonBeta:{...club.seasonBeta,xp:360}};
-const season=economy.command(withProgress,'season-level',{level:1});assert.equal(season.state.coins,2800);
+assert.throws(()=>economy.command(withProgress,'season-level',{level:1}),/Invalid economy action/);assert.equal(withProgress.seasonBeta.xp,360);
 const sb=economy.command(club,'sb-setup',{},new Set()).state;assert.equal(sb.squadBattles.opponents.length,4);assert.equal(new Date(sb.squadBattles.week).getUTCDay(),1);
 const squad=economy.matchOptions(sb,{mode:'squad',club:sb.squadBattles.opponents[0]},new Set());assert.equal(squad.options.home.length,11);assert.equal(squad.options.away.length,11);assert(squad.battle.club);
 const sbResult=economy.settleVerified(sb,{mode:'squad',result:{score:[2,1]},battle:squad.battle},new Set());assert(sbResult.state.squadBattles.played.includes(squad.battle.club));assert(sbResult.state.squadBattles.points>0);

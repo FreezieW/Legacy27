@@ -69,7 +69,7 @@ try{
  const e=await m.list(seller,randomUUID(),cards[2].id,start,buyPrice,1);await pool.query("UPDATE legacy_v42_auctions SET ends_at=clock_timestamp()-interval '1 second' WHERE id=$1",[e.id]);
  assert.equal(await m.expireBatch(),1);assert((await m.inventory(seller)).cards.some(x=>x.id===cards[2].id));await m.hide(seller,randomUUID(),e.id);assert(!(await m.transferList(seller)).some(x=>x.id===e.id));
  const relist=await m.list(seller,randomUUID(),cards[2].id,start,buyPrice,72);await m.cancel(seller,randomUUID(),relist.id);assert((await m.inventory(seller)).cards.some(x=>x.id===cards[2].id));
- const offline=await m.offlineSearch(winner);assert.equal(offline.count,20);const again=await m.offlineSearch(winner);assert.deepEqual(again,offline);
+ const offline=await m.offlineSearch(winner);assert.equal(offline.count,20);const again=await m.offlineSearch(winner);assert.deepEqual(again,offline);assert.equal(offline.nextRotationAt,(offline.cycle+1)*300000);const nextOffers=m.offlineOffers(winner,offline.cycle+1);assert.equal(nextOffers.length,20);assert.equal(new Set(nextOffers.map(x=>x.playerId)).size,20);assert.notDeepEqual(nextOffers.map(x=>x.playerId),m.offlineOffers(winner,offline.cycle).map(x=>x.playerId));
  const item=offline.rows[0],balance=(await get(winner)).coins,op=randomUUID();
  const receipt=await m.offlineBuy(winner,op,offline.cycle,item.playerId);assert.equal(receipt.price,item.buyPrice);assert.equal((await get(winner)).coins,balance-item.buyPrice);assert.deepEqual(await m.offlineBuy(winner,op,offline.cycle,item.playerId),receipt);
  await assert.rejects(()=>m.offlineBuy(winner,randomUUID(),offline.cycle,item.playerId));assert((await m.offlineSearch(winner)).rows.find(x=>x.playerId===item.playerId).bought);

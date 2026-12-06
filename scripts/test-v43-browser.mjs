@@ -1,0 +1,60 @@
+// Browser acceptance in the existing isolated CI application, never against live user accounts.
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+export async function testHotfixBrowser({base,seller,buyer,expectedPrice}){
+ const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+ const errors=[];
+ async function pageFor(account,viewport){
+  const context=await browser.newContext({viewport});
+  const sep=account.cookie.indexOf('=');
+  await context.addCookies([{name:account.cookie.slice(0,sep),value:account.cookie.slice(sep+1),url:base}]);
+  const page=await context.newPage();page.on('pageerror',e=>errors.push(String(e.message).slice(0,200)));
+  await page.goto(base+'/game',{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>!!window.LegacyV42&&!!window.LegacyV42Host);
+  return {page,context};
+ }
+ const market=page=>page.locator('[data-page="transfers"]').first().click();
+ const action=(page,id)=>page.locator('[data-action42="'+id+'"]').first().click();
+ async function cards(page,count){
+  await page.waitForFunction(n=>document.querySelectorAll('.m42-strip .player-card').length===n,count);
+  const data=await page.locator('.m42-strip .player-card').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect(),s=getComputedStyle(n),parent=n.closest('.m42-card');return {w:r.width,h:r.height,display:s.display,visibility:s.visibility,opacity:s.opacity,ratio:r.width/r.height,rating:n.querySelector('.card-rating')?.textContent,name:n.querySelector('.card-name')?.textContent,pos:n.querySelector('.card-pos')?.textContent,flag:!!n.querySelector('.card-flag'),portrait:!!n.querySelector('.card-avatar img,.avatar-figure'),stats:n.querySelectorAll('.card-stats span').length,club:parent?.querySelector('.m42-card-meta')?.textContent};}));
+  assert.equal(data.length,count);for(const d of data){assert(d.w>=120&&d.h>=160,JSON.stringify(d));assert(d.display!=='none'&&d.visibility==='visible'&&Number(d.opacity)>0);assert(d.ratio>.70&&d.ratio<.78);assert(d.rating&&d.name&&d.pos&&d.flag&&d.portrait&&d.stats===6&&d.club);}
+  assert.equal(await page.locator('#legacy-server-bar').count(),0);
+ }
+ try{
+  for(const viewport of [{width:390,height:844},{width:820,height:1180},{width:1440,height:900}]){
+   const {page,context}=await pageFor(buyer,viewport);
+   let requests=0;
+   // Shorten the first displayed deadline only; the server's real five-minute cycle is unchanged.
+   await page.route('**/api/v42/offline?*',async route=>{
+    const response=await route.fetch(),data=await response.json();requests++;
+    if(requests===1)data.nextRotationAt=data.serverNow+1500;
+    await route.fulfill({response,json:data});
+   });
+   await market(page);await action(page,'offline-home');await cards(page,20);
+   assert.equal(await page.locator('[data-filter42]').count(),0);assert.equal(await page.locator('[data-action42="refresh"]').count(),0);
+   assert.equal(await page.locator('[data-rotation42]').count(),1);assert.equal(await page.locator('[data-action42="offline-buy"]').count(),1);
+   await page.waitForFunction(()=>document.querySelector('[data-rotation42]')?.textContent!=='00:00'&&document.querySelector('[data-rotation42]')?.textContent!=='00:01'&&document.querySelector('[data-rotation42]')?.textContent!=='00:02',null,{timeout:12000});
+   assert(requests>=2,'automatic boundary refresh');
+   await action(page,'select:1');assert.equal(await page.locator('[data-action42="select:1"]').getAttribute('aria-selected'),'true');
+   await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.LegacyV42);
+   await market(page);await action(page,'offline-home');await cards(page,20);
+   await action(page,'home');await action(page,'online-home');await action(page,'filters');assert.equal(await page.locator('[data-filter42]').count(),13);await action(page,'search');await cards(page,1);
+   assert((await page.locator('.m42-info').innerText()).includes(Number(expectedPrice).toLocaleString('de-DE')));
+   await action(page,'candidates');await cards(page,1);
+   await action(page,'home');await action(page,'back');
+   await page.locator('.v36-totw[data-page="news"]').click();await page.locator('[data-news-open="V43.1"]').first().waitFor();await page.locator('[data-news-open="V42"]').first().waitFor();
+   await page.locator('[data-news-open="V43.1"]').first().click();assert((await page.locator('.v37-news-article').innerText()).includes('TRANSFER MARKET & UI HOTFIX'));
+   await page.locator('.v37-news-body [data-page="home"]').click();await page.locator('.v36-home-foot [data-page="settings"]').click();await page.locator('[data-account-logout]').waitFor();
+   await page.locator('[data-setting="volume"]').selectOption('false');await page.waitForResponse(r=>r.url().endsWith('/api/save')&&r.status()===200,{timeout:15000});
+   await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.LegacyV42);await page.locator('.v36-home-foot [data-page="settings"]').click();assert.equal(await page.locator('[data-setting="volume"]').inputValue(),'false');
+   // Restore test account setting before the next viewport and verify logout.
+   await page.locator('[data-setting="volume"]').selectOption('true');await page.waitForResponse(r=>r.url().endsWith('/api/save')&&r.status()===200,{timeout:15000});
+   if(viewport.width===1440){await page.locator('[data-account-logout]').click();await page.waitForURL(base+'/');}
+   await context.close();console.log('V43.1 browser viewport passed '+viewport.width+'x'+viewport.height);
+  }
+  const {page,context}=await pageFor(seller,{width:1280,height:800});await market(page);await action(page,'online-home');await action(page,'transfers');await cards(page,1);await context.close();
+  assert.deepEqual(errors,[],'browser page errors');
+  console.log('V43.1 Chromium browser acceptance passed: card geometry, market navigation, rotation refresh, news, auto-save, reload, logout, candidates and transfer list');
+ }finally{await browser.close();}
+}

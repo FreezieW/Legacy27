@@ -72,6 +72,7 @@ try{
  await req(a,'quicksell',{id:card.id},409);
  const found=await req(b,'search?playerId='+encodeURIComponent(star.id));assert.equal(found.count,1);
  await req(b,'bid',{id:listing.id,amount:startPrice});assert.equal((await req(b,'candidates')).rows[0].own_status,'highest');
+ if(!deploy&&process.env.V43_BROWSER_TEST==='1'){step('V43.1 real Chromium UI acceptance');const {testHotfixBrowser}=await import('./test-v43-browser.mjs');await testHotfixBrowser({base,seller:a,buyer:b,expectedPrice:buyPrice});}
  const bBefore=await req(b,'club'),sBefore=await req(a,'club');const [p,q]=await Promise.all([req(b,'buy',{id:listing.id}).then(x=>[200,x]).catch(()=>[409]),req(b,'buy',{id:listing.id}).then(x=>[200,x]).catch(()=>[409])]);assert.equal([p,q].filter(x=>x[0]===200).length,1);
  av=await req(a,'club');bv=await req(b,'club');assert.equal(av.state.coins,sBefore.state.coins+Math.floor(buyPrice*.95));assert.equal(bv.state.coins,bBefore.state.coins+startPrice-buyPrice);assert(bv.state.cards.some(c=>c.instanceId===card.instanceId));assert(!av.state.cards.some(c=>c.id===card.id));
  step('real match ticket and deterministic full match reward');

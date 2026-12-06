@@ -111,7 +111,7 @@
   else $('v40-content').innerHTML=S.tab==='rivals'?rivals():S.tab==='champions'?champions():social();
   notice(S.notice);updateCountdowns();
  }
- function updateCountdowns(){for(const el of root.querySelectorAll('[data-deadline]')){const left=Math.max(0,Math.floor((Number(el.dataset.deadline)-(Date.now()+(S.serverOffset??0)))/1000));const d=Math.floor(left/86400),h=Math.floor(left/3600)%24,m=Math.floor(left/60)%60,s=left%60;el.textContent=(d?d+' T ':'')+String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');}}
+ function updateCountdowns(){for(const el of root.querySelectorAll('[data-deadline]')){if(S.serverOffset===null){el.textContent='—';continue;}const left=Math.max(0,Math.floor((Number(el.dataset.deadline)-(Date.now()+S.serverOffset))/1000));const d=Math.floor(left/86400),h=Math.floor(left/3600)%24,m=Math.floor(left/60)%60,s=left%60;el.textContent=(d?d+' T ':'')+String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');}}
  let preparation=0;
  async function prepare(action){
   if(window.LegacyV40Local?.inMatch())return notice('Beende zuerst dein Offline-Match.');
@@ -142,6 +142,7 @@
   if(a==='claim'){void prepare(revision=>{S.claiming=send({type:'claim',kind:b.dataset.kind,period:b.dataset.period,revision});notice('Belohnung wird auf dem Server verbucht …');render();});}
  });
  document.addEventListener('click',e=>{const b=e.target.closest?.('[data-match="v40-rivals"],[data-match="v40-champions"]');if(!b)return;e.preventDefault();e.stopImmediatePropagation();open(b.dataset.match==='v40-champions'?'champions':'rivals');},true);
+ document.addEventListener('keydown',e=>{const b=e.target.closest?.('[data-match="v40-rivals"],[data-match="v40-champions"]');if(b&&['Enter',' '].includes(e.key)){e.preventDefault();e.stopImmediatePropagation();open(b.dataset.match==='v40-champions'?'champions':'rivals');}},true);
  function resetInputs(){S.match?.replica?.reset();}
  function startMatch(room){
   if(S.match?.room.id===room.id){S.match.room=room;S.match.replica?.connection(true);return;}

@@ -16,7 +16,7 @@ function create(online,pac=85,dri=80,sho=84){
 }
 function setup(g,side=0,x=-28,z=0){
  const i=side*11+9,p=g.players[i],dir=side?-1:1;
- g.restart=null;g.goalFlow=null;g.paused=false;g.active=i;if(g.controllers)g.controllers[side].active=i;
+ g.restart=null;g.goalFlow=null;g.paused=false;if(g.controllers)g.controllers[side].active=i;else g.active=i;
  for(let j=0;j<22;j++){let q=g.players[j];q.x=j<11?-48:48;q.z=(j%11-5)*2+17;q.vx=q.vz=0;}
  Object.assign(p,{x:dir*x,z,face:dir*Math.PI/2,stamina:1,v41Touch:0,v41Sprint:false});
  Object.assign(g.ball,{owner:i,from:i,x:p.x,z:p.z,y:.23,lock:0,vx:0,vy:0,vz:0,spin:0,v41Loose:null,v41Flight:null,shotPhysics:null,passTravel:null,passTarget:null,passFromTeam:null});g.lastTouchPlayer=i;g.lastTouchTeam=side;

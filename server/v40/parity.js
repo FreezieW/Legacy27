@@ -57,7 +57,7 @@ function createReplica(game,room,send,ui){
   el.appendChild(header);
   const titleEl=document.createElement('div');titleEl.className='mh-title';const strong=document.createElement('strong');strong.textContent=title;titleEl.appendChild(strong);el.appendChild(titleEl);
   const content=document.createElement('div');content.className='mh-content';
-  const desc=document.createElement('p');desc.className='muted';desc.textContent=end?(data.abandon?'Keine kompetitive Wertung.':'Ergebnis serverseitig verarbeitet.')+(data.shootout?' · Elfmeterschießen: '+data.shootout.join(':'):''):half?'Die zweite Hälfte beginnt für beide Spieler synchron.':'Das Online-Match läuft weiter. Du kannst es fortsetzen oder aufgeben.';content.appendChild(desc);
+  const desc=document.createElement('p');desc.className='muted';desc.textContent=end?(data.abandon?'Keine kompetitive Wertung.':'Ergebnis serverseitig verarbeitet.')+(data.shootout?' · Elfmeterschießen: '+data.shootout.join(':'):''):half?'Die zweite Hälfte beginnt für beide Spieler synchron.':'Das Online-Match läuft weiter. Du kannst es fortsetzen oder aufgeben.';content.appendChild(desc);if(end&&data.rewards?.[side]){const r=data.rewards[side],p=document.createElement('p');p.className='muted';p.textContent='Grundbelohnung '+r.base+' · Torbonus '+r.goalBonus+' · Gesamt '+r.total+' Coins'+(r.reason?' · '+r.reason:'');content.appendChild(p);}
   const actions=document.createElement('div');actions.className='mh-actions';
   const button=(label,fn)=>{const b=document.createElement('button');b.className='button-primary';b.textContent=label;b.onclick=fn;actions.appendChild(b);};
   if(end)button('ULTIMATE CLUB ›',()=>ui.returnMenu());

@@ -1,5 +1,6 @@
 import {randomUUID,createHash,createHmac} from 'node:crypto';
 import {quote,limits,quicksellValue,net,increment,validateOffer,cardKind,quality,eligible,assertLockedSave,matches} from './rules.mjs';
+import {availability} from './economy-config.mjs';
 import {assertRegistryOwnership,transferRegistry,retireRegistry,registerMint} from './ownership.mjs';
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const reject=m=>{throw Error(m);};
@@ -122,11 +123,11 @@ export class MarketStore{
   return {rows,count,page};
  }
  async hide(user,op,id){return this.operation(user,op,['hide',id],async c=>{const a=await this.auction(c,id);if(a.seller!==user||a.status==='active')reject('Cannot hide');await c.query('UPDATE legacy_v42_auctions SET seller_hidden=true WHERE id=$1',[id]);return {id,hidden:true};});}
- async quicksell(user,op,id){return this.operation(user,op,['quicksell',id],async c=>{const clubs=await this.clubs(c,[user]),s=clubs.get(user),card=owner(s,id);if(!card||card.tradeable!==true||s.squad.includes(id)||(await this.locked(c,user)).has(id))reject('Card unavailable');await retireRegistry(c,user,card);const price=quicksellValue(this.player(card.playerId),this.config);s.cards=s.cards.filter(x=>x.id!==id);coin(s,price);await this.persist(c,clubs);return {id,price};});}
+ async quicksell(user,op,id){return this.operation(user,op,['quicksell',id],async c=>{const clubs=await this.clubs(c,[user]),s=clubs.get(user),card=owner(s,id);if(!card||card.tradeable!==true||s.squad.includes(id)||(await this.locked(c,user)).has(id))reject('Card unavailable');await retireRegistry(c,user,card);const price=quicksellValue(this.player(card.playerId),this.config,card);s.cards=s.cards.filter(x=>x.id!==id);coin(s,price);await this.persist(c,clubs);return {id,price};});}
  async cycle(c){return n((await c.query('SELECT floor(extract(epoch from clock_timestamp())*1000/$1)::bigint AS cycle',[this.config.cycleMs])).rows[0].cycle);}
  offlineOffers(user,cycle){
   const hash=id=>createHmac('sha256',this.secret).update(user+'|'+cycle+'|'+id).digest('hex');
-  return [...this.catalog.byId.values()].filter(p=>p.rarity!=='pro').map(p=>({p,key:hash(p.id)})).sort((a,b)=>a.key.localeCompare(b.key)||a.p.id.localeCompare(b.p.id)).slice(0,this.config.offerCount).map(({p})=>({playerId:p.id,buyPrice:quote(p,this.config)}));
+  return [...this.catalog.byId.values()].filter(p=>availability(p).active&&availability(p).channels.includes('market')).map(p=>({p,key:hash(p.id)})).sort((a,b)=>a.key.localeCompare(b.key)||a.p.id.localeCompare(b.p.id)).slice(0,this.config.offerCount).map(({p})=>({playerId:p.id,buyPrice:quote(p,this.config)}));
  }
  async offlineSearch(user,f={},page=0,sort='price'){
   if(!Number.isSafeInteger(page)||page<0||page>10000)reject('Invalid page');

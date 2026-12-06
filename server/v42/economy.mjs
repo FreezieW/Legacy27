@@ -2,6 +2,8 @@
 // No arbitrary code, pack specification, score or balance from the browser is accepted.
 import {randomUUID,randomInt,createHash} from 'node:crypto';
 import {originalCatalog} from '../v40/roster.mjs';
+import {PACKS,availability,matchReward} from './economy-config.mjs';
+import {compilePackEngine} from './pack-engine.mjs';
 import {assertRegistryOwnership,registerMint,retireRegistry} from './ownership.mjs';
 const ORIGINAL_SHA='bd8bef011952cdfc348526d386e64e4a931fefbc6ef48ade444f72706bfdcf4e';
 const fail=m=>{throw Error(m);};
@@ -9,7 +11,7 @@ function section(source,a,b){const i=source.indexOf(a),j=source.indexOf(b,i+a.le
 const secureMath=Object.create(Math,{random:{value:()=>randomInt(0,2**48-1)/2**48}});
 export function compileLegacyEconomy(source){
  if(createHash('sha256').update(source).digest('hex')!==ORIGINAL_SHA)fail('Original economy verification failed');
- const catalog=originalCatalog(source),DATA=catalog.DATA;
+ const catalog=originalCatalog(source),DATA=catalog.DATA,packEngine=compilePackEngine(DATA.players);
  const chunks=[
   section(source,'function fresh(){','\nlet state;try'),
   section(source,'state.settings={...fresh().settings,...state.settings};','\nlet seasonTab='),
@@ -20,20 +22,20 @@ export function compileLegacyEconomy(source){
   section(source,'function sbData(club){','function sbRewardsHTML('),
   section(source,'const SBC32={','function sbcProgressCount('),
   section(source,'function sbc32Confirm(){','const packs=['),
-  section(source,'const packs=[','function packTheme('),
+  'const packs='+JSON.stringify(PACKS)+';',
   section(source,'function confirmSBC(){','\n // Original FUT 21-inspired tunnel walkout'),
   section(source,'function openPack(spec,earnedIndex=null){','function exportSave(){'),
   section(source,'function pickOppositionEleven(home,forcedClub=null){','function startMatch(mode,forcedClub=null){'),
-  section(source,'function finishMatch(result,mode){','function exitMatch(){')
+  section(source,'function finishMatch(result,mode){','function exitMatch(){').replace('(won?380:draw?220:130)+a*65','(verifiedMatch.reward??reward(result.score)).total')
  ];
- const program=new Function('DATA','Math','Date','initial','action','args','locked','verifiedMatch','mint','chemistryDetails','effectiveMatchPlayer',[
+ const program=new Function('DATA','Math','Date','initial','action','args','locked','verifiedMatch','mint','chemistryDetails','effectiveMatchPlayer','packEngine','reward',[
   'const state=initial||fresh(),number=n=>Number(n||0).toLocaleString("de-DE");let saves=0,message="",draw=null,sbcGroup="neymar",sbcSegment=0,sbcScreen="overview",sbcSelection=[],sbActiveBattle=null,lastBattleAward=null,matchSummary=null,matchCoinsAward=0,matchXPAward=0;',
   'const save=()=>saves++,render=()=>{},toast=x=>message=String(x),modal=()=>{},closeModal=()=>{},cardHTML=()=>"",showMatchHub=()=>{},playPackCinema=(spec,cards)=>draw={spec,cards};',
   'const pById=id=>DATA.byId.get(id)||null,cardById=id=>state.cards.find(c=>c.id===id),pForCard=id=>pById(cardById(id)?.playerId),squadPlayers=()=>state.squad.map(pForCard).filter(Boolean),makeOwned=(p,type=p.type||"common")=>mint(p,type);',
   ...chunks,
   'const invalid=()=>{throw Error("Invalid economy action")};',
   'if(action==="prepare"){if(!state.settings.cameraUpdate3){if(Number(state.settings.zoom)<=1.85)state.settings.zoom=2.05;state.settings.cameraUpdate3=true;}return {state};}',
-  'if(action==="pack"){const earned=args.earnedIndex;if(earned===null||earned===undefined){const spec=packs.find(p=>p.id===args.packId);if(!spec)invalid();openPack(spec);}else{if(!Number.isSafeInteger(earned)||earned<0||earned>=state.unopened.length)invalid();const p=state.unopened[earned];if(!p||!Number.isInteger(p.count)||p.count<1||p.count>3||!Number.isInteger(p.min)||p.min<60||p.min>99)invalid();openPack({...p,id:p.type,rarity:p.rarity||"gold"},earned);}}',
+  'if(action==="pack"){const earned=args.earnedIndex;let spec,drawn;if(earned===null||earned===undefined){spec=packs.find(p=>p.id===args.packId);if(!spec)invalid();if(state.coins<spec.cost)throw Error("Insufficient coins or invalid balance");drawn=packEngine.open(spec.id);state.coins-=spec.cost;}else{if(!Number.isSafeInteger(earned)||earned<0||earned>=state.unopened.length)invalid();const p=state.unopened[earned];if(!p||!Number.isInteger(p.count)||p.count<1||p.count>5||!Number.isInteger(p.min)||p.min<1||p.min>99)invalid();spec={...p,id:p.type||p.id,rarity:p.rarity||"gold"};drawn=packEngine.earned(spec);state.unopened.splice(earned,1);}const cards=drawn.map(({player,type})=>mint(player,type));state.cards.push(...cards);state.activity.packsOpened++;const qual=spec.rarity==="bronze"?"bronzePacks":spec.rarity==="silver"?"silverPacks":"goldPacks";state.activity[qual]=(state.activity[qual]||0)+1;save();playPackCinema(spec,cards);}',
   'else if(action==="objective"){if(typeof args.id!=="string")invalid();claim(args.id);}',
   'else if(action==="season-goal"){if(typeof args.id!=="string")invalid();seasonClaimGoal(args.id);}',
   'else if(action==="season-level"){if(!Number.isInteger(args.level))invalid();seasonClaimReward(args.level);}',
@@ -50,10 +52,10 @@ export function compileLegacyEconomy(source){
  function run(initial,action,args={},locked=new Set(),verifiedMatch=null){
   // The trusted original starter factory generates independent clubs. Existing data are cloned.
   const data=initial?DATA:{...DATA,starter:DATA.makeStarter(DATA.players)};
-  const mint=(p,type)=>{if(!DATA.byId.has(p.id))fail('Unknown catalog mint');const id=randomUUID();return {id,instanceId:id,playerId:p.id,type,tradeable:p.rarity!=='pro',games:0,goals:0,assists:0};};
-  return program(data,secureMath,Date,initial?structuredClone(initial):null,action,args,locked,verifiedMatch,mint,catalog.chemistry.chemistryDetails,catalog.chemistry.effectiveMatchPlayer);
+  const mint=(p,type)=>{if(!DATA.byId.has(p.id))fail('Unknown catalog mint');const id=randomUUID();return {id,instanceId:id,playerId:p.id,type,tradeable:availability(p).tradeable===true,games:0,goals:0,assists:0};};
+  return program(data,secureMath,Date,initial?structuredClone(initial):null,action,args,locked,verifiedMatch,mint,catalog.chemistry.chemistryDetails,catalog.chemistry.effectiveMatchPlayer,packEngine,matchReward);
  }
- return {catalog:DATA,prepare:state=>run(state,'prepare').state,command:(state,action,args,locked)=>{if(action==='verified-match'||action==='match-options'||action==='prepare')fail('Internal economy action');return run(state,action,args,locked);},matchOptions:(state,args,locked)=>run(state,'match-options',args,locked),settleVerified:(state,verifiedMatch,locked)=>run(state,'verified-match',{},locked,verifiedMatch)};
+ return {catalog:DATA,packEngine,packOdds:()=>packEngine.publicOdds(),prepare:state=>run(state,'prepare').state,command:(state,action,args,locked)=>{if(action==='verified-match'||action==='match-options'||action==='prepare')fail('Internal economy action');return run(state,action,args,locked);},matchOptions:(state,args,locked)=>run(state,'match-options',args,locked),settleVerified:(state,verifiedMatch,locked)=>run(state,'verified-match',{},locked,verifiedMatch)};
 }
 export async function persistEconomyDelta(c,user,before,after,locked){
  const old=new Map(before.cards.map(x=>[x.id,x])),next=new Map(after.cards.map(x=>[x.id,x]));

@@ -5,9 +5,9 @@ import {CompetitiveGateway} from './gateway.mjs';
 import {compileOnlineEngine} from './authority.mjs';
 import {originalCatalog} from './roster.mjs';
 
-export function installCompetitive({server,pool,tx,ready,authenticate,sameOrigin,original,log,minutes=2,releaseAllowed=()=>true,customization=null}){
+export function installCompetitive({server,pool,tx,ready,authenticate,sameOrigin,original,log,minutes=2,releaseAllowed=()=>true,customization=null,economyRewards=false}){
  const config=JSON.parse(readFileSync(new URL('./config.json',import.meta.url),'utf8'));
- const store=new CompetitiveStore({pool,tx,config}),catalog=originalCatalog(original),make=compileOnlineEngine(original);
+ const store=new CompetitiveStore({pool,tx,config,economyRewards}),catalog=originalCatalog(original),make=compileOnlineEngine(original);
  const gateway=new CompetitiveGateway({store,make,catalog,config,log,minutes,customization});
  const wss=new WebSocketServer({noServer:true,maxPayload:16384,perMessageDeflate:false,clientTracking:false});
  let initialized=false,init;

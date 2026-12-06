@@ -4,6 +4,8 @@ import {MarketStore} from './store.mjs';
 import {compileLegacyEconomy,persistEconomyDelta} from './economy.mjs';
 import {initializeInventory,assertEconomySnapshot} from './ownership.mjs';
 import {MAX_EVENTS,MAX_TICKS} from './trace.mjs';
+import {matchReward} from './economy-config.mjs';
+import {friendlyEligible,noReward} from './friendly-rewards.mjs';
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const fail=m=>{throw Error(m);};
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -94,13 +96,14 @@ export class MarketHost extends MarketStore{
    const clubs=await this.clubs(c,[user]),before=clubs.get(user),locked=await this.locked(c,user);
    // Original result formula, with the result supplied only by the headless verifier.
    const input={...before,squad:row.squad};
-   const r=this.economy.settleVerified(input,{mode:row.mode,result:proof.result,battle:row.battle},locked);
+   const reward=row.mode==='friendly'&&!await friendlyEligible(c,user,id)?noReward('Tageslimit Freundschaftsspiele erreicht'):matchReward(proof.result.score);
+   const r=this.economy.settleVerified(input,{mode:row.mode,result:proof.result,battle:row.battle,reward},locked);
    r.state.squad=before.squad;
    for(const id of proof.scorers){const card=r.state.cards.find(x=>x.playerId===id);if(card&&!locked.has(card.id))card.goals=(card.goals||0)+1;}
    // Original match games increments must not modify a newly listed card.
    for(const card of r.state.cards)if(locked.has(card.id)){const old=before.cards.find(x=>x.id===card.id);Object.assign(card,old);}
    await persistEconomyDelta(c,user,before,r.state,locked);clubs.set(user,r.state);await this.persist(c,clubs);
-   const receipt={score:proof.result.score,coinsAward:r.coinsAward,xpAward:r.xpAward,matchAward:r.matchAward};
+   const receipt={score:proof.result.score,reward,coinsAward:r.coinsAward,xpAward:r.xpAward,matchAward:r.matchAward};
    await c.query("UPDATE legacy_v42_match_proofs SET status='finished',receipt=$2::jsonb WHERE id=$1",[id,JSON.stringify(receipt)]);return receipt;
   });
  }

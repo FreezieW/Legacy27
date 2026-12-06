@@ -1,3 +1,4 @@
+import {quickValue} from './economy-config.mjs';
 export function cardKind(p){
  const key=String(p.rarity||'').toLowerCase(),type=String(p.type||'').toLowerCase();
  if(key==='icon'||type==='icon')return 'icon';
@@ -25,7 +26,8 @@ export function quote(p,c){
  return Math.min(c.maxPrice,Math.max(lo,Math.round(value/50)*50));
 }
 export function limits(p,c){const v=quote(p,c);return {min:Math.max(c.minimumPrice,Math.floor(v*c.onlineLowFactor/50)*50),max:Math.min(c.maxPrice,Math.ceil(v*c.onlineHighFactor/50)*50)};}
-export function quicksellValue(p,c){return Math.max(0,Math.min(Math.floor((Number(p.price)||0)*.35),Math.floor(limits(p,c).min*.5)));}
+export function legacyHeroQuicksell(p,c){return Math.max(0,Math.min(Math.floor((Number(p.price)||0)*.35),Math.floor(limits(p,c).min*.5)));}
+export function quicksellValue(p,c,card){return quickValue(p,c,card,legacyHeroQuicksell);}
 export function net(price,c){return Math.floor(price*(100-c.taxPercent)/100);}
 export function increment(price){return Math.max(50,Math.ceil(price*.01/50)*50);}
 export function validateOffer(p,start,buy,hours,c){

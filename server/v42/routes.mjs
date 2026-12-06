@@ -1,6 +1,6 @@
 // Market router adapter. Mount only after authoritative economy integration and release-gate checks.
 const idPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const errors=new Set(['Invalid operation','Operation ID reused','Operation cancelled','Club unavailable','Unknown card','Card unavailable, untradeable, in squad or already listed','Untradeable catalog card','Invalid offer price or duration','Invalid auction','Unknown auction','Auction unavailable','Invalid bid','Insufficient coins or invalid balance','Inventory integrity conflict','Cannot cancel','Cannot hide','Card unavailable','Offer expired','Unknown offline offer','Invalid page','Invalid filter','Invalid user','Listed card locked','Unverified card ownership','Invalid economy action','Internal economy action','Invalid match settings','Invalid match trace','Unknown match proof','Match proof expired or abandoned','Match verification busy; retry the saved trace','Match verification timed out; retry saved trace','Invalid match trace length or elapsed time','Match did not complete']);
+const errors=new Set(['Invalid operation','Operation ID reused','Operation cancelled','Club unavailable','Unknown card','Card unavailable, untradeable, in squad or already listed','Untradeable catalog card','Invalid offer price or duration','Invalid auction','Unknown auction','Auction unavailable','Invalid bid','Insufficient coins or invalid balance','Inventory integrity conflict','Cannot cancel','Cannot hide','Card unavailable','Offer expired','Unknown offline offer','Invalid page','Invalid filter','Invalid user','Listed card locked','Unverified card ownership','Invalid economy action','Pack unavailable: catalog conflicts','Internal economy action','Invalid match settings','Invalid match trace','Unknown match proof','Match proof expired or abandoned','Match verification busy; retry the saved trace','Match verification timed out; retry saved trace','Invalid match trace length or elapsed time','Match did not complete']);
 async function readJson(req,limit=16384){
  let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>limit)throw Error('Invalid operation');chunks.push(chunk);}
  try{return JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{throw Error('Invalid operation');}
@@ -30,6 +30,7 @@ export function createMarketRouter({store,authenticate,publicOrigin,log=()=>{}})
     else if(action==='offline')result=await store.offlineSearch(user,{},0,'price');
     else if(action==='inventory')result=await store.inventory(user);
     else if(action==='club')result=await store.clubView(user);
+    else if(action==='pack-odds')result=store.economy.packOdds();
     else if(action==='candidates'||action==='transfers'){const rows=action==='candidates'?await store.candidates(user,page):await store.transferList(user,page,params.category);result={rows,count:Number(rows[0]?.total||0),page};}
     else return send(res,404,{error:'Not found'});
    }else{
@@ -53,7 +54,7 @@ export function createMarketRouter({store,authenticate,publicOrigin,log=()=>{}})
    if(e?.code==='23505')return send(res,409,{error:'Offer already purchased or listed'});
    if(errors.has(e.message))return send(res,409,{error:e.message});
    // Route and error class only, no SQL parameters, user IDs, credentials or payloads.
-   const routeName=/^(search|offline|inventory|club|candidates|transfers|list|bid|buy|cancel|watch|hide|offline-buy|quicksell|economy|match-start|match-finish|reconcile)$/.test(action)?action:'unknown';
+   const routeName=/^(search|offline|inventory|club|pack-odds|candidates|transfers|list|bid|buy|cancel|watch|hide|offline-buy|quicksell|economy|match-start|match-finish|reconcile)$/.test(action)?action:'unknown';
    const kind=['ReferenceError','TypeError','RangeError','SyntaxError'].includes(e?.name)?e.name:'Error';
    const missing=kind==='ReferenceError'?String(e.message).match(/^([A-Za-z_$][\w$]{0,80}) is not defined$/)?.[1]:undefined;
    log('v42_market_error',{route:routeName,method:req.method,kind,code:/^[A-Z0-9_]{1,32}$/.test(String(e?.code||''))?String(e.code):'unknown',...(missing?{missing}:{})});

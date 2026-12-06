@@ -23,11 +23,11 @@ export function progressValue(t,m){
 function addXp(s,n){const before=s.xp;s.xp=Math.min(SEASON.maxXp,s.xp+n);return s.xp-before;}
 const row=(s,k)=>s.groups[k]??(s.groups[k]={counts:{},done:{},claims:{},groupDone:false,groupClaimed:false});
 export function recordMatch(s,m,now){
- if(!active(now)||!allowedModes.has(m.mode)||m.regular!==true||typeof m.id!=='string'||s.processed[m.id]||!['win','draw','loss'].includes(m.result)||!Number.isSafeInteger(m.goals)||m.goals<0||!Number.isSafeInteger(m.against)||m.against<0||!m.stats)return {xp:0,matchXp:0,completed:[]};
+ if(!active(now)||(Number.isFinite(m.startedAt)&&m.startedAt<start)||!allowedModes.has(m.mode)||m.regular!==true||typeof m.id!=='string'||s.processed[m.id]||!['win','draw','loss'].includes(m.result)||!Number.isSafeInteger(m.goals)||m.goals<0||!Number.isSafeInteger(m.against)||m.against<0||!m.stats)return {xp:0,matchXp:0,completed:[]};
  s.processed[m.id]=true;
  const before=s.xp,day=period('daily',now),used=s.matchXp[day]||0,grant=Math.min(SEASON.matchCap-used,50+(m.result==='win'?25:m.result==='draw'?10:0));s.matchXp[day]=used+grant;addXp(s,grant);const completed=[];
  for(const g of groups()){
-  if(!released(g,now))continue;
+  if(!released(g,now)||(Number.isFinite(m.startedAt)&&m.startedAt<Date.parse(g.release)))continue;
   const r=row(s,key(g,now));
   for(const t of g.tasks){if(r.done[t.id])continue;const n=progressValue(t,m);if(!Number.isSafeInteger(n)||n<0)continue;r.counts[t.id]=Math.min(t.target,(r.counts[t.id]||0)+n);if(r.counts[t.id]===t.target){r.done[t.id]=true;if(t.reward.xp)addXp(s,t.reward.xp);if(!t.reward.coins&&!t.reward.pack&&!t.reward.player)r.claims[t.id]=true;completed.push(g.title+': '+t.title);}}
   if(g.reward&&!r.groupDone&&g.tasks.every(t=>r.done[t.id])){r.groupDone=true;if(g.reward.xp)addXp(s,g.reward.xp);if(!g.reward.coins&&!g.reward.pack&&!g.reward.player)r.groupClaimed=true;completed.push(g.title+' abgeschlossen');}

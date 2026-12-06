@@ -53,7 +53,7 @@ try{
  await assert.rejects(()=>m.bid(buyer,randomUUID(),a.id,start-1));
  await assert.rejects(()=>m.bid(buyer,randomUUID(),a.id,buyPrice));
  await m.watch(other,randomUUID(),a.id,true);assert.equal((await m.candidates(other))[0].own_status,'watching');
- await m.bid(buyer,randomUUID(),a.id,start);assert.equal((await get(buyer)).coins,initial-start);
+ await m.bid(buyer,randomUUID(),a.id,start);const personal=(await m.search({},0,'price',buyer)).rows[0];assert.equal(personal.own_status,'highest');assert.equal(Number(personal.last_bid),start);assert(!Object.hasOwn(personal,'seller'));assert.equal((await m.search({playerId:cards[0].playerId},0,'price',seller)).rows[0].own,true);assert.equal((await get(buyer)).coins,initial-start);
  const bids=await Promise.allSettled([m.bid(other,randomUUID(),a.id,start+500),m.bid(other,randomUUID(),a.id,start+500)]);
  assert.equal(bids.filter(x=>x.status==='fulfilled').length,1);assert.equal((await get(buyer)).coins,initial);assert.equal((await get(other)).coins,initial-start-500);
  assert.equal((await m.candidates(buyer))[0].own_status,'outbid');await assert.rejects(()=>m.cancel(seller,randomUUID(),a.id));
@@ -61,7 +61,7 @@ try{
  assert.equal(buys.filter(x=>x.status==='fulfilled').length,1);const winner=buys[0].status==='fulfilled'?buyer:other,loser=winner===buyer?other:buyer;
  assert.equal((await get(winner)).coins,initial-buyPrice);assert.equal((await get(loser)).coins,initial);
  assert.equal((await get(seller)).coins,initial+net(buyPrice,config));assert(!(await get(seller)).cards.some(x=>x.instanceId===cards[0].instanceId));assert.equal((await get(winner)).cards.filter(x=>x.instanceId===cards[0].instanceId).length,1);assert.equal((await pool.query('SELECT owner_id FROM legacy_v42_instances WHERE instance_id=$1',[cards[0].instanceId])).rows[0].owner_id,winner);
- assert.equal((await m.candidates(winner))[0].own_status,'won');assert.equal((await m.transferList(seller))[0].status,'sold');
+ assert.equal((await m.candidates(winner))[0].own_status,'won');assert.equal((await m.transferList(seller,0,'sold'))[0].status,'sold');assert.equal((await m.transferList(seller,0,'active')).length,0);
  const b=await m.list(seller,randomUUID(),cards[1].id,start,buyPrice,1);await m.bid(loser,randomUUID(),b.id,start);
  await pool.query("UPDATE legacy_v42_auctions SET ends_at=clock_timestamp()-interval '1 second' WHERE id=$1",[b.id]);
  await assert.rejects(()=>m.bid(winner,randomUUID(),b.id,start+500));

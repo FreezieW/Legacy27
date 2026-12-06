@@ -42,7 +42,7 @@ m.input(0,input);assert.equal(game.controllers[0].stick.x,1.55);assert.equal(gam
 const move=P.controls({stick:{x:1.5,z:-.4},keys:{KeyA:true,KeyW:true},sprint:true,secondDefender:true,shotCharging:.6},1);
 assert.deepEqual(move,{type:'controls',x:-1.5,z:.4,keys:10,sprint:true,second:true,charge:.6});
 m.input(1,move);assert(game.controllers[1].keys.ArrowRight&&game.controllers[1].keys.ArrowDown&&game.controllers[1].secondDefender);
-m.input(0,{type:'action',action:'pass',power:.5});assert(!game.restart);
+m.input(0,{type:'action',action:'pass',power:.5});assert(game.restart&&game.v440Intro);for(let n=0;n<156;n++)m.tick();assert(!game.v440Intro&&game.seconds===0);m.input(0,{type:'action',action:'pass',power:.5});assert(!game.restart);
 m.input(0,{type:'action',action:'second',power:.5});assert(game.controllers[0].secondDefender);
 const snap=m.snapshot(),v=P.project(snap,1);assert.equal(v.players[0].x,-snap.players[11].x);assert.equal(v.active,snap.active[1]-11);assert.deepEqual(v.score,[snap.score[1],snap.score[0]]);
 assert.equal(v.ball.owner,snap.ball.owner===null?null:(snap.ball.owner+11)%22);

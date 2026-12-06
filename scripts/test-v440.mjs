@@ -55,7 +55,7 @@ const a=defaults(),b=defaults();a.ultras.primary='#fedcba';a.ultras.pyroColor='#
 const packet=selectionPacket(makeSelection([a,b],0),5000);assert.deepEqual(packet.ultras,[a.ultras,b.ultras]);
 // Local geometry is bounded, all event switches/colours used, no simulation actors added.
 for(const software of [true,false])for(const quality of ['low','high']){
- const c=scenario(false,0,91),g=c.g;g.software=software;g.opts.quality=quality;g.opts.visualUltras=packet.ultras;g.r={draw(){},layer:0};
+ const c=scenario(false,0,91),g=c.g;g.software=software;g.opts.quality=quality;g.opts.visualUltras=structuredClone(packet.ultras);g.r={draw(){},layer:0};
  g.v440Crowd({x:-30,y:20,z:25});assert(g.v440Stats.blocks>0);assert(g.v440Stats.flags>0);assert.equal(g.v440Stats.fans,0);assert.equal(g.v440Stats.pyro,0);
  const config=g.opts.visualUltras[0];g.v440Intro={elapsed:1,duration:2.6};g.v440Crowd({x:-30,y:20,z:25});assert(g.v440Stats.pyro>0&&g.v440Stats.smoke>0&&g.v440Stats.choreography>0);
  g.v440Intro=null;goal(c);g.goalFlow.elapsed=6;g.v440Crowd({x:0,y:10,z:15});assert(g.v440Stats.fans>0&&g.v440Stats.fans<=g.v440Budget().fans);assert(g.v440Stats.draws<850);assert.equal(g.players.length,22);
@@ -63,3 +63,27 @@ for(const software of [true,false])for(const quality of ['low','high']){
  g.finishGoalReplay();g.v440Crowd({x:0,y:10,z:15});assert.equal(g.v440Stats.fans,0);
 }
 console.log('V44.0 confirmed late leader only, both teams/modes, fixed 10s ceremony, no clock/physics/stats mutation, intro, regular goals, invalid goals, repeated goals, config compatibility and bounded local crowd budgets passed');
+
+{
+ const {WebSocketServer,WebSocket}=await import('ws'),{once}=await import('node:events');
+ const wsServer=new WebSocketServer({host:'127.0.0.1',port:0});await once(wsServer,'listening');
+ const clients=[],peers=new Map(),network=new AuthorityMatch(make,create(true).opts),c=scenario(true,1,91,[2,2]),g=network.game;
+ g.restart=null;g.goalFlow=null;g.paused=false;g.half=2;g.seconds=c.g.seconds;g.score=[2,2];g.v439Clock=structuredClone(c.g.v439Clock);
+ for(let i=0;i<22;i++)Object.assign(g.players[i],{x:c.g.players[i].x,z:c.g.players[i].z,vx:0,vz:0});
+ Object.assign(g.ball,c.g.ball);g.lastTouchTeam=1;g.lastTouchPlayer=c.i;g.controllers[1].active=c.i;
+ function message(socket,match){return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{socket.off('message',on);reject(Error('V44 socket fixture timeout'));},4000);function on(raw){const m=JSON.parse(String(raw));if(match(m)){clearTimeout(timer);socket.off('message',on);resolve(m);}}socket.on('message',on);});}
+ wsServer.on('connection',(peer,req)=>{const side=Number(new URL(req.url,'http://fixture').searchParams.get('side'));peers.set(side,peer);peer.on('message',raw=>{const m=JSON.parse(String(raw));network.input(side,m.input);peer.send(JSON.stringify({ack:m.id}));});});
+ let id=0;async function input(side,action){const n=++id,p=message(clients[side],m=>m.ack===n);clients[side].send(JSON.stringify({id:n,input:action}));await p;}
+ async function publish(){const s=network.snapshot(),pending=clients.map(c=>message(c,m=>m.seq===s.seq));for(const p of peers.values())p.send(JSON.stringify(s));const [a,b]=await Promise.all(pending);assert.deepEqual(a,b);return a;}
+ try{
+  for(const side of [0,1]){const socket=new WebSocket('ws://127.0.0.1:'+wsServer.address().port+'/?side='+side);clients.push(socket);await once(socket,'open');}
+  await input(1,{type:'action',action:'shoot',power:.65,swipe:'right'});assert(g.v439Drama);
+  const shot=await publish();assert.equal(shot.drama.team,1);
+  Object.assign(g.ball,{x:-61,z:0,y:.3,owner:null});g.checkGoalAndOut();const start=await publish();assert.equal(start.drama,null);assert.equal(start.goalFlow.phase,'limbs');assert.deepEqual(start.score,[2,3]);assert.equal(start.goalFlow.duration,10);
+  const mirror=globalThis.LegacyParity.project(start,1);assert.equal(mirror.goalFlow.team,0);assert.equal(mirror.goalFlow.scorer,(start.goalFlow.scorer+11)%22);assert.equal(mirror.goalFlow.x,-start.goalFlow.x);assert.deepEqual(mirror.score,[3,2]);assert.equal(mirror.stadium.reaction.team,0);
+  await input(0,{type:'action',action:'shoot',power:1,swipe:'left'});assert.equal(network.skipReplay(0),false);
+  for(let n=0;n<599;n++)network.tick();const last=await publish();assert.equal(last.time,start.time);assert.equal(last.goalFlow.phase,'limbs');assert(!last.events.some(e=>['celebration','replay'].includes(e.kind)));
+  network.tick();const after=await publish();assert.equal(after.goalFlow,null);assert.equal(after.time,start.time);assert.equal(after.restart.type,'kickoff');assert.deepEqual(after.score,[2,3]);assert.equal(after.stadium.reaction,null);
+ }finally{for(const socket of clients)socket.terminate();for(const peer of peers.values())peer.terminate();await new Promise(resolve=>wsServer.close(resolve));}
+}
+console.log('V44.0 actual two-socket synchronized last-minute shot, confirmed goal, mirrored scorer/score, unskippable 10s ceremony and regular kickoff passed');

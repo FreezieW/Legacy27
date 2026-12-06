@@ -29,7 +29,7 @@ const METHODS=String.raw`// Visual procedures have their own hash; never consume
   if(!this.onlineShootout&&this.half===2&&minute+EPS>=89&&this.score[team]===this.score[1-team]+1){
    const p=this.players[scorer],label=minute>=90?'90+'+Math.max(1,Math.floor(minute-90+EPS)): '90';
    this.goalFlow={phase:'limbs',elapsed:0,duration:LIMBS,team,scorer,metres,minute:label,id:this.v440Reaction.id,x:p?.x??-side(team)*40,z:p?.z??0};
-   this.celebrationTimer=0;this.v440Reaction.kind='limbs';this.v440Reaction.duration=LIMBS;this.v439Drama=null;this.v439Shot=null;this.v439Rebound=null;
+   this.celebrationTimer=0;this.v440Reaction.kind='limbs';this.v440Reaction.duration=LIMBS;
   }
  };
  proto.tick=function(dt){
@@ -68,7 +68,45 @@ const METHODS=String.raw`// Visual procedures have their own hash; never consume
  };
  // Bounded LOD budgets for the existing immediate-mode WebGL / Canvas world renderer.
  proto.v440Budget=function(){return this.software?{rows:2,cols:8,flags:3,smoke:3,fans:20,detail:0}:this.opts?.quality==='high'?{rows:3,cols:18,flags:7,smoke:9,fans:76,detail:2}:{rows:2,cols:13,flags:5,smoke:5,fans:42,detail:1};};
- const draw=(g,mesh,x,y,z,sx,sy,sz,c,rot=0)=>{g.r.draw(mesh,x,y,z,sx,sy,sz,c,rot);g.v440Stats.draws++;};
+ const draw=(g,mesh,x,y,z,sx,sy,sz,c,rot=0)=>{const a=[mesh,x,y,z,sx,sy,sz,c,rot];if(g.v440Batch)g.v440Batch.push(a);else g.r.draw(...a);g.v440Stats.draws++;};
+ // ANGLE_instanced_arrays can reuse the renderer's three primitive meshes,
+ // while its original program, bindings and shader stay unchanged.
+ function instancer(r){
+  if(r.v440Instance!==undefined)return r.v440Instance;
+  const g=r.gl;if(!g?.getExtension)return r.v440Instance=null;
+  const ext=g.getExtension('ANGLE_instanced_arrays');if(!ext)return r.v440Instance=null;
+  let p=null,vs=null,fs=null,buffer=null;
+  try{
+   const compile=(type,source)=>{const sh=g.createShader(type);g.shaderSource(sh,source);g.compileShader(sh);if(!g.getShaderParameter(sh,g.COMPILE_STATUS)){g.deleteShader(sh);throw Error('crowd shader');}return sh;};
+   vs=compile(g.VERTEX_SHADER,'attribute vec3 aPos,aNorm,iPosition,iScale;attribute vec4 iColor;attribute float iAngle;uniform mat4 uPV;varying vec3 vNormal;varying vec4 vColor;varying float vFog;void main(){float c=cos(iAngle),s=sin(iAngle);vec3 p=aPos*iScale,n=aNorm*iScale;vec3 w=vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z)+iPosition;vNormal=normalize(vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z));gl_Position=uPV*vec4(w,1.0);vColor=iColor;vFog=clamp(length(w-vec3(0.,45.,75.))/250.,0.,.38);}');
+   fs=compile(g.FRAGMENT_SHADER,'precision mediump float;varying vec3 vNormal;varying vec4 vColor;varying float vFog;void main(){float light=.62+.38*max(0.,dot(normalize(vNormal),normalize(vec3(-.5,1.,.8))));gl_FragColor=vec4(mix(vColor.rgb*light,vec3(.06,.11,.17),vFog),vColor.a);}');
+   p=g.createProgram();g.attachShader(p,vs);g.attachShader(p,fs);g.linkProgram(p);if(!g.getProgramParameter(p,g.LINK_STATUS))throw Error('crowd program');
+   const loc=Object.fromEntries(['aPos','aNorm','iPosition','iScale','iColor','iAngle'].map(k=>[k,g.getAttribLocation(p,k)]));if(Object.values(loc).some(x=>x<0))throw Error('crowd attributes');
+   buffer=g.createBuffer();return r.v440Instance={ext,p,loc,buffer,pv:g.getUniformLocation(p,'uPV')};
+  }catch{if(p)g.deleteProgram(p);if(buffer)g.deleteBuffer(buffer);return r.v440Instance=null;}
+  finally{if(vs)g.deleteShader(vs);if(fs)g.deleteShader(fs);}
+ }
+ function flushCrowd(game,camera){
+  const r=game.r,commands=game.v440Batch;game.v440Batch=null;if(!commands)return;
+  const state=instancer(r);if(!state){for(const a of commands)r.draw(...a);return;}
+  const g=r.gl,{ext,p,loc,buffer,pv}=state,transparent=commands.filter(a=>a[7][3]!==1);
+  let completed=false;
+  try{
+   g.useProgram(p);g.uniformMatrix4fv(pv,false,r.pv);g.depthMask(true);
+   const attrs=(name,size,stride,offset,div)=>{const i=loc[name];g.enableVertexAttribArray(i);g.vertexAttribPointer(i,size,g.FLOAT,false,stride,offset);ext.vertexAttribDivisorANGLE(i,div);};
+   for(const mesh of ['cube','sphere','cyl']){
+    const list=commands.filter(a=>a[0]===mesh&&a[7][3]===1),m=r.meshes[mesh];if(!list.length||!m)continue;
+    const values=new Float32Array(list.length*11);let n=0;for(const a of list){values.set([a[1],a[2],a[3],a[4],a[5],a[6],...a[7],a[8]],n);n+=11;}
+    g.bindBuffer(g.ARRAY_BUFFER,m.pos);attrs('aPos',3,0,0,0);g.bindBuffer(g.ARRAY_BUFFER,m.norm);attrs('aNorm',3,0,0,0);
+    g.bindBuffer(g.ARRAY_BUFFER,buffer);g.bufferData(g.ARRAY_BUFFER,values,g.DYNAMIC_DRAW);attrs('iPosition',3,44,0,1);attrs('iScale',3,44,12,1);attrs('iColor',4,44,24,1);attrs('iAngle',1,44,40,1);
+    g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,m.idx);ext.drawElementsInstancedANGLE(g.TRIANGLES,m.num,g.UNSIGNED_SHORT,0,list.length);game.v440Stats.batches++;
+   }
+   completed=true;
+  }catch{r.v440Instance=null;try{g.deleteProgram(p);g.deleteBuffer(buffer);}catch{}}
+  finally{for(const i of Object.values(loc)){try{ext.vertexAttribDivisorANGLE(i,0);g.disableVertexAttribArray(i);}catch{}}g.useProgram(r.prog);}
+  if(!completed){for(const a of commands)r.draw(...a);return;}
+  transparent.sort((a,b)=>Math.hypot(b[1]-camera.x,b[2]-camera.y,b[3]-camera.z)-Math.hypot(a[1]-camera.x,a[2]-camera.y,a[3]-camera.z));for(const a of transparent)r.draw(...a);
+ }
  const rgba=(c,a=1)=>color(c,a);
  function flag(g,x,y,z,u,phase,size,heading=0){
   const p=phase,turn=heading+Math.sin(p)*.42,dx=Math.sin(turn),dz=Math.cos(turn),w=size*1.12,h=size*.64;
@@ -102,8 +140,9 @@ const METHODS=String.raw`// Visual procedures have their own hash; never consume
   // Headless authority/trace never renders. Renderer owns the entire effect.
   const budget=this.v440Budget(),f=isLimbs(this)?this.goalFlow:null,intro=this.v440Intro,now=performance.now()/1000;
   const t=f?f.elapsed:intro?intro.elapsed:now;
-  this.v440Stats={draws:0,flags:0,pyro:0,smoke:0,fans:0,blocks:0,choreography:0};this.v440BannerPoints=[];
+  this.v440Stats={draws:0,batches:0,flags:0,pyro:0,smoke:0,fans:0,blocks:0,choreography:0};this.v440BannerPoints=[];this.v440Batch=!this.software&&this.r.gl?[]:null;
   const r=this.r;r.layer=3;
+  if(f&&this.software&&camera.y<17){r.layer=1;for(let x=Math.max(-FIELD_X,Math.floor((camera.x-27)/6)*6);x<Math.min(FIELD_X,camera.x+27);x+=6)for(let z=-FIELD_Z;z<FIELD_Z;z+=7){const sx=Math.min(6,FIELD_X-x),sz=Math.min(7,FIELD_Z-z);draw(this,'cube',x+sx/2,-.008,z+sz/2,sx,.02,sz,rgba(Math.floor((x+FIELD_X)/7.5)%2?'#146141':'#166747'));}r.layer=3;}
   for(let team=0;team<2;team++){
    const m=this.v440Mood(team),u=m.u,s=side(team),distance=Math.abs(camera.x-s*(FIELD_X+12)),near=distance<78||!!f||!!intro;
    const cols=near?budget.cols:Math.max(5,Math.floor(budget.cols*.55)),rows=near?budget.rows:1;
@@ -112,8 +151,8 @@ const METHODS=String.raw`// Visual procedures have their own hash; never consume
     const wave=Math.sin(t*(2+3*m.energy)+j*.66+row*.7),lift=Math.max(0,wave)*m.energy*.45;
     let c=hash(i,team)<.66?u.primary:u.secondary;
     if(m.choreo){if(u.choreography==='stripes')c=j%4<2?u.primary:u.secondary;else if(u.choreography==='mosaic')c=(j+row)%2?u.primary:u.secondary;else c=Math.abs(j-(cols-1)/2)<cols*.26?u.secondary:u.primary;g.v440Stats.choreography++;}
-    draw(this,'cube',x,y+lift,z,1.15,.85,Math.min(3.2,60/cols),rgba(c),0);
-    if(near&&budget.detail&&j%2===0){draw(this,'sphere',x,y+.68+lift,z,.35,.38,.35,rgba('#c69572'));if(m.choreo||wave>.45)draw(this,'cube',x-s*.40,y+.66+lift,z,.10,.21,1.65,rgba(u.secondary));}
+    draw(this,'cube',x,y+lift,z,1.05,.85,Math.min(2.2,42/cols),rgba(c),0);
+    if(near&&j%2===0){for(let k=0;k<(budget.detail?2:1);k++)draw(this,'sphere',x,y+.64+lift,z+(k-.5)*.8,.34,.39,.34,rgba('#c69572'));if(m.choreo||wave>.40)draw(this,'cube',x-s*.42,y+.80+lift,z,.10,.19,1.35,rgba(u.secondary));if(m.flags&&j%4===0)flag(this,x-s*.6,y-.15,z+.5,u,t*(2+3*m.energy)+j,.70,s*PI/2);}
     g.v440Stats.blocks++;
    }
    if(u.banner){draw(this,'cube',s*(FIELD_X+6.6),2.15,0,.24,1.45,Math.min(31,Math.max(9,u.banner.length*.85)),rgba(u.primary));this.v440BannerPoints.push({team,x:s*(FIELD_X+6.44),y:2.15,z:0,text:u.banner,color:u.secondary,bg:u.primary});}
@@ -138,7 +177,7 @@ const METHODS=String.raw`// Visual procedures have their own hash; never consume
     if(i%13===0&&(m.pyro||m.smoke)&&this.v440Stats.smoke<budget.smoke*3)flare(this,x,1.4,z,m,t,i%budget.smoke,budget.smoke);
    }
   }
-  r.layer=4;
+  flushCrowd(this,camera);r.layer=4;
  };
  proto.v440View=function(view){
   const f=isLimbs(this)?this.goalFlow:null,intro=this.v440Intro,now=performance.now();
@@ -210,14 +249,14 @@ const METHODS=String.raw`// Visual procedures have their own hash; never consume
  proto.render=function(...args){const out=old.render.apply(this,args);audio(this);return out;};
  proto.stop=function(...args){
   const el=document.getElementById?.('v440-stadium-overlay');el?.remove?.();const a=this.v440Audio;if(a){window.removeEventListener?.('pointerdown',a.resume);void a.ctx.close().catch(()=>{});this.v440Audio=null;}
-  this.v440Cam=null;this.v440Visual=null;this.v440Stats=null;this.v440BannerPoints=[];return old.stop.apply(this,args);
+  const inst=this.r?.v440Instance;if(inst&&this.r.gl){try{this.r.gl.deleteBuffer(inst.buffer);this.r.gl.deleteProgram(inst.p);}catch{}this.r.v440Instance=undefined;}this.v440Cam=null;this.v440Visual=null;this.v440Batch=null;this.v440Stats=null;this.v440BannerPoints=[];return old.stop.apply(this,args);
  };
 }
 `;
 export function patchV440UI(html){
  const replace=(a,b)=>{if(html.split(a).length!==2)throw Error('V44.0 UI anchor mismatch: '+a.slice(0,100));html=html.replace(a,()=>b);};
  replace("showGoalLowerThird(team,scorerName,metres);","if(game?.goalFlow?.phase!=='limbs')showGoalLowerThird(team,scorerName,metres);");
- replace("try{game=new LegacyMatch","window.__legacyV440Volume=()=>!!state.settings.volume;try{game=new LegacyMatch");
+ replace("onUpdate(data){byId('match-time')","onUpdate(data){window.__legacyV440Volume=()=>!!state.settings.volume;byId('match-time')");
  replace('</head>','<style>#v440-stadium-overlay{position:absolute;inset:0;pointer-events:none;z-index:16;overflow:hidden}#v440-stadium-overlay [hidden]{display:none!important}.v440-banner{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-weight:900;letter-spacing:.07em;padding:2px 6px;border:1px solid #ffffff35;text-shadow:0 1px 3px #000}.v440-title{position:absolute;left:50%;bottom:16%;transform:translateX(-50%);text-align:center;min-width:230px;padding:14px 28px;background:linear-gradient(100deg,#070e17e8,#172638f5,#070e17e8);color:#fff;border-block:1px solid #cbb16b;box-shadow:0 8px 40px #0008}.v440-title small,.v440-title span{display:block;letter-spacing:.13em;font-size:clamp(9px,1.6vw,15px)}.v440-title strong{display:block;font-size:clamp(24px,6vw,54px);line-height:1.2;font-style:italic;letter-spacing:-.03em;color:#e8cf93;white-space:nowrap}</style></head>');
  return html;
 }

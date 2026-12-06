@@ -147,6 +147,15 @@ export async function testHotfixBrowser({base,seller,buyer,expectedPrice}){
     const afterDrama=await page.evaluate(()=>{const g=window.__fixtureOffsideGame;Object.assign(g.ball,{x:61,z:0,y:.3,owner:null});g.checkGoalAndOut();g.render();const cam={x:30,y:28,z:26},target={x:28,y:.25,z:2};let view;for(let i=0;i<300;i++)view=g.v439View(cam,target);return {rate:g.v439Rate(),score:g.score,view,cam,target};});
     assert.equal(afterDrama.rate,1);assert.deepEqual(afterDrama.score,[1,0]);assert.deepEqual(afterDrama.view,{cam:afterDrama.cam,target:afterDrama.target});
     await page.locator('#v439-drama.active').waitFor({state:'detached'});console.log('V43.9 Chromium live 3D render, added-time HUD, vignette, camera transition and final goal passed');
+    const limbs=await page.evaluate(()=>{
+     const g=window.__fixtureOffsideGame;const f=g.goalFlow;if(f?.phase!=='limbs')throw Error('late confirmed winner did not trigger');
+     const time=g.seconds,positions=JSON.stringify(g.players.map(p=>[p.x,p.z])),ball=JSON.stringify(g.ball);f.elapsed=8.2;g.render();
+     const stats={...g.v440Stats},title=document.querySelector('#v440-stadium-overlay .v440-title').textContent,score=[...g.score];
+     if(JSON.stringify(g.players.map(p=>[p.x,p.z]))!==positions||JSON.stringify(g.ball)!==ball)throw Error('visual actors changed game state');
+     for(let i=0;i<109;i++)g.tick(1/60);g.render();return {stats,title,score,phase:g.goalFlow?.phase??null,time:g.seconds,expectedTime:time,remaining:g.v440Stats.fans};
+    });
+    assert(limbs.stats.fans>0&&limbs.stats.draws<850);assert(limbs.stats.flags>0&&limbs.stats.pyro>0&&limbs.stats.smoke>0);assert(limbs.title.includes('ABSOLUTE LIMBS'));assert.deepEqual(limbs.score,[1,0]);assert.equal(limbs.phase,null);assert.equal(limbs.time,limbs.expectedTime);assert.equal(limbs.remaining,0);console.log('V44.0 Chromium rendered real stadium crowd, flags, flares/smoke, pitch invasion, title, no physics mutation, synchronized ceremony duration and cleanup');
+
 
     page.once('dialog',d=>d.accept());await page.locator('#match-home-v37').click();await page.locator('.v36-home-tabs').waitFor();console.log('V43.6 real Chromium training match auto-start and selected rendered kit passed');
    }

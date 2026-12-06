@@ -36,6 +36,8 @@ const competitiveSchema=await readFile(new URL('./v40/schema.sql',import.meta.ur
 const databaseURL=process.env.DATABASE_URL;
 const testSchema=process.env.V40_TEST_SCHEMA;
 if(testSchema&&(!/^legacy_v40_test_[a-f0-9]{24}$/.test(testSchema)||process.env.NODE_ENV!=='test'))throw Error('Invalid isolated test configuration');
+const seasonTestNow=process.env.V46_TEST_NOW;if(seasonTestNow&&(!testSchema||process.env.NODE_ENV!=='test'||!Number.isSafeInteger(Number(seasonTestNow))))throw Error('Invalid isolated season clock');
+const seasonClock=seasonTestNow?()=>Number(seasonTestNow):Date.now;
 const competitiveEnabled=process.env.V40_ENABLED==='1'&&!!databaseURL;
 const marketEnabled=process.env.V42_ENABLED==='1'&&!!databaseURL;if(process.env.V42_ENABLED==='1'&&!competitiveEnabled)throw Error('V42 requires existing competitive database configuration');
 const marketSchema=marketEnabled?(await Promise.all(['schema.sql','ownership.sql','match-proofs.sql','v45.sql'].map(name=>readFile(new URL('./v42/'+name,import.meta.url),'utf8')))).join('\n'):'';
@@ -58,7 +60,7 @@ const cookieName=secure?'__Host-legacy27':'legacy27';
 const cookie=(token,maxAge)=>cookieName+'='+token+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+maxAge+(secure?'; Secure':'');
 function sessionToken(req){const value=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookieName+'='))?.slice(cookieName.length+1);return /^[a-f0-9]{64}$/.test(value||'')?value:null;}
 async function account(req){const token=sessionToken(req);if(!token)return null;return (await pool.query('SELECT u.id,u.name,c.revision,c.state FROM legacy_sessions s JOIN legacy_users u ON u.id=s.user_id JOIN legacy_clubs c ON c.user_id=u.id WHERE s.token_hash=$1 AND s.expires_at>now()',[hash(token)])).rows[0]||null;}
-const marketHost=marketEnabled?new MarketHost({pool,tx,source:original.toString('utf8'),config:marketConfig,secret:deriveMarketSecret(process.env.LEGACY_RELEASE_SECRET),authority:async c=>{if(testSchema&&(await c.query('SELECT current_schema() AS name')).rows[0].name!==testSchema)throw Error('Isolated market guard failed');},log}):null;
+const marketHost=marketEnabled?new MarketHost({pool,tx,source:original.toString('utf8'),config:marketConfig,seasonClock,secret:deriveMarketSecret(process.env.LEGACY_RELEASE_SECRET),authority:async c=>{if(testSchema&&(await c.query('SELECT current_schema() AS name')).rows[0].name!==testSchema)throw Error('Isolated market guard failed');},log}):null;
 const customization=marketEnabled?createCustomization({pool,catalog:originalCatalog(original.toString('utf8'))}):null;
 const leaderboards=marketEnabled?createLeaderboards({pool,catalog:originalCatalog(original.toString('utf8')),marketConfig,config:leaderboardConfig,presence:id=>competitive?.gateway.registry.status(id).status||'offline'}):null;
 const marketRouter=marketHost?createMarketRouter({store:marketHost,authenticate:async req=>{const a=await account(req);if(!a)return null;await marketHost.ensureClub(a.id);return a.id;},publicOrigin:testSchema?()=> 'http://127.0.0.1:'+server.address().port:'https://legacy27.onrender.com',log}):null;

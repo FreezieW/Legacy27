@@ -4,7 +4,7 @@ import {repairMatchStart} from '../match-start-fix.mjs';
 import {patchV41Engine} from '../v41/gameplay.mjs';
 import {seededRandom,applyControls,resetControls,assertAction,MAX_TICKS,MAX_EVENTS} from './trace.mjs';
 const BLOCK='/* LEGACY 27 — self-contained WebGL';
-const HASH='bd8bef011952cdfc348526d386e64a931fefbc6ef48ade444f72706bfdcf4e';
+const HASH='bd8bef011952cdfc348526d386e64e4a931fefbc6ef48ade444f72706bfdcf4e';
 export function compileReplayEngine(original){
  if(createHash('sha256').update(original).digest('hex')!==HASH)throw Error('Original verification failed');
  const html=repairMatchStart(original),start=html.indexOf(BLOCK),end=html.indexOf('</script>',start);

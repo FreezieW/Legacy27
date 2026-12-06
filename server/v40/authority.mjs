@@ -12,14 +12,14 @@ export function onlineEngineSource(verifiedOriginal){
   if(start<0||end<=start)throw Error('Missing V39 engine');
   let s=html.slice(start,end);
   const patches=[
-    ["this.callbacks=callbacks||{};try{","this.callbacks=callbacks||{};this.controlledTeam=0;this.controllers=[0,1].map(side=>({active:side*11+9,keys:{},stick:{x:0,z:0},sprint:false,secondDefender:false,inputBuffer:null,shotAimZ:null}));for(const key of ['active','keys','stick','sprint','secondDefender','inputBuffer','shotAimZ'])Object.defineProperty(this,key,{get:()=>this.controllers[this.controlledTeam][key],set:v=>{this.controllers[this.controlledTeam][key]=v;}});try{"],
+    ["this.callbacks=callbacks||{};try{","this.callbacks=callbacks||{};this.controlledTeam=0;this.controllers=[0,1].map(side=>({active:side*11+9,keys:{},stick:{x:0,z:0},sprint:false,secondDefender:false,inputBuffer:null,shotAimZ:null,shotCharging:0}));for(const key of ['active','keys','stick','sprint','secondDefender','inputBuffer','shotAimZ','shotCharging'])Object.defineProperty(this,key,{get:()=>this.controllers[this.controlledTeam][key],set:v=>{this.controllers[this.controlledTeam][key]=v;}});try{"],
     ["this.formSpots=formationSpots[opts.formation]||spots;","this.formSpots=formationSpots[opts.formation]||spots;this.awayFormSpots=formationSpots[opts.awayFormation]||this.formSpots;"],
     ["let x=this.formSpots[i][0]*FX*(team===0?1:-1),z=this.formSpots[i][1]*FZ*(team===0?1:-1);","let f=team===0?this.formSpots:this.awayFormSpots;let x=f[i][0]*FX*(team===0?1:-1),z=f[i][1]*FZ*(team===0?1:-1);"],
     ["this.active=team===0?idx:this.closestHomeToBall();","for(let side=0;side<2;side++)this.controllers[side].active=team===side?idx:this.closestHomeToBall(side);"],
     ["if(team===0)this.active=index;\n  else this.active=this.closestHomeToBall();","for(let side=0;side<2;side++)this.controllers[side].active=side===team?index:this.closestHomeToBall(side);"],
     ["p.penaltyAim=team===1?rand(-.95,.95):restart.aimZ;","p.penaltyAim=restart.aimZ;"],
     ["const stickLength=team===0?Math.hypot(this.stick.x,this.stick.z):0;","const stickLength=Math.hypot(this.controllers[team].stick.x,this.controllers[team].stick.z);"],
-    ["if(team===0&&this.opts.autoSwitch!==false)this.active=targetIndex;","if(this.opts.autoSwitch!==false)this.controllers[team].active=targetIndex;"],
+    ["if(team===0&&this.opts.autoSwitch!==false)this.active=targetIndex;","if(this.opts.onlineAutoSwitch?.[team]!==false)this.controllers[team].active=targetIndex;"],
     ["if(r.team===0&&(r.type==='freekick'||r.type==='penalty')&&r.elapsed>.4){","if((r.type==='freekick'||r.type==='penalty')&&r.elapsed>.4){"],
     ["if(r.team===1&&r.elapsed>(r.type==='freekick'||r.type==='penalty'?2.5:1.45)){\n   const shoot=(r.type==='penalty'||(r.type==='freekick'&&Math.abs(r.x)>FIELD_X-34&&Math.random()<.77));\n   if(shoot&&r.type==='freekick')r.aimZ=Math.random()<.5?-.74:.74;\n   this.takeRestart(false,.60+.12*Math.random(),shoot);\n  }else if(r.team===0&&r.type!=='freekick'&&r.type!=='penalty'&&r.elapsed>5.2)this.takeRestart();","if(r.type!=='freekick'&&r.type!=='penalty'&&r.elapsed>5.2)this.takeRestart();"],
     ["closestHomeToBall(){let best=1e9,at=0;for(let i=0;i<11;i++){","closestHomeToBall(side=this.controlledTeam){let best=1e9,at=side*11;for(let i=side*11;i<(side+1)*11;i++){"],
@@ -30,7 +30,7 @@ export function onlineEngineSource(verifiedOriginal){
     ["if(team!==0){if(team===-1&&","if(team!==this.controlledTeam){if(team===-1&&"],
     ["if(p.team===0&&this.players[this.active]===p&&Math.hypot(this.stick.x,this.stick.z)>.35)","if(p.team===this.controlledTeam&&this.players[this.active]===p&&Math.hypot(this.stick.x,this.stick.z)>.35)"],
     ["const hasAim=p.team===0&&magnitude>.21;","const hasAim=p.team===this.controlledTeam&&magnitude>.21;"],
-    ["if(p.team===0&&this.opts.autoSwitch!==false)this.active=t.index;","if(this.opts.autoSwitch!==false)this.controllers[p.team].active=this.players.indexOf(t);"],
+    ["if(p.team===0&&this.opts.autoSwitch!==false)this.active=t.index;","if(this.opts.onlineAutoSwitch?.[p.team]!==false)this.controllers[p.team].active=this.players.indexOf(t);"],
     ["const rawStick=p.team===0?(Number(this.stick.z)||0):0;","const rawStick=Number(this.controllers[p.team].stick.z)||0;"],
     ["this.restart?.team===0&&['penalty','freekick'].includes(this.restart.type)","this.restart?.team===p.team&&['penalty','freekick'].includes(this.restart.type)"],
     ["p.team===0&&Number.isFinite(this.shotAimZ)?this.shotAimZ:rawStick","Number.isFinite(this.controllers[p.team].shotAimZ)?this.controllers[p.team].shotAimZ:rawStick"],
@@ -43,7 +43,7 @@ export function onlineEngineSource(verifiedOriginal){
     ["if(p.team===1){p.aiTimer-=dt;","if(false){p.aiTimer-=dt;"],
     ["!(q.team===0&&q.index===selected)","this.controllers[q.team].active!==this.players.indexOf(q)"],
     ["const maxPressers=p.team===0&&this.secondDefender?2:1;","const maxPressers=this.controllers[p.team].secondDefender?2:1;"],
-    ["if(p.team===0&&this.opts.autoSwitch!==false)this.active=index;","if(this.opts.autoSwitch!==false)this.controllers[p.team].active=index;"],
+    ["if(p.team===0&&this.opts.autoSwitch!==false)this.active=index;","if(this.opts.onlineAutoSwitch?.[p.team]!==false)this.controllers[p.team].active=index;"],
     ["if(keeper.team===0)this.active=outfield.index;","this.controllers[keeper.team].active=this.players.indexOf(outfield);"],
     [" start(){if(this.running)return;"," onlinePenaltySpot(side){return (side===0?1:-1)*(FIELD_X-11);}\n withTeam(side,fn){const old=this.controlledTeam;this.controlledTeam=side;try{return fn();}finally{this.controlledTeam=old;}}\n start(){if(this.running)return;"]
   ];
@@ -67,13 +67,15 @@ const visualPlayerKeys=['x','z','vx','vz','face','anim','stamina','card','diveTi
 const copy=(o,keys)=>Object.fromEntries(keys.filter(k=>o[k]!==undefined).map(k=>[k,o[k]]));
 export class AuthorityMatch{
   constructor(make,opts){
-    this.events=[];this.result=null;this.sequence=0;this.phase='regulation';this.shootout=null;this.decisive=opts.decisive===true;
+    this.events=[];this.eventId=0;this.skipVotes=new Set();this.result=null;this.sequence=0;this.phase='regulation';this.shootout=null;this.decisive=opts.decisive===true;
     this.game=make(opts,{
       onGoal:(team,score,scorer,metres)=>{if(this.shootout)this.shootout.scored=team===this.shootout.turn;else this.event('goal',{team,score,scorer,metres});},
       onGoalCelebration:team=>this.event('celebration',{team}),
       onGoalReplay:()=>this.event('replay',{}),
+      onGoalEnd:()=>{this.skipVotes.clear();this.event('goalEnd',{});},
+      onKick:action=>this.event('kick',{action}),
       onRestart:(type,team)=>this.event('restart',{type,team}),
-      onFoul:()=>this.event('foul',{}),
+      onFoul:data=>this.event('foul',{data}),
       onHalf:()=>this.event('halftime',{}),
       onEnd:r=>{this.result={score:[...r.score]};this.event('end',this.result);}
     });
@@ -120,16 +122,18 @@ export class AuthorityMatch{
     }
     s.turn=1-i;this.nextPenalty();
   }
-  event(kind,data){this.events.push({kind,...data});if(this.events.length>64)this.events.shift();}
+  event(kind,data){this.events.push({id:++this.eventId,kind,...data});if(this.events.length>16)this.events.shift();}
   input(side,message){
     if(side!==0&&side!==1)throw Error('Invalid side');
     if(this.game.ended||this.result)return false;
     const m=validateInput(message),g=this.game;
-    if(m.type==='move'){
+    if(m.type==='move'||m.type==='controls'){
       const c=g.controllers[side];c.stick={x:m.x,z:m.z};c.sprint=m.sprint;c.secondDefender=m.second;
+      if(m.type==='controls'){c.keys={ArrowLeft:!!(m.keys&1),ArrowRight:!!(m.keys&2),ArrowUp:!!(m.keys&4),ArrowDown:!!(m.keys&8)};c.shotCharging=m.charge;}else{c.keys={};c.shotCharging=0;}
     }else if(!g.paused)g.withTeam(side,()=>g.action(m.action,m.power,m.swipe));
     return true;
   }
+  skipReplay(side){if(side!==0&&side!==1)return false;if(this.game.goalFlow?.phase!=='replay')return false;this.skipVotes.add(side);if(this.skipVotes.size===2){this.game.skipGoalReplay();this.skipVotes.clear();}return true;}
   tick(){
     const g=this.game;if(g.ended)return;
     if(g.onHalf){
@@ -143,6 +147,6 @@ export class AuthorityMatch{
   }
   snapshot(){
     const g=this.game;
-    return {seq:++this.sequence,time:g.seconds,maxTime:g.halfSeconds*2,score:this.shootout?[...this.shootout.regularScore]:[...g.score],phase:this.phase,shootout:this.shootout?{score:[...this.shootout.score],attempts:[...this.shootout.attempts],turn:this.shootout.turn}:null,half:g.half,paused:g.paused,active:g.controllers.map(c=>c.active),ball:copy(g.ball,['x','y','z','vx','vy','vz','spin','owner','from']),players:g.players.map(p=>copy(p,visualPlayerKeys)),restart:g.restart?copy(g.restart,['type','team','index','x','z','elapsed','aimZ']):null,goalFlow:g.goalFlow?copy(g.goalFlow,['phase','team','scorer','metres','elapsed']):null,celebrationTimer:g.celebrationTimer,lastGoalScorer:g.lastGoalScorer,lastGoalTeam:g.lastGoalTeam,goalStyle:g.goalStyle,cameraX:g.cameraX,cameraZ:g.cameraZ,replayTeam:g.replayData?.team??null,setpieceFlightCam:g.setpieceFlightCam?copy(g.setpieceFlightCam,['type','team','x','z','aimZ','remaining']):null,goalNetTarget:g.goalNetTarget,finesseTrail:g.finesseTrail,events:this.events.splice(0)};
+    return {seq:++this.sequence,time:g.seconds,maxTime:g.halfSeconds*2,score:this.shootout?[...this.shootout.regularScore]:[...g.score],phase:this.phase,shootout:this.shootout?{score:[...this.shootout.score],attempts:[...this.shootout.attempts],turn:this.shootout.turn}:null,half:g.half,onHalf:g.onHalf,paused:g.paused,active:g.controllers.map(c=>c.active),ball:copy(g.ball,['x','y','z','vx','vy','vz','spin','owner','from']),players:g.players.map(p=>copy(p,visualPlayerKeys)),restart:g.restart?copy(g.restart,['type','team','index','x','z','elapsed','aimZ']):null,goalFlow:g.goalFlow?copy(g.goalFlow,['phase','team','scorer','metres','elapsed']):null,celebrationTimer:g.celebrationTimer,lastGoalScorer:g.lastGoalScorer,lastGoalTeam:g.lastGoalTeam,goalStyle:g.goalStyle,cameraX:g.cameraX,cameraZ:g.cameraZ,replayTeam:g.replayData?.team??null,replay:g.replayData?copy(g.replayData,['team','scorer','metres','speedKmh','simChance','variant','duration']):null,stats:copy(g,['shots','passes','successfulPasses','possession','fouls','saves','distanceCovered']),setpieceFlightCam:g.setpieceFlightCam?copy(g.setpieceFlightCam,['type','team','x','z','aimZ','remaining']):null,goalNetTarget:g.goalNetTarget,finesseTrail:g.finesseTrail,events:this.events.map(e=>({...e}))};
   }
 }

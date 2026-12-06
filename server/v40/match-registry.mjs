@@ -3,13 +3,18 @@ const MODES=new Set(['rivals','playoffs','finals','friendly']);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function validateInput(value){
   if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Invalid input');
+  if(value.type==='controls'){
+    if(!Number.isFinite(value.x)||!Number.isFinite(value.z)||!Number.isInteger(value.keys)||value.keys<0||value.keys>15||typeof value.sprint!=='boolean'||typeof value.second!=='boolean'||!Number.isFinite(value.charge))throw Error('Invalid original controls');
+    const x=clamp(value.x,-1.7,1.7),z=clamp(value.z,-1.7,1.7),n=Math.max(1,Math.hypot(x,z)/1.7);
+    return {type:'controls',x:x/n,z:z/n,keys:value.keys,sprint:value.sprint,second:value.second,charge:clamp(value.charge,0,1)};
+  }
   if(value.type==='move'){
     if(!Number.isFinite(value.x)||!Number.isFinite(value.z)||typeof value.sprint!=='boolean')throw Error('Invalid move');
     const x=clamp(value.x,-1,1),z=clamp(value.z,-1,1),n=Math.max(1,Math.hypot(x,z));
     return {type:'move',x:x/n,z:z/n,sprint:value.sprint,second:value.second===true};
   }
   if(value.type==='action'){
-    if(!['pass','through','shoot','switch','tackle','slide','skill'].includes(value.action)||!Number.isFinite(value.power)||!['','up','down','left','right'].includes(value.swipe??''))throw Error('Invalid action');
+    if(!['pass','through','shoot','switch','tackle','slide','skill','second','sprint'].includes(value.action)||!Number.isFinite(value.power)||!['','up','down','left','right'].includes(value.swipe??''))throw Error('Invalid action');
     return {type:'action',action:value.action,power:clamp(value.power,0,1),swipe:value.swipe??''};
   }
   throw Error('Unsupported input');

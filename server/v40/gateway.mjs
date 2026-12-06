@@ -21,7 +21,7 @@ export class CompetitiveGateway{
  connect(user,socket,verify=async()=>true){
   if(this.closed||!uuid.test(user.id)||this.clients.size>=100&&!this.clients.has(user.id)){socket.close(1013,'Unavailable');return null;}
   const old=this.clients.get(user.id),now=this.clock();
-  const c={id:user.id,name:user.name,socket,verify,last:now,verified:now,busy:false,token:0,rateAt:now,rate:0,actionAt:now,actions:0,friends:[],invites:[]};
+  const c={id:user.id,name:user.name,socket,verify,last:now,verified:now,busy:false,parity:false,token:0,rateAt:now,rate:0,actionAt:now,actions:0,friends:[],invites:[]};
   this.clients.set(c.id,c);if(old)old.socket.close(1000,'New connection');
   const matchId=this.registry.reconnect(c.id);
   socket.on('message',raw=>this.receive(c,raw));
@@ -45,10 +45,13 @@ export class CompetitiveGateway{
   const now=this.clock();if(now-c.rateAt>=1000){c.rateAt=now;c.rate=0;}if(++c.rate>80){c.socket.close(1008,'Rate limit');return;}
   c.last=now;this.registry.heartbeat(c.id);
   if(m.type==='ping'){this.send(c,{type:'pong'});return;}
+  if(m.type==='parity'){c.parity=true;return;}
+  if(m.type==='ready'){const r=this.rooms.get(this.registry.byAccount.get(c.id));if(r&&!r.finishing)r.ready.add(c.id);return;}
+  if(m.type==='skipReplay'){const r=this.rooms.get(this.registry.byAccount.get(c.id));if(r&&!r.finishing)r.authority.skipReplay(r.record.users.indexOf(c.id));return;}
   if(m.type==='activity'){try{this.registry.setActivity(c.id,m.activity);}catch(e){this.fail(c,e);}return;}
   if(m.type==='cancel'){c.token++;this.registry.cancel(c.id);this.send(c,{type:'queue',active:false});return;}
-  if(m.type==='move'||m.type==='action'){
-   const r=this.rooms.get(this.registry.byAccount.get(c.id));if(!r||r.finishing)return;
+  if(m.type==='move'||m.type==='controls'||m.type==='action'){
+   const r=this.rooms.get(this.registry.byAccount.get(c.id));if(!r||r.finishing||!r.started)return;
    if(m.type==='action'){if(now-c.actionAt>=1000){c.actionAt=now;c.actions=0;}if(++c.actions>14)return;}
    try{r.authority.input(r.record.users.indexOf(c.id),validateInput(m));}catch(e){this.fail(c,e);}return;
   }
@@ -107,22 +110,22 @@ export class CompetitiveGateway{
    }
   }finally{this.pumping=false;}
  }
- startPacket(c,r){const side=r.record.users.indexOf(c.id);this.send(c,{type:'match',room:{id:r.record.id,mode:r.record.mode,side,names:r.names,squads:r.squads}});}
+ startPacket(c,r){const side=r.record.users.indexOf(c.id);this.send(c,{type:'match',room:{id:r.record.id,mode:r.record.mode,side,names:r.names,squads:r.squads,minutes:this.minutes,waiting:!r.started}});}
  async launch(record){
   try{
    if(this.closed||record.users.some(id=>!this.clients.has(id)||this.registry.activity.has(id)))throw Error('Opponent disconnected');
    const squads=record.clubs.map(c=>rosterFromState(this.catalog,c.state));
-   const authority=new AuthorityMatch(this.make,{home:squads[0].players,away:squads[1].players,formation:squads[0].formation,awayFormation:squads[1].formation,minutes:this.minutes,difficulty:3,zoom:2.05,autoSwitch:true,decisive:record.mode==='playoffs'||record.mode==='finals'});
+   const authority=new AuthorityMatch(this.make,{home:squads[0].players,away:squads[1].players,formation:squads[0].formation,awayFormation:squads[1].formation,minutes:this.minutes,difficulty:3,zoom:2.05,autoSwitch:true,onlineAutoSwitch:squads.map(s=>s.autoSwitch),decisive:record.mode==='playoffs'||record.mode==='finals'});
    this.registry.begin(record.id,record.users,record.mode);
    // Do not retain complete save state or credentials in active match memory.
-   const room={record:{id:record.id,mode:record.mode,users:record.users},names:record.clubs.map(x=>x.name),squads,authority,created:this.clock(),finishing:false,pending:null,retryAt:0,lastSnapshot:null};
-   this.rooms.set(record.id,room);
+   const room={record:{id:record.id,mode:record.mode,users:record.users},names:record.clubs.map(x=>x.name),squads,authority,created:this.clock(),ready:new Set(record.users.filter(id=>!this.clients.get(id)?.parity)),started:false,finishing:false,pending:null,retryAt:0,lastSnapshot:null};
+   room.started=room.ready.size===2;this.rooms.set(record.id,room);
    for(const id of record.users){const c=this.clients.get(id);c.token++;this.send(c,{type:'queue',active:false});this.startPacket(c,room);}
    this.snapshot(room);
   }catch(e){await this.store.settle(record.id,[0,0],{abandon:true});this.registry.finish(record.id);throw e;}
  }
  snapshot(room){
-  const s=room.authority.snapshot();room.lastSnapshot=s;
+  const s=room.authority.snapshot();s.waiting=!room.started;room.lastSnapshot=s;
   this.registry.update(room.record.id,s.score,Math.min(120,s.time/s.maxTime*90));
   this.broadcast(room,{type:'snapshot',data:s},true);
  }
@@ -151,6 +154,7 @@ export class CompetitiveGateway{
    // Bounded session lifetime; no reward if server cannot complete a match.
    if(now-room.created>30*60000){this.finish(room,{abandon:true});continue;}
    if(this.registry.matches.get(room.record.id)?.disconnected.size)continue;
+   if(!room.started){if(room.ready.size===2||now-room.created>=15000){room.started=true;this.snapshot(room);}else{if(this.frame%6===0)this.snapshot(room);continue;}}
    try{
     room.authority.tick();
     if(this.frame%3===0||room.authority.result)this.snapshot(room);

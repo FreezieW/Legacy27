@@ -12,3 +12,22 @@ export function decorateV40(html){
  replace('</head>','<link rel="stylesheet" href="/v40/client.css"><script defer src="/v40/client.js"></script></head>');
  return html;
 }
+
+
+// V40.1: only the authenticated online HTML receives this adapter. Offline HTML is byte-identical.
+export function decorateParity(html){
+ const replace=(a,b)=>{if(html.split(a).length!==2)throw Error('V40.1 original UI anchor mismatch: '+a.slice(0,100));html=html.replace(a,b);};
+ replace("function startMatch(mode,forcedClub=null){if(window.LegacyV40?.busy())","function startMatch(mode,forcedClub=null,online=null){if(!online&&window.LegacyV40?.busy())");
+ replace("const baseHome=squadPlayers(),chemData=chemistryDetails(state.squad.map(pForCard)),home=baseHome.map((p,i)=>effectiveMatchPlayer(p,chemData.perPlayer[i]));const away=pickOppositionEleven(baseHome,forcedClub);matchOpponentName=away[0]?.club||'GASTTEAM';","const baseHome=squadPlayers(),chemData=chemistryDetails(state.squad.map(pForCard)),home=online?online.home:baseHome.map((p,i)=>effectiveMatchPlayer(p,chemData.perPlayer[i]));const away=online?online.away:pickOppositionEleven(baseHome,forcedClub);matchOpponentName=online?online.opponentName:away[0]?.club||'GASTTEAM';");
+ replace("const opts={...state.settings,home,away,formation:state.formation,chemistry:chemistry(),difficulty:mode==='squad'&&sbActiveBattle?sbActiveBattle.difficulty:state.settings.difficulty,minutes:mode==='training'?8:state.settings.minutes};","const opts={...state.settings,home,away,formation:online?online.formation:state.formation,chemistry:chemistry(),difficulty:mode==='squad'&&sbActiveBattle?sbActiveBattle.difficulty:state.settings.difficulty,minutes:online?online.minutes:mode==='training'?8:state.settings.minutes};");
+ replace("if(team===0&&scorer>=0&&scorer<11){const scorerCard=","if(!online&&team===0&&scorer>=0&&scorer<11){const scorerCard=");
+ replace("onHalf(score){resetMatchInputs();showMatchHub('halftime');},onEnd(result){resetMatchInputs();finishMatch(result,mode);}","onHalf(score){resetMatchInputs();if(online)online.half();else showMatchHub('halftime');},onEnd(result){resetMatchInputs();if(online)online.result(result);else finishMatch(result,mode);}");
+ replace("byId('match-mode').textContent={squad:'SQUAD BATTLES',training:'TRAININGSARENA',friendly:'FREUNDSCHAFTSSPIEL'}[mode];","byId('match-mode').textContent=online?online.label:{squad:'SQUAD BATTLES',training:'TRAININGSARENA',friendly:'FREUNDSCHAFTSSPIEL'}[mode];");
+ replace("game.paused=true;game.start();if(mode==='training')game.paused=false;else startLineupIntro(1,mode);}","game.paused=true;if(online){online.attach(game,{reset:resetMatchInputs,showRestart,updateSetpieceAimUI,showGoalLowerThird,showGoalCelebration,showGoalReplay,endGoalCelebration,endGoalReplay,stopLineupIntro});game.start();if(online.waiting)startLineupIntro(1,mode);return game;}game.start();if(mode==='training')game.paused=false;else startLineupIntro(1,mode);}");
+ replace("byId('match-home-v37').onclick=()=>{if(!game)return;const wasPaused=","byId('match-home-v37').onclick=()=>{if(!game)return;if(game.__legacyOnline){game.__legacyOnline.quit();return;}const wasPaused=");
+ replace("if(resume&&game&&!game.ended&&game.running){game.paused=false;game.lastFrame=performance.now();}","if(resume&&game&&!game.ended&&game.running){if(game.__legacyOnline){game.__legacyOnline.ready();return;}game.paused=false;game.lastFrame=performance.now();}");
+ replace("const opponentName=displayedTeam===0?state.clubName:clubNames.length===1?clubNames[0]:'KI-AUSWAHL';","const opponentName=game.__legacyOnline&&displayedTeam===1?game.__legacyOnline.opponentName:displayedTeam===0?state.clubName:clubNames.length===1?clubNames[0]:'KI-AUSWAHL';");
+ replace("window.LegacyV40Local={save:()=>save(),settings:()=>({...state.settings}),inMatch:()=>!!game?.running&&!game.ended,activity:()=>game?.running&&!game.ended?","window.LegacyV40Local={save:()=>save(),settings:()=>({...state.settings}),start:online=>startMatch('online',null,online),stop:()=>{if(game?.__legacyOnline)exitMatch();},inMatch:()=>!!game?.running&&!game.ended&&!game.__legacyOnline,activity:()=>game?.running&&!game.ended&&!game.__legacyOnline?");
+ replace('<script defer src="/v40/client.js"></script>','<script defer src="/v40/parity.js"></script><script defer src="/v40/client.js"></script>');
+ return html;
+}

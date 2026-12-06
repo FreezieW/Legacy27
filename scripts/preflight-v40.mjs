@@ -25,7 +25,7 @@ function step(name){stage=name;console.log('V40 integration: '+name);}
 async function waitFor(fn,ms=15000){const until=Date.now()+ms;while(Date.now()<until){const v=await fn();if(v)return v;await delay(35);}throw Error('Timed out: '+stage);}
 function socketClient(url,cookie,origin){
  const ws=new WebSocket(url,{headers:{Cookie:cookie,Origin:origin}});sockets.add(ws);
- const inbox=[];ws.on('message',x=>inbox.push(JSON.parse(x.toString())));ws.on('error',()=>{});
+ const inbox=[];ws.on('message',x=>{const m=JSON.parse(x.toString());inbox.push(m);if(m.type==='hello')ws.send(JSON.stringify({type:'parity'}));if(m.type==='match')setTimeout(()=>{if(ws.readyState===1)ws.send(JSON.stringify({type:'ready'}));},100);});ws.on('error',()=>{});
  return {ws,inbox,send:m=>ws.send(JSON.stringify(m)),take:async(type,p=()=>true)=>waitFor(()=>{const i=inbox.findIndex(m=>m.type===type&&p(m));return i<0?null:inbox.splice(i,1)[0];}),close:()=>ws.terminate()};
 }
 try{
@@ -44,7 +44,7 @@ try{
  child.stderr.on('data',()=>{});
  await waitFor(()=>{if(childError)throw Error('Isolated application exited');return port;});
  const base='http://127.0.0.1:'+port,wsURL='ws://127.0.0.1:'+port+'/v40/ws';
- await waitFor(async()=>{try{const r=await fetch(base+'/health',{signal:AbortSignal.timeout(2000)});if(!r.ok)return false;const h=await r.json();return h.database&&h.version==='V40';}catch{return false;}});
+ await waitFor(async()=>{try{const r=await fetch(base+'/health',{signal:AbortSignal.timeout(2000)});if(!r.ok)return false;const h=await r.json();return h.database&&h.version==='V40.1';}catch{return false;}});
  assert.equal(await (await fetch(base+'/offline')).text(),(await import('../server/match-start-fix.mjs')).repairMatchStart(source),'offline exact HTML');
  const accounts=[];
  step('real registration, save, authentication, news and assets');
@@ -74,7 +74,8 @@ try{
  cs[1].send({type:'inviteResponse',id:invitation.id,action:'accept'});
  const f0=(await cs[0].take('match')).room,f1=(await cs[1].take('match')).room;assert.equal(f0.id,f1.id);assert.notEqual(f0.side,f1.side);
  const home=cs[f0.side===0?0:1],away=cs[f0.side===0?1:0];
- home.send({type:'action',action:'pass',power:.6});away.send({type:'move',x:-1,z:0,sprint:false});
+ assert(f0.waiting&&f1.waiting,'synchronized original intro gate');await home.take('snapshot',m=>!m.data.waiting);await delay(60);
+ home.send({type:'controls',x:0,z:.6,keys:0,sprint:false,second:false,charge:0});home.send({type:'action',action:'pass',power:.6});away.send({type:'controls',x:-1.3,z:0,keys:1,sprint:true,second:true,charge:0});away.send({type:'action',action:'second',power:.5});
  const ss=(await home.take('snapshot',m=>m.data.time>0)).data;
  const other=(await away.take('snapshot',m=>m.data.seq===ss.seq)).data;assert.deepEqual(other,ss);assert.equal(ss.players.length,22);
  away.send({type:'result',score:[999,0]});assert.equal((await away.take('error')).message,'Unsupported request');

@@ -23,5 +23,5 @@ export function rosterFromState(catalog,state){
    const keys=['id','first','last','pos','ovr','stats','skills','weakFoot','foot','height','weight','skin','hair','shirt','boot','model','nation','club','league','rarity','type','matchChemistry','matchChemistryFactor'];
    return Object.fromEntries(keys.filter(k=>x[k]!==undefined).map(k=>[k,x[k]]));
  });
- return {formation:state.formation,players,chemistry:chemistry.total};
+ return {formation:state.formation,players,chemistry:chemistry.total,autoSwitch:state.settings?.autoSwitch!==false};
 }

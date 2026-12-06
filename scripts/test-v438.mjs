@@ -119,3 +119,12 @@ console.log('V43.8 actual receive path, passive/active challenge, goalkeeper sig
  }finally{for(const socket of clients)socket.terminate();for(const peer of peers.values())peer.terminate();await new Promise(resolve=>wsServer.close(resolve));}
 }
 console.log('V43.8 real localhost two-client authoritative offside, whistle, frozen kick positions, time and indirect restart passed');
+
+for(const online of [false,true])for(const team of [0,1]){
+ // Teammate deflection is a new attacking touch, even when not deliberate.
+ {const c=scenario(online,team);pass(c,'pass');const g=c.g,touch=team*11+7;g.players[c.target].x=c.dir*28;Object.assign(g.ball,{owner:null,x:c.dir*20,z:0,y:1.4,vx:c.dir*35,vz:0,vy:1});g.clearBallForTackle(g.players[touch],c.dir,0);assert(!g.v438Phase?.indices.includes(c.target));g.players[c.target].x=c.dir*40;g.receiveBall(c.target);assert.equal(g.ball.owner,c.target);}
+ // A deliberate defensive heading action on a ball that would enter goal is a save.
+ {const c=scenario(online,team);const g=c.g,def=(1-team)*11+3,p=g.players[def];pass(c,'cross');Object.assign(p,{x:c.dir*54,z:0});Object.assign(g.ball,{owner:null,x:c.dir*54,z:0,y:1.5,vx:c.dir*25,vz:0,vy:-.3,lock:0});
+  fixed(.5,()=>g.v41Direct(p,.5,'','header',true));assert(g.v438Phase?.indices.includes(c.target));whistle(c);}
+}
+console.log('V43.8 teammate touch resets and deliberate defensive goal-line save preserves the attacking phase');

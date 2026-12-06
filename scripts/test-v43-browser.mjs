@@ -112,9 +112,24 @@ export async function testHotfixBrowser({base,seller,buyer,expectedPrice}){
    console.log('V43.6 club hub, actual cards, all five submenus, kits, celebration and ultras UI passed '+viewport.width+'x'+viewport.height);
    if(viewport.width===1440){
     await page.locator('.v36-home-tabs [data-page="play"]').click();
-    await page.evaluate(()=>{const orig=window.LegacyMatch.prototype.renderPlayer;window.LegacyMatch.prototype.renderPlayer=function(...args){if(this.players&&this.opts?.visualKits)window.__fixtureVisual={ids:this.opts.visualKits.map(x=>x.name),celebrations:this.opts.visualCelebrations,time:this.seconds};return orig.apply(this,args);};});
+    await page.evaluate(()=>{const orig=window.LegacyMatch.prototype.renderPlayer;window.LegacyMatch.prototype.renderPlayer=function(...args){if(this.players&&this.opts?.visualKits){window.__fixtureVisual={ids:this.opts.visualKits.map(x=>x.name),celebrations:this.opts.visualCelebrations,time:this.seconds};window.__fixtureOffsideGame=this;}return orig.apply(this,args);};});
     await page.locator('[data-match="training"]').first().click();await page.locator('#c436-kit-selection').waitFor();assert.equal(await page.locator('[data-c436-model]').count(),2);await page.locator('[data-c436-choose="ivory"]').click();await page.locator('#c436-kit-selection').waitFor({state:'detached',timeout:12000});
     await page.waitForFunction(()=>window.__fixtureVisual?.time>0,{},{timeout:20000});assert.equal(await page.evaluate(()=>window.__fixtureVisual.ids[0]),'Ivory Classic');
+    const decision=await page.evaluate(()=>{
+     const g=window.__fixtureOffsideGame;g.paused=true;g.restart=null;g.goalFlow=null;g.active=9;
+     for(const p of g.players){p.x=p.team===0?-20:20;p.z=(p.index-5)*4+12;p.vx=p.vz=0;}
+     Object.assign(g.players[9],{x:10,z:0});Object.assign(g.players[8],{x:32,z:0});Object.assign(g.players[11],{x:55,z:0});Object.assign(g.players[12],{x:30,z:14});
+     Object.assign(g.ball,{owner:9,from:9,x:10,z:0,y:.23,lock:0,vx:0,vz:0,vy:0});g.lastTouchTeam=0;g.lastTouchPlayer=9;
+     const pick=g.pickPassTarget;g.pickPassTarget=()=>g.players[8];g.kickPass(false,.6,'');g.pickPassTarget=pick;
+     g.players[8].x=34;Object.assign(g.ball,{owner:null,x:33.4,z:0,y:.23,lock:0});g.moveBall(1/60);
+     const draw=g.r.draw,lines=[];g.r.draw=function(mesh,x,y,z,sx,sy,sz,...args){if(mesh==='cube'&&Math.abs(sx-.13)<.001&&(Math.abs(y-.065)<.001||Math.abs(y-.075)<.001))lines.push(x);return draw.call(this,mesh,x,y,z,sx,sy,sz,...args);};
+     g.render();g.r.draw=draw;return {line:g.v438Replay?.lineX,attacker:g.v438Replay?.attackerX,spot:g.restart?.x,lines:[...new Set(lines)],score:[...g.score]};
+    });
+    assert.equal(decision.line,30);assert.equal(decision.attacker,32);assert.equal(decision.spot,34);assert.deepEqual(decision.lines,[30,32]);assert.deepEqual(decision.score,[0,0]);
+    await page.locator('#v438-offside').waitFor({state:'visible'});assert((await page.locator('#v438-offside').textContent()).includes('ABSEITS'));
+    const afterDecision=await page.evaluate(()=>{const g=window.__fixtureOffsideGame;for(let i=0;i<150;i++)g.tick(1/60);g.render();return {indirect:g.restart?.indirect,replay:g.v438Replay,spot:g.restart?.x};});
+    assert.deepEqual(afterDecision,{indirect:true,replay:null,spot:34});await page.locator('#v438-offside').waitFor({state:'hidden'});assert((await page.locator('#setpiece-hint').textContent()).includes('INDIREKTER FREISTOSS'));
+    console.log('V43.8 Chromium actual training engine: frozen 3D kick positions, both drawn lines, ABSEITS overlay and indirect restart passed');
     page.once('dialog',d=>d.accept());await page.locator('#match-home-v37').click();await page.locator('.v36-home-tabs').waitFor();console.log('V43.6 real Chromium training match auto-start and selected rendered kit passed');
    }
    console.log('V43.5 all seven leaderboard views, own rank, friends and period selection passed '+viewport.width+'x'+viewport.height);

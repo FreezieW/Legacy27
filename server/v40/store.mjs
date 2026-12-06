@@ -127,7 +127,7 @@ export class CompetitiveStore{
     ids=ids.map(requireId);const p=this.period();
     return this.tx(async c=>{await this.lockUsers(c,ids);return this.beginIn(c,ids,mode,p);});
   }
-  async settle(matchId,score,{forfeit=null,abandon=false,shootout=null,seasonStats=null}={}){
+  async settle(matchId,score,{forfeit=null,abandon=false,shootout=null,seasonStats=null,seasonStartedAt=null}={}){
     matchId=requireId(matchId);score=canonicalScore(score);if(forfeit!==null)forfeit=requireId(forfeit);if(shootout!==null){shootout=canonicalScore(shootout);if(score[0]!==score[1]||shootout[0]===shootout[1])throw Error('Invalid shootout result');}
     return this.tx(async c=>{
       const match=await one(c,`SELECT id,mode,status,week_key::text AS week,weekend_key::text AS weekend${this.economyRewards?',economy_receipt':''} FROM legacy_v40_matches WHERE id=$1 FOR UPDATE`,[matchId]);
@@ -170,7 +170,7 @@ export class CompetitiveStore{
             if(match.mode==='friendly'&&!await friendlyEligible(c,ids[side],matchId,ids[1-side])){rewards[side]=noReward('Freundschaftsspiel-Limit erreicht');continue;}
             const reward=matchReward(score,true,side,shootout),club=clubs.find(x=>x.user_id===ids[side]);
             if(!integer(club.state?.coins)||!integer(club.state.coins+reward.total))throw Error('Invalid club balance');
-            const state={...club.state,coins:club.state.coins+reward.total};await c.query('UPDATE legacy_clubs SET state=$2::jsonb,revision=revision+1,updated_at=now() WHERE user_id=$1',[ids[side],JSON.stringify(state)]);rewards[side]=reward;if(seasonStats?.[side])season[side]=await recordSeasonMatch(c,ids[side],{id:matchId,mode:match.mode,regular:true,result:R.outcome(shootout??score,side),goals:score[side],against:score[1-side],stats:seasonStats[side]},this.clock());
+            const state={...club.state,coins:club.state.coins+reward.total};await c.query('UPDATE legacy_clubs SET state=$2::jsonb,revision=revision+1,updated_at=now() WHERE user_id=$1',[ids[side],JSON.stringify(state)]);rewards[side]=reward;if(seasonStats?.[side])season[side]=await recordSeasonMatch(c,ids[side],{id:matchId,mode:match.mode,regular:true,result:R.outcome(shootout??score,side),goals:score[side],against:score[1-side],stats:seasonStats[side],startedAt:seasonStartedAt},this.clock());
           }
         }
       }

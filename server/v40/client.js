@@ -134,7 +134,7 @@
    half(){m.replica?.half();},result(data){m.replica?.finish(data);}
   };
   try{const game=window.LegacyV40Local.start(online);if(!game||!m.replica)throw Error('Originales Match konnte nicht gestartet werden');}
-  catch(e){notice(e.message);console.error(e);S.match=null;$('v40-connect').hidden=false;open('rivals');}
+  catch(e){notice(e.message);console.error(e);m.replica?.dispose();window.LegacyV40Local?.stop();S.match=null;$('v40-connect').hidden=false;open('rivals');}
  }
  function applySnapshot(s){S.match?.replica?.apply(s);}
  function showResult(data){if(!S.match||S.match.ended)return;S.match.ended=true;S.match.replica?.finish(data);}

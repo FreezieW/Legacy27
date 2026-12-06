@@ -92,7 +92,7 @@ function createReplica(game,room,send,ui){
    // Snapshot transitions recover UI on reconnect without replaying duplicate events.
    const oldPhase=old?.goalFlow?.phase,newPhase=v.goalFlow?.phase;
    if(oldPhase&&!newPhase){ui.endGoalCelebration();ui.endGoalReplay();}
-   if(newPhase&&(!oldPhase||first)){const flow=v.goalFlow,player=game.players[flow.scorer];ui.showGoalLowerThird(flow.team,player?[player.info?.first,player.info?.last].filter(Boolean).join(' '):'SPIELER',flow.metres);}
+   if(newPhase&&(!oldPhase||first)&&(first||!(s.events||[]).some(e=>e.kind==='goal'&&e.id>lastEvent&&!v.shootout))){const flow=v.goalFlow,player=game.players[flow.scorer];ui.showGoalLowerThird(flow.team,player?[player.info?.first,player.info?.last].filter(Boolean).join(' '):'SPIELER',flow.metres);}
    if(newPhase==='celebrate'&&oldPhase!=='celebrate')ui.showGoalCelebration(v.goalFlow.team);
    if(newPhase==='replay'&&oldPhase!=='replay')ui.showGoalReplay(v.replay||v.goalFlow);
    if(newPhase==='replay')game.callbacks.onReplayProgress?.(clamp(v.goalFlow.elapsed/(v.replay?.duration||1),0,1));

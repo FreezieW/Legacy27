@@ -65,3 +65,37 @@ for(const [act,swipe] of [['pass',''],['pass','up'],['through',''],['through','u
  same([b.ball.owner,b.ball.vx,b.ball.vy,b.ball.vz,b.ball.spin,b.pendingShot?.variant,b.players[9].skill?.kind],[a.ball.owner,a.ball.vx,a.ball.vy,a.ball.vz,a.ball.spin,a.pendingShot?.variant,a.players[9].skill?.kind],act+' '+swipe);
 }
 console.log('V40.1 original HUD/handlers, swipe actions, movement and shot/pass/skill parity, controls, perspective and event sequence passed (headless)');
+
+// Execute the actual network view against an original MatchGame with tiny DOM fixtures.
+// This checks the adapter interface and callback ordering, not real browser rendering.
+const nodes=new Map();
+class Element{
+ constructor(){this.textContent='';this.title='';this.style={};this.children=[];this.classes=new Set();this.classList={add:(...a)=>a.forEach(x=>this.classes.add(x)),remove:(...a)=>a.forEach(x=>this.classes.delete(x)),toggle:(x,v)=>v?this.classes.add(x):this.classes.delete(x)};}
+ appendChild(el){this.children.push(el);return el;}replaceChildren(){this.children=[];}remove(){this.removed=true;}
+ querySelector(sel){return node(sel);}
+}
+const node=id=>{if(!nodes.has(id))nodes.set(id,new Element());return nodes.get(id);};
+const priorDoc=globalThis.document;globalThis.document={getElementById:node,createElement:()=>new Element()};
+try{
+ const seen=[],sent=[],view=new win.LegacyMatch(canvas,opts,{onUpdate:d=>seen.push(['hud',d.possessing,d.score]),onGoal:(...args)=>seen.push(['goal',...args]),onKick:k=>seen.push(['kick',k]),onRestart:(...args)=>seen.push(['restart',...args]),onHalf:()=>seen.push(['half']),onReplayProgress:()=>{}});
+ const ui={reset(){view.keys={};view.stick={x:0,z:0};view.secondDefender=false;view.sprint=false;},showGoalLowerThird:()=>seen.push(['lower']),showGoalCelebration:()=>seen.push(['celebrate']),showGoalReplay:()=>seen.push(['replay']),endGoalCelebration(){},endGoalReplay(){},stopLineupIntro(){},returnMenu(){}};
+ const replica=P.createReplica(view,{side:1,names:['Home','Away'],mode:'rivals',waiting:false},p=>sent.push(p),ui);
+ const a={...m.snapshot(),waiting:false};replica.apply(a);
+ assert.equal(view.active,a.active[1]-11);assert.deepEqual(view.score,[a.score[1],a.score[0]]);
+ assert.equal(view.players[0].x,-a.players[11].x);
+ view.keys={KeyA:true};view.stick={x:1.5,z:.1};view.action('shoot',.8,'down');
+ assert.deepEqual(sent.at(-1),{type:'action',action:'shoot',power:.8,swipe:'down'});assert.equal(sent.at(-2).type,'controls');assert.equal(sent.at(-2).keys,2);
+ const gEvent={id:1000,kind:'goal',team:1,score:[0,1],scorer:20,metres:12};
+ const goal={...a,seq:a.seq+1,score:[0,1],goalFlow:{phase:'free',team:1,scorer:20,metres:12,elapsed:0},events:[gEvent]};
+ replica.apply(goal);replica.apply({...goal,seq:goal.seq+1});
+ assert.equal(seen.filter(e=>e[0]==='goal').length,1);assert.deepEqual(view.score,[1,0]);
+ replica.apply({...goal,seq:goal.seq+2,goalFlow:{...goal.goalFlow,phase:'celebrate'}});
+ replica.apply({...goal,seq:goal.seq+3,goalFlow:{...goal.goalFlow,phase:'replay'},replay:{team:1,scorer:20,metres:12,duration:4,speedKmh:85,simChance:34,variant:'normal'}});
+ assert.equal(seen.filter(e=>e[0]==='celebrate').length,1);assert.equal(seen.filter(e=>e[0]==='replay').length,1);
+ view.skipGoalReplay();assert.equal(sent.at(-1).type,'skipReplay');
+ replica.connection(false);assert(view.paused);replica.connection(true);replica.dispose();
+ assert(!node('match-root').classes.has('match-menu-open'));
+}finally{globalThis.document=priorDoc;}
+console.log('V40.1 original MatchGame replica UI lifecycle, event deduplication and network action forwarding passed (DOM fixtures)');
+
+const mainScript=[...online.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).find(x=>x.includes('function startMatch(mode,forcedClub=null,online=null)'));assert(mainScript);new Function(mainScript);console.log('V40.1 decorated original inline main script syntax passed');

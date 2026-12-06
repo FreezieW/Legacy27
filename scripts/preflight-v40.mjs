@@ -57,7 +57,7 @@ try{
    accounts.push({id,cookie,name});
  }
  const game=await fetch(base+'/game',{headers:{Cookie:accounts[0].cookie}});assert.equal(game.status,200);assert((await game.text()).includes('/v40/client.js'));
- for(const path of ['client.js','client.css','news.svg'])assert.equal((await fetch(base+'/v40/'+path)).status,200);
+ for(const path of ['client.js','client.css','news.svg','parity.js'])assert.equal((await fetch(base+'/v40/'+path)).status,200);
  const unauth=new WebSocket(wsURL,{headers:{Origin:base}});sockets.add(unauth);
  assert.equal(await new Promise(resolve=>{unauth.on('unexpected-response',(_,r)=>{r.resume();resolve(r.statusCode);});unauth.on('error',()=>{});setTimeout(()=>resolve(0),5000).unref();}),401);
  const badOrigin=new WebSocket(wsURL,{headers:{Origin:'https://invalid.example',Cookie:accounts[0].cookie}});sockets.add(badOrigin);

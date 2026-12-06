@@ -101,6 +101,8 @@ try{
  await stop();await pool.query("UPDATE legacy_v42_auctions SET ends_at=clock_timestamp()-interval '1 second' WHERE id=$1",[pending.id]);await start();
  assert((await req(a,'transfers?category=expired')).rows.some(x=>x.id===pending.id));assert((await req(a,'inventory')).cards.some(x=>x.id===c.id));
  assert((await req(b,'club')).state.cards.some(x=>x.instanceId===card.instanceId));
+ step('V43.5 actual leaderboard data and persistence after restart');
+ const third=await reg('PendingFixture');const {testLeaderboards}=await import('./test-v435-integration.mjs');await testLeaderboards({pool,a,b,c:third,base,original,buyPrice,req,save});
  console.log('V42 actual HTTP/PostgreSQL app integration passed: migration, save guard, economy, auctions, verified full match, process restart, expiry');
 }finally{
  await stop();await pool?.end();if(created){await admin.query('DROP SCHEMA "'+schema+'" CASCADE');console.log('V42 isolated application test schema removed');}await admin.end();await readiness?.close();clearTimeout(timer);

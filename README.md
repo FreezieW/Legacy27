@@ -1,3 +1,13 @@
+# V40.2.1 – Release Access Hotfix: LIVE (06.12.2026)
+
+Render deploy `dep-dcabebojo6nc73aps2l0`, live since 02:16:20 MEZ, commit `4d6eaa854e2c6e0a7a0c2a344b8c0a7afbab8e97`. This replaces prior V40.2 status. Release deadline remains 07.12.2026 09:35 Europe/Berlin (08:35 UTC).
+
+- Fixed release unlock POST: same-origin Referrer-Policy (instead of no-referrer which may serialize navigation Origin as null); canonical production HTTPS origin https://legacy27.onrender.com, independent of proxy Host and untrusted forwarded headers. Null and foreign Origins / cross-site requests rejected. Missing Origin in production requires same-origin fetch metadata or Referer. Unlock errors preserve countdown HTML. Signed secure session cookie, rate limits, code and release timestamp unchanged. No CORS wildcard or CSRF bypass. No raw production browser headers available; source defects and simulated proxy mismatch confirmed, actual Safari request awaits owner test.
+- Full Render npm test passed including actual Node HTTP tests for valid and invalid fixture codes, canonical origin with simulated internal Host, forged/foreign/null origins, same-origin Referer, secure cookie and friendly error HTML; release/reset/restart checks and original SHA regression passed. npm audit zero known vulnerabilities. No repeat of unrelated full PG/WebSocket preflight (passed V40.2); production logs confirm databaseConfigured:true, competitiveEnabled:true, releaseLocked:true, releaseBypassConfigured:true, migration_ready, v40_ready. Render status live. Interactive Chromium HTTP navigation locally blocked by environment; no actual public browser unlock tested.
+- Only release-access code, tests, version metadata and documentation changed. Gameplay, economy, account auth, multiplayer and existing data untouched. Free service unchanged. Owner: reload the release page before trying the code again; older page has old referrer policy.
+
+---
+
 # Live-Stand V40.2 – The Comeback Countdown / 06.12.2026
 
 **V40.2 live seit 02:06:48 MEZ.** Render-Deploy `dep-dcab9m5hsj3c7389v800`, Commit `87a426e569ecfb139a75fb8443dfd119f20049dc`, https://legacy27.onrender.com. Dieser Stand ersetzt vorherige Staging-Hinweise. V40.1 Einzel-Deploy `dep-dcab17rm8hqs73ar9lcg` endete nach Timeout; der neue V40.2-Kandidat enthält V40.1 unverändert und hat dessen vollständigen realen PostgreSQL-/WebSocket-Preflight bestanden, einschließlich Progression und isolierter Schema-Bereinigung. Keine Tests übersprungen; keine zusätzlichen Hosting-Ressourcen.

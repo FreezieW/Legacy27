@@ -3,6 +3,7 @@ import {decorateV436} from '../v436/presentation.mjs';
 import {decorateCards} from '../v434/presentation.mjs';
 import {decorateTotwNews} from '../v461/presentation.mjs';
 import {decorateSeason} from '../v46/presentation.mjs';
+import {decoratePicks} from '../v462/presentation.mjs';
 // Account-only adapters; immutable gameplay archive is unchanged.
 export function decorateV42(html){
  const replace=(a,b)=>{if(html.split(a).length!==2)throw Error('V42 presentation anchor mismatch: '+a.slice(0,100));html=html.replace(a,()=>b);};
@@ -85,7 +86,7 @@ export function decorateV42(html){
  replace("window.LegacyV42Host={card:",installV45Odds.toString()+"\ninstallV45Odds();window.LegacyV42Host={card:");
  replace('number(matchCoinsAward)} MÜNZEN · + ${matchXPAward} XP','number(matchCoinsAward)} MÜNZEN · + ${matchXPAward} XP${window.__v45Reward?\' · Grund: \'+number(window.__v45Reward.base)+\' · Tore: \'+number(window.__v45Reward.goalBonus)+(window.__v45Reward.reason?\' · \'+escapeHtml(window.__v45Reward.reason):\'\'):\'\'}');
  replace("<div class=\"pack-reveal\">${cardHTML(pById(c.playerId),{size:'small'})}</div>","<div class=\"pack-reveal\">${cardHTML(pById(c.playerId),{size:'small',variant:c.type})}<small>${c.type==='rare'?'SELTEN · ':''}Schnellverkauf ◉ ${number(window.LegacyV42?.quicksell(pById(c.playerId),c)??0)}</small></div>");
- return decorateSeason(decorateTotwNews(decorateV436(decorateCards(html,{totw:true}))));
+ return decoratePicks(decorateSeason(decorateTotwNews(decorateV436(decorateCards(html,{totw:true})))));
 }
 
 

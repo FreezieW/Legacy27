@@ -53,7 +53,8 @@ export function decorateSeason(html){
  replace("['icon','hero','pro'].includes(p.type)","['icon','hero','pro','forgotten-ballers'].includes(p.type)");
  replace("p.type==='pro')continue;","p.type==='pro'||p.type==='forgotten-ballers')continue;");
  replace("if(catalogCategory!=='all'&&","if(!window.__legacyV46.visible(p))return false;if(catalogCategory!=='all'&&");
- replace("['icon','hero','pro'].includes(p.rarity)","['icon','hero','pro','forgotten-ballers'].includes(p.rarity)");
+ replace("catalogCategory==='standard'?!['icon','hero','pro'].includes(p.rarity)","catalogCategory==='standard'?!['icon','hero','pro','forgotten-ballers'].includes(p.rarity)");
+ replace("const ordinary=DATA.players.filter(p=>!['icon','hero','pro'].includes(p.rarity))","const ordinary=DATA.players.filter(p=>!['icon','hero','pro','forgotten-ballers'].includes(p.rarity))");
  replace("['hero','Heroes'],['pro','Pro Player']","['hero','Heroes'],['forgotten-ballers','Forgotten Ballers'],['pro','Pro Player']");
  replace("function homePage(){","function homePage(){window.__legacyV46.refresh();");
  replace("byId('level-count').textContent='BETA LV '+betaLevel();","byId('level-count').textContent=window.__legacyV46?.info()?'S1 LV '+window.__legacyV46.info().level:'SEASON 1';");

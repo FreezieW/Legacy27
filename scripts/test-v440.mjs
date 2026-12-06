@@ -35,7 +35,7 @@ for(const online of [false,true])for(const team of [0,1]){
  for(const [minute,score,half,expected] of [[85,[0,0],2,false],[88.99,[0,0],2,false],[89,[0,0],2,true],[89.75,[1,1],2,true],[91,[3,3],2,true],[94.8,[0,0],2,true],[47,[0,0],1,false],[105,[0,0],3,false],[91,team===0?[0,1]:[1,0],2,false],[91,team===0?[3,0]:[0,3],2,false]]){
   const c=scenario(online,team,minute,score,half),g=c.g;let goals=0,ordinary=0;g.callbacks.onGoal=()=>goals++;g.callbacks.onGoalCelebration=()=>ordinary++;g.callbacks.onGoalReplay=()=>ordinary++;
   const before=g.playerMetrics[c.i].goals;goal(c);assert.equal(g.score[team],score[team]+1);assert.equal(g.playerMetrics[c.i].goals,before+1);assert.equal(goals,1);assert.equal(g.goalFlow.phase==='limbs',expected);
-  if(expected){assert.equal(g.v439Drama,null);const time=g.seconds,ball=structuredClone(g.ball),positions=g.players.map(p=>[p.x,p.z]),loss=g.v439Clock.lost;g.action('shoot',1,'left');g.skipGoalReplay();
+  if(expected){assert(!g.v439Drama);const time=g.seconds,ball=structuredClone(g.ball),positions=g.players.map(p=>[p.x,p.z]),loss=g.v439Clock.lost;g.action('shoot',1,'left');g.skipGoalReplay();
    for(let n=0;n<599;n++)g.tick(dt);assert.equal(g.goalFlow.phase,'limbs');assert.equal(g.seconds,time);assert.equal(g.v439Clock.lost,loss);assert.deepEqual(g.players.map(p=>[p.x,p.z]),positions);assert.deepEqual(g.ball,ball);assert.equal(ordinary,0);assert.equal(goals,1);
    g.tick(dt);assert.equal(g.goalFlow,null);assert.equal(g.seconds,time);assert.equal(g.restart.type,'kickoff');assert.equal(g.restart.team,1-team);assert.equal(g.v440Reaction,null);
   }

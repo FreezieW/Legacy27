@@ -5,7 +5,7 @@ const host=window.LegacyV42Host;
 if(!window.__legacyV42Enabled||!host)throw Error('Missing V42 account host');
 const config=await fetch('/v42/config.json',{credentials:'same-origin'}).then(r=>{if(!r.ok)throw Error('Market config unavailable');return r.json();});
 const pendingKey='legacy27-v42-op:'+window.__legacyV42User,proofKey='legacy27-v42-proof:'+window.__legacyV42User;
-let pending=null,proof=null,working=false,market=null,marketRoot=null,lastRevision=null,lastLocks='',refreshing=null;
+let pending=null,proof=null,working=false,market=null,marketRoot=null,lastRevision=null,lastLocks='',refreshing=null,recoveryTask=null;
 try{pending=JSON.parse(sessionStorage.getItem(pendingKey)||'null');}catch{}
 try{proof=JSON.parse(localStorage.getItem(proofKey)||'null');}catch{}
 function persistPending(v){pending=v;try{if(v)sessionStorage.setItem(pendingKey,JSON.stringify(v));else sessionStorage.removeItem(pendingKey);}catch{}}
@@ -36,8 +36,10 @@ async function reconcilePending(){
  return status;
 }
 async function post(route,params={}){
+ if(recoveryTask)await recoveryTask;
  if(working)throw Error('Eine Serveraktion läuft gerade. Bitte versuche es erneut.');working=true;
  try{
+  if(refreshing)await refreshing.catch(()=>{});
   await window.__legacyV40Flush();
   const fingerprint=JSON.stringify([route,params]);
   if(pending){
@@ -65,14 +67,14 @@ async function post(route,params={}){
 async function retryPending(){
  if(!pending||working)return;
  working=true;
- try{await window.__legacyV40Flush();const status=await reconcilePending();if(status)host.toast(status.status==='committed'?'Ausstehende Aktion bestätigt.':'Unterbrochene Aktion wurde sicher beendet.');}
+ try{if(refreshing)await refreshing.catch(()=>{});await window.__legacyV40Flush();const status=await reconcilePending();if(status)host.toast(status.status==='committed'?'Ausstehende Aktion bestätigt.':'Unterbrochene Aktion wurde sicher beendet.');}
  catch(e){/* Keep the exact pending ID; a genuine connectivity failure is handled by the next explicit action. */}
  finally{working=false;}
 }
 async function finishProof(game=null,result=null){
  if(!proof||working)return null;working=true;
  try{
-  await window.__legacyV40Flush();const p=proof;
+  if(refreshing)await refreshing.catch(()=>{});await window.__legacyV40Flush();const p=proof;
   const r=await writeRaw('match-finish',{id:p.id,trace:p.trace,op:p.op},90000);
   await refresh();persistProof(null);
   if(game&&result){host.finishUI(game,result,r);if(r.score.join(':')!==result.score.join(':'))host.toast('Servergeprüftes Ergebnis: '+r.score.join(' : '));else host.toast('Matchbelohnung bestätigt.');}
@@ -88,9 +90,10 @@ function mount(){
  market?.dispose();marketRoot=root;market=mountMarket(root,{api,card:host.card,player:host.player,catalog:host.catalog(),onBack:host.back});
 }
 window.LegacyV42={
- mount,post,prepare:async()=>{if(working)throw Error('Eine Serveraktion läuft gerade. Bitte versuche es erneut.');working=true;try{await window.__legacyV40Flush();if(pending)await reconcilePending();}finally{working=false;}},economy:(action,args)=>post('economy',{action,args}),quicksell:p=>quicksellValue(p,config),
+ mount,post,prepare:async()=>{if(recoveryTask)await recoveryTask;if(working)throw Error('Eine Serveraktion läuft gerade. Bitte versuche es erneut.');working=true;try{if(refreshing)await refreshing.catch(()=>{});await window.__legacyV40Flush();if(pending)await reconcilePending();}finally{working=false;}},economy:(action,args)=>post('economy',{action,args}),quicksell:p=>quicksellValue(p,config),
  seed:seed=>{window.__legacyV42Random=seededRandom(seed);},
  startMatch:async(mode,club)=>{
+  if(recoveryTask)await recoveryTask;
   if(proof){if(!await finishProof())throw Error('Bitte bestätige zuerst die ausstehende Matchbelohnung.');}
   return post('match-start',{mode,club:club??null});
  },
@@ -104,10 +107,10 @@ window.LegacyV42={
 };
 // Pending operations keep their original idempotency key and retry automatically.
 let retryAfter=0;
-async function recoverPending(){
- if(working||host.inMatch()||document.hidden||Date.now()<retryAfter||(!pending&&!proof))return;
+function recoverPending(){
+ if(recoveryTask||working||host.inMatch()||document.hidden||Date.now()<retryAfter||(!pending&&!proof))return;
  retryAfter=Date.now()+30000;
- if(proof)await finishProof();else if(pending)await retryPending();
+ const task=proof?finishProof():retryPending();recoveryTask=task;void task.finally(()=>{if(recoveryTask===task)recoveryTask=null;});
 }
 mount();
 void refresh().catch(()=>{});void recoverPending();

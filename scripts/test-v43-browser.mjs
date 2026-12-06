@@ -54,6 +54,13 @@ export async function testHotfixBrowser({base,seller,buyer,expectedPrice}){
   }
   // A real committed write with a deliberately lost HTTP response must not be executed twice.
   const recovery=await pageFor(buyer,{width:1280,height:800}),rp=recovery.page;
+  // The actual market can succeed even when a separate club refresh fails.
+  let clubFailures=0;
+  await rp.route(/\/api\/v42\/club(?:\?|$)/,async route=>{if(clubFailures++===0)return route.fulfill({status:503,json:{error:'Serveraktion derzeit nicht verfügbar'}});await route.continue();});
+  await market(rp);await action(rp,'offline-home');await cards(rp,20);await rp.waitForTimeout(500);assert.equal(await rp.locator('.m42-message').count(),0);
+  await action(rp,'home');await action(rp,'online-home');await action(rp,'filters');await action(rp,'search');await cards(rp,1);
+  assert.equal(await rp.locator('.m42-message').count(),0);assert(clubFailures>0);await rp.unroute(/\/api\/v42\/club(?:\?|$)/);
+  await action(rp,'home');await action(rp,'back');
   const before=await rp.evaluate(()=>fetch('/api/v42/club').then(r=>r.json()));
   const available=await rp.evaluate(()=>fetch('/api/v42/inventory').then(r=>r.json()));const victim=available.cards[0];assert(victim);
   let interrupted=false;

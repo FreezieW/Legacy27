@@ -56,7 +56,7 @@ export function createMarketRouter({store,authenticate,publicOrigin,log=()=>{}})
    const routeName=/^(search|offline|inventory|club|candidates|transfers|list|bid|buy|cancel|watch|hide|offline-buy|quicksell|economy|match-start|match-finish|reconcile)$/.test(action)?action:'unknown';
    const kind=['ReferenceError','TypeError','RangeError','SyntaxError'].includes(e?.name)?e.name:'Error';
    const missing=kind==='ReferenceError'?String(e.message).match(/^([A-Za-z_$][\w$]{0,80}) is not defined$/)?.[1]:undefined;
-   log('v42_market_error',{route:routeName,method:req.method,kind,code:/^[A-Z0-9_]{1,32}$/.test(String(e?.code||''))?String(e.code):'unknown',...(missing?{missing}:{}),...(action==='economy'?{}:{})});
+   log('v42_market_error',{route:routeName,method:req.method,kind,code:/^[A-Z0-9_]{1,32}$/.test(String(e?.code||''))?String(e.code):'unknown',...(missing?{missing}:{})});
    return send(res,503,{error:['search','offline','inventory','candidates','transfers'].includes(action)?'Market temporarily unavailable':'Serveraktion derzeit nicht verfügbar',retryable:true});
   }
  };

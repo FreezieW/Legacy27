@@ -45,3 +45,8 @@ jobs:
         env:
           V43_BROWSER_TEST: '1'
       - run: node scripts/test-v42-presentation.mjs
+      - run: node scripts/preflight-v40.mjs
+        env:
+          V40_PREFLIGHT: '1'
+          LEGACY_RELEASE_SECRET: 'ci-fixture-only-not-production-0123456789'
+          LEGACY_RELEASE_CODE: 'ci-fixture-only'

@@ -50,7 +50,7 @@ export function createMarketRouter({store,authenticate,publicOrigin,log=()=>{}})
     else if(action==='match-finish')result=await store.matchFinish(user,b.id,b.trace);
     else return send(res,404,{error:'Not found'});
    }
-   return send(res,200,{...result,serverNow:Date.now()});
+   return send(res,200,{...result,serverNow:action==='season'?result.serverNow:Date.now()});
   }catch(e){
    if(e?.code==='23505')return send(res,409,{error:'Offer already purchased or listed'});
    if(errors.has(e.message))return send(res,409,{error:e.message});

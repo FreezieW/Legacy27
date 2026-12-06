@@ -84,6 +84,7 @@ try{
  assert.equal((await pool.query('SELECT status FROM legacy_v40_matches WHERE id=$1',[f0.id])).rows[0].status,'finished');
  // Wait for post-match dashboard/social refreshes before new requests.
  await delay(250);
+ for(const c of cs)c.inbox.splice(0,c.inbox.length);
  step('real matchmaking, simultaneous rooms, settlement and cleanup');
  for(let i=0;i<4;i++)cs[i].send({type:'queue',mode:'rivals'});
  const rooms=await Promise.all(cs.map(c=>c.take('match')));assert.equal(new Set(rooms.map(x=>x.room.id)).size,2);

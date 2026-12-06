@@ -64,6 +64,19 @@ try{
  step('server pack rules and shared offline market');
  const beforePack=av.state.coins,packOp=randomUUID(),pack=await req(a,'economy',{action:'pack',args:{packId:'bronze'},op:packOp});assert.equal(pack.draw.cards.length,3);assert.deepEqual((await req(a,'economy',{action:'pack',args:{packId:'bronze'},op:packOp})).draw,pack.draw);
  av=await req(a,'club');assert.equal(av.state.coins,beforePack-400);
+ const odds=await req(a,'pack-odds');assert.equal(odds.packs.length,6);assert.equal(odds.packs.find(p=>p.id==='gold').available,false);assert.equal(odds.packs.find(p=>p.id==='premium').available,false);
+ await req(a,'economy',{action:'pack',args:{packId:'legends'}},409);await req(a,'economy',{action:'pack',args:{packId:'gold'}},409);await req(a,'economy',{action:'pack',args:{packId:'premium'}},409);
+ assert.equal((await req(a,'club')).state.coins,av.state.coins);
+ if(!deploy){
+  for(const [id,price,count,rare] of [['premium-bronze',750,5,2],['silver',2500,3,1],['premium-silver',3750,5,2]]){
+   const before=await req(a,'club'),op=randomUUID(),args={action:'pack',args:{packId:id},op};const [x,y]=await Promise.all([req(a,'economy',args),req(a,'economy',args)]);assert.deepEqual(x.draw,y.draw);assert.equal(x.draw.cards.length,count);assert(x.draw.cards.filter(c=>c.type==='rare').length>=rare);const after=await req(a,'club');assert.equal(after.state.coins,before.state.coins-price);assert.equal(after.state.cards.length,before.state.cards.length+count);
+  }
+  const fixture=await reg('V45Concurrency');await pool.query("UPDATE legacy_clubs SET state=$2::jsonb WHERE user_id=$1",[fixture.id,JSON.stringify({...economy.prepare(null),coins:400})]);
+  const before=await req(fixture,'club'),p1=req(fixture,'economy',{action:'pack',args:{packId:'bronze'}}).then(x=>x.draw).catch(()=>null),p2=req(fixture,'economy',{action:'pack',args:{packId:'bronze'}}).then(x=>x.draw).catch(()=>null),wins=(await Promise.all([p1,p2])).filter(Boolean);assert.equal(wins.length,1);const after=await req(fixture,'club');assert.equal(after.state.coins,0);assert.equal(after.state.cards.length,before.state.cards.length+3);
+  const c=wins[0].cards.find(x=>x.type==='rare');const beforeSell=await req(fixture,'club'),op=randomUUID(),sold=await req(fixture,'quicksell',{id:c.id,op});assert.equal(sold.price,30);assert.equal((await req(fixture,'quicksell',{id:c.id,op})).price,30);await req(fixture,'quicksell',{id:c.id},409);assert.equal((await req(fixture,'club')).state.coins,beforeSell.state.coins+30);
+  console.log('V45 real HTTP concurrent pack purchase, insufficient coins, replayed operation, blocked gold/legends and rare quicksell passed');
+ }
+ av=await req(a,'club');
  const offline=await req(b,'offline');assert.equal(offline.count,20);assert.equal(offline.nextRotationAt,(offline.cycle+1)*300000);const repeated=await req(b,'offline?name=unlikely-no-match&page=9');assert.equal(repeated.count,20);if(repeated.cycle===offline.cycle)assert.deepEqual(repeated.rows,offline.rows);const item=offline.rows[0];await req(b,'offline-buy',{cycle:offline.cycle,playerId:item.playerId});await req(b,'offline-buy',{cycle:offline.cycle,playerId:item.playerId},409);
  step('real HTTP listing, locking, bid and concurrent buy');
  const inv=await req(a,'inventory'),card=inv.cards.find(c=>c.id==='old-high-rated');assert(card);const startPrice=card.priceLimits.min,buyPrice=Math.min(card.priceLimits.max,startPrice+500);
@@ -94,7 +107,7 @@ try{
  assert(g.ended,'normal full match completed');const trace=recorder.finish();
  await pool.query("UPDATE legacy_v42_match_proofs SET started_at=clock_timestamp()-$2*interval '1 second' WHERE id=$1",[t.id,Math.ceil(trace.ticks/60)+3]);
  const prior=await req(b,'club'),receipt=await req(b,'match-finish',{id:t.id,trace,score:[999,0]});assert.deepEqual(receipt.score,local.score);
- const [x,y]=local.score,expected=(x>y?450:x===y?350:250)+Math.min(125,x*25);assert.equal(receipt.coinsAward,expected);assert.equal((await req(b,'club')).state.coins,prior.state.coins+expected);
+ const [x,y]=local.score,expected=(x>y?450:x===y?350:250)+Math.min(125,x*25);assert.equal(receipt.coinsAward,expected);assert.equal(receipt.reward.total,expected);assert.equal(receipt.reward.goalBonus,Math.min(125,x*25));assert.equal((await req(b,'club')).state.coins,prior.state.coins+expected);
  const repeat=await req(b,'match-finish',{id:t.id,trace});assert.deepEqual({...repeat,serverNow:0},{...receipt,serverNow:0});assert.equal((await req(b,'club')).state.coins,prior.state.coins+expected);
  step('actual app restart, expiry and persistence');
  const c=(await req(a,'inventory')).cards[0];assert(c);const pending=await req(a,'list',{cardId:c.id,start:c.priceLimits.min,buy:Math.min(c.priceLimits.max,c.priceLimits.min+500),hours:1});
@@ -103,6 +116,7 @@ try{
  assert((await req(b,'club')).state.cards.some(x=>x.instanceId===card.instanceId));
  step('V43.5 actual leaderboard data and persistence after restart');
  const third=await reg('PendingFixture');const {testLeaderboards}=await import('./test-v435-integration.mjs');await testLeaderboards({pool,a,b,c:third,base,original,buyPrice,req,save});
+ if(!deploy){const {testV45Rewards}=await import('./test-v45-integration.mjs');await testV45Rewards({pool,original,a,b,third,req});}
  step('V43.6 isolated customization and synchronized kit selection');const {testCustomization}=await import('./test-v436-integration.mjs');await testCustomization({base,a,b,pool,req,stop,start,getBase:()=>base});
  console.log('V42 actual HTTP/PostgreSQL app integration passed: migration, save guard, economy, auctions, verified full match, process restart, expiry');
 }finally{

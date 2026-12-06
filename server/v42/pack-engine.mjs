@@ -30,6 +30,7 @@ export function compilePackEngine(players,{now=Date.now(),specs=PACKS}={}){
    const caps=spec.rating.map((n,i)=>(n-(spec.rating[i+1]||0))/SCALE),free=[...caps];
    const reserve=(e,p,k)=>{const i=bandOf(e.rating);if(i<0){issues.push(k+' rating outside gold range');return;}free[i]-=p;events.push({p,entry:e,kind:k,band:i});};
    if(spec.icon){if(iconPlan.missing.length)issues.push('Icon-Ratinggruppen fehlen: '+iconPlan.missing.map(([lo,hi])=>lo+'–'+hi).join(', ')+'.');for(const e of iconPlan.entries)reserve(e,e.p*spec.icon/SCALE,'icon');}
+   if(spec.hero){if(heroPlan.missing.length)issues.push('Hero-Ratinggruppen fehlen: '+heroPlan.missing.map(([lo,hi])=>lo+'–'+hi).join(', ')+'.');for(const e of heroPlan.entries)reserve(e,e.p*spec.hero/SCALE,'hero');}
    if(spec.totw){
     const t=bucket(totw,75,99);if(!t.length)issues.push('Keine packbare TOTW-Karte im Katalog.');
     let remaining=spec.totw/SCALE,eligible=t.filter(e=>free[bandOf(e.rating)]>1e-14);
@@ -54,7 +55,7 @@ export function compilePackEngine(players,{now=Date.now(),specs=PACKS}={}){
   }else if(normal.length){
    rows=normal.map(e=>({rating:e.rating,probability:(1-Math.pow(1-normal.filter(x=>x.rating>=e.rating).reduce((s,x)=>s+x.p,0),spec.count))*100}));
   }
-  plans.set(spec.id,{spec,normal,events,low:bucket(standard,75,79),issues,available:issues.length===0,rating:rows,types:{totw:issues.length?null:spec.totw/SCALE*100,icon:issues.length?null:spec.icon/SCALE*100,hero:0,promo:0},targets:{totw:spec.totw/SCALE*100,icon:spec.icon/SCALE*100,hero:null}});
+  plans.set(spec.id,{spec,normal,events,low:bucket(standard,75,79),issues,available:issues.length===0,rating:rows,types:{totw:issues.length?null:spec.totw/SCALE*100,icon:issues.length?null:spec.icon/SCALE*100,hero:issues.length?null:(spec.hero||0)/SCALE*100,promo:0},targets:{totw:spec.totw/SCALE*100,icon:spec.icon/SCALE*100,hero:spec.hero??null}});
  }
  function open(id,u=cryptoUnit){
   const p=plans.get(id);if(!p)throw Error('Invalid economy action');if(!p.available)throw Error('Pack unavailable: catalog conflicts');

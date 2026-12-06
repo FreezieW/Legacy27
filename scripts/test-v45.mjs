@@ -15,6 +15,7 @@ for(const spec of PACKS){
  const r=economy.command(club,'pack',{packId:spec.id});assert.equal(r.state.coins,club.coins-spec.cost);assert.equal(r.draw.cards.length,spec.count);assert(r.draw.cards.filter(c=>c.type==='rare').length>=spec.rare);
 }
 assert.throws(()=>economy.command(club,'pack',{packId:'legends'}));assert.throws(()=>economy.command({...club,coins:0},'pack',{packId:'bronze'}));assert.equal(club.coins,100000);
+const rewards=economy.prepare({...club,unopened:[{type:'gold',name:'Gold reward',rarity:'gold',min:75,count:3},{type:'gold',name:'Gold reward',rarity:'gold',min:75,count:3}]});assert(rewards.unopened.every(p=>p.instanceId));const opened=economy.command(rewards,'pack',{earnedIndex:0,earnedId:rewards.unopened[0].instanceId});assert.equal(opened.state.unopened.length,1);assert.throws(()=>economy.command(opened.state,'pack',{earnedIndex:0,earnedId:rewards.unopened[0].instanceId}));
 for(const [r,a,b] of [[69,15,30],[74,50,100],[79,150,250],[82,200,350],[84,300,450],[86,400,550],[89,500,700],[96,600,800]]){
  const p={id:'std'+r,ovr:r,rarity:r<70?'bronze':r<75?'silver':'gold',type:'common'};
  assert.equal(quicksellValue(p,config,{type:'common',tradeable:true}),a);assert.equal(quicksellValue(p,config,{type:'rare',tradeable:true}),b);assert.equal(quicksellValue(p,config,{type:'rare',tradeable:false}),0);
@@ -30,6 +31,7 @@ assert.equal(economy.settleVerified(club,{mode:'friendly',result:{score:[3,0]},r
 const fixture=economy.catalog.players.filter(p=>kind(p)==='standard').concat(Array.from({length:12},(_,i)=>mk('fixture-icon'+i,85+i,'icon')),Array.from({length:8},(_,i)=>mk('fixture-hero'+i,85+i,'hero')),[mk('fixture-totw75',75,'totw'),mk('fixture-totw83',83,'totw'),mk('fixture-totw87',87,'totw')]);
 for(const r of [75,80,83,85,87,90])fixture.push(mk('fixture-std'+r,r,'gold','common'));
 const engine=compilePackEngine(fixture);
+const configuredHero=compilePackEngine(fixture,{specs:[{...PACKS.find(p=>p.id==='premium'),hero:500}]});const hp=configuredHero.plans.get('premium');assert(hp.available,hp.issues.join(';'));assert(Math.abs(hp.events.filter(e=>e.kind==='hero').reduce((s,e)=>s+e.p,0)-.0005)<1e-12);
 for(const p of engine.plans.values())assert(p.available,p.issues.join(';'));
 for(const id of ['gold','premium']){
  const p=engine.plans.get(id);

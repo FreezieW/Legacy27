@@ -1,7 +1,7 @@
 import {randomUUID,randomBytes,createHmac} from 'node:crypto';
 import {Worker} from 'node:worker_threads';
 import {MarketStore} from './store.mjs';
-import {compileLegacyEconomy,persistEconomyDelta} from './economy.mjs';
+import {compileLegacyEconomy,persistEconomyDelta,identifyEarnedPacks} from './economy.mjs';
 import {initializeInventory,assertEconomySnapshot} from './ownership.mjs';
 import {MAX_EVENTS,MAX_TICKS} from './trace.mjs';
 import {matchReward} from './economy-config.mjs';
@@ -41,7 +41,7 @@ export class MarketHost extends MarketStore{
    await this.lock(c);
    const row=(await c.query('SELECT state,revision FROM legacy_clubs WHERE user_id=$1 FOR UPDATE',[user])).rows[0];if(!row)fail('Club unavailable');
    const exists=(await c.query('SELECT 1 FROM legacy_v42_initialized WHERE user_id=$1',[user])).rowCount;
-   if(!exists){const state=this.economy.prepare(row.state);await c.query('UPDATE legacy_clubs SET state=$2::jsonb WHERE user_id=$1',[user,JSON.stringify(state)]);await initializeInventory(c,user,this.catalog);}
+   if(!exists){const state=this.economy.prepare(row.state);await c.query('UPDATE legacy_clubs SET state=$2::jsonb WHERE user_id=$1',[user,JSON.stringify(state)]);await initializeInventory(c,user,this.catalog);}else if(identifyEarnedPacks(row.state)){await c.query('UPDATE legacy_clubs SET state=$2::jsonb,revision=revision+1,updated_at=clock_timestamp() WHERE user_id=$1',[user,JSON.stringify(row.state)]);}
    return true;
   });
  }

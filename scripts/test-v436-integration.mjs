@@ -34,7 +34,7 @@ export async function testCustomization({base,a,b,pool,req,stop,start,getBase}){
   assert(!cs[0].inbox.some(m=>m.type==='snapshot'&&!m.data.waiting));
   const final=await Promise.all(cs.map(s=>s.take('kit-final')));assert.deepEqual(final[0].kit,final[1].kit);assert(final[0].kit.serverNow>=final[0].kit.deadline);assert.equal(final[0].kit.selected.length,2);assert.deepEqual(final[0].kit.ultras,rooms[0].room.side===0?[cfg.ultras,other.ultras]:[other.ultras,cfg.ultras]);
   const started=await cs[0].take('snapshot',m=>!m.data.waiting&&m.data.time>0);assert(started.data.time>0);
-  for(const s of cs)s.send({type:'kit',matchId:id,id:'ivory'});cs[0].send({type:'forfeit'});await cs[0].take('result');
+  const pre=[(await req(a,'club')).state.coins,(await req(b,'club')).state.coins];for(const s of cs)s.send({type:'kit',matchId:id,id:'ivory'});cs[0].send({type:'forfeit'});const quit=await cs[0].take('result');assert(quit.data.rewards.every(r=>r.total===0));assert.deepEqual([(await req(a,'club')).state.coins,(await req(b,'club')).state.coins],pre);
   assert.equal((await pool.query('SELECT status FROM legacy_v40_matches WHERE id=$1',[id])).rows[0].status,'finished');
   for(const s of cs)s.send({type:'queue',mode:'rivals'});
   const idle=await Promise.all(cs.map(s=>s.take('match')));assert(idle.every(m=>m.room.kitPending));const auto=await Promise.all(cs.map(s=>s.take('kit-final')));assert.deepEqual(auto[0].kit.selected,auto[1].kit.selected);assert(auto[0].kit.serverNow>=auto[0].kit.deadline);cs[0].send({type:'forfeit'});await cs[0].take('result');

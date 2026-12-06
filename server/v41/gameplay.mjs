@@ -1,0 +1,43 @@
+// V41 patch of the archived V39 engine, used by offline and online.
+export function patchV41Engine(source){
+ const replace=(a,b)=>{if(source.split(a).length!==2)throw Error('V41 engine anchor mismatch: '+a.slice(0,100));source=source.replace(a,b);};
+ replace('const skillBurst=(p.skillCooldown||0)>0?1.055:1;','p.v41Sprint=isSprinting&&length>.45;const skillBurst=(p.skillCooldown||0)>0?1.055:1;');
+ replace('const backLine=clamp(ballAx-29,-42,-29);','const carrier=b.owner==null?null:this.players[b.owner],counter=carrier&&carrier.team!==p.team&&carrier.vx*side<-5;const backLine=clamp(ballAx-(counter?31:22),-42,-8);');
+ replace('const midLine=clamp(backLine+14,-26,5);','const midLine=clamp(backLine+12,-29,9);');
+ replace('const forwardLine=clamp(midLine+14,-11,28);','const forwardLine=clamp(midLine+13,-16,28);');
+ replace('const maxMove=isBack?15:isMid?32:37;','const maxMove=isBack?29:isMid?32:37;');
+ replace('const weight=isBack?.76:isMid?.94:.89;','const weight=isBack?.90:isMid?.94:.89;');
+ replace('const backLinePenalty=q.index>=1&&q.index<=4?13:0;','const backLinePenalty=q.index>=2&&q.index<=3?5:0;');
+ replace("const zoneRange=shape.role==='forward'?37:shape.role==='mid'?43:19;","const zoneRange=shape.role==='forward'?37:shape.role==='mid'?43:34;");
+ replace("(shape.role!=='back'||b.x*side<-19);","(shape.role!=='back'||b.x*side<18);");
+ replace("const pressX=shape.role==='back'?15:shape.role==='mid'?34:32;","const pressX=shape.role==='back'?29:shape.role==='mid'?34:32;");
+ replace("destZ=lerp(destZ,clamp(opponent.z*(shape.role==='back'?.26:.48),p.homeZ-18,p.homeZ+18),weight*(shape.role==='back'?.22:.86));","destZ=lerp(destZ,clamp(opponent.z*(shape.role==='back'?.26:.48),p.homeZ-18,p.homeZ+18),weight*(shape.role==='back'?.22:.86));const lane=this.v41CoverLane(p,opponent,shape);if(lane){destX=lerp(destX,lane.x,.50);destZ=lerp(destZ,lane.z,.48);}");
+ replace('const dx=destX-p.x,dz=destZ-p.z,d=Math.hypot(dx,dz);let targetSpeed=',"const aerial=this.v41AerialDestination(p,b,own);if(aerial){destX=aerial.x;destZ=aerial.z;chase=aerial.chase;}const dx=destX-p.x,dz=destZ-p.z,d=Math.hypot(dx,dz);let targetSpeed=");
+ replace('const reach=1.18+((p.info.stats.REF||72)/100)*1.55;','const reach=1.25;');
+ replace('if(dx>2.45||dz>reach||futureY>2.72)continue;','if(!this.v41KeeperContact(p,b,dt))continue;');
+ replace('if(Math.abs(b.vx)<27&&dz<1.0&&futureY<1.75){','if(Math.abs(b.vx)<27&&dz<.62&&futureY<1.65){');
+ replace('  // Full-body tackle: low horizontal torso, leading leg outstretched, trailing knee bent.',V41_POSE+'\n  // Full-body tackle: low horizontal torso, leading leg outstretched, trailing knee bent.');
+ replace("r.draw('sphere',b.x+.035,y+.073,b.z+.05,.09,.07,.07,color('#172a36'));","const rot=b.v41Rotation||0;r.draw('sphere',b.x+Math.cos(rot)*.055,y+.073,b.z+Math.sin(rot)*.055,.09,.07,.07,color('#172a36'));");
+ replace("r.draw('sphere',b.x-.05,y-.04,b.z-.055,.06,.045,.055,color('#172a36'));","r.draw('sphere',b.x-Math.cos(rot)*.065,y-.04,b.z-Math.sin(rot)*.065,.06,.045,.055,color('#172a36'));");
+ replace('diveHeight:p.diveHeight,slide:p.slide?','diveHeight:p.diveHeight,v41Pose:p.v41Pose?{...p.v41Pose}:null,slide:p.slide?');
+ replace("p.diveHeight=u.diveHeight||'low';p.slide=","p.diveHeight=u.diveHeight||'low';p.v41Pose=u.v41Pose&&v.v41Pose?{...u.v41Pose,elapsed:lerp(u.v41Pose.elapsed,v.v41Pose.elapsed,f)}:u.v41Pose?{...u.v41Pose}:null;p.slide=");
+ replace("spin:this.ball.spin,owner:this.ball.owner","spin:this.ball.spin,v41Rotation:this.ball.v41Rotation||0,owner:this.ball.owner");
+ replace('b.owner=null;b.vx=b.vz=b.vy=0;\n  this.cameraX=','b.owner=null;b.vx=b.vz=b.vy=0;b.v41Rotation=lerp(a.ball.v41Rotation||0,c.ball.v41Rotation||0,f);\n  this.cameraX=');
+ replace("||(this.ball.owner!==null&&this.players[this.ball.owner].team===0),stamina:","||(this.ball.owner!==null&&this.players[this.ball.owner].team===0)||this.v41AttackingHUD(),stamina:");
+ replace('window.LegacyMatch=MatchGame;',V41_METHODS+'\nwindow.LegacyMatch=MatchGame;');
+ return source;
+}
+export function gameplayV41Html(html){
+ const start=html.indexOf('/* LEGACY 27 — self-contained WebGL'),end=html.indexOf('</script>',start);
+ if(start<0||end<=start)throw Error('Missing original V41 engine');
+ html=html.slice(0,start)+patchV41Engine(html.slice(start,end))+html.slice(end);
+ const replace=(a,b)=>{if(html.split(a).length!==2)throw Error('V41 UI anchor mismatch: '+a.slice(0,100));html=html.replace(a,b);};
+ replace('.act-shoot[data-action="shoot"]::after{','.act-pass[data-action="pass"]::after,.act-through[data-action="through"]::after,.act-shoot[data-action="shoot"]::after{');
+ replace("if(['shoot','pass','through'].includes(obj.a))game.action","if(obj.a==='pass'||obj.a==='through')swipe=dy<-24&&Math.abs(dy)>Math.abs(dx)?'up':'';if(['shoot','pass','through'].includes(obj.a))game.action");
+ replace("  obj.btn.dataset.drag=dir;\n }\n e.preventDefault();","  obj.btn.dataset.drag=dir;\n }else if(obj.a==='pass'||obj.a==='through'){const dx=e.clientX-obj.x,dy=e.clientY-obj.y;obj.btn.dataset.drag=dy<-24&&Math.abs(dy)>Math.abs(dx)?'loft':'';}\n e.preventDefault();");
+ replace('.act-shoot[data-drag="power"]{','.act[data-drag="loft"]{box-shadow:0 0 0 3px #eacf78,inset 0 0 20px #eacf7855}\n.act-shoot[data-drag="power"]{');
+ return html;
+}
+
+const V41_POSE="  if(p.v41Pose){\n   const pose=p.v41Pose,t=clamp(pose.elapsed/pose.duration,0,1),arc=Math.sin(PI*t),jump=pose.kind==='header'?.48*arc:pose.kind==='bicycle'?.72*arc:.16*arc;\n   const f=(forward,lateral=0)=>rx(lateral,forward),tor=f(pose.kind==='header'?.27*arc:-.15*arc),head=f(pose.kind==='header'?.48*arc:pose.kind==='bicycle'?-.86*arc:0);\n   const horizontal=pose.kind==='bicycle'&&arc>.42,bodyY=horizontal?1.02+jump:1.47*scale+jump;\n   drawPlayer('cyl',p.x,.012,p.z,1.2,.012,.8,[0,0,0,.23]);\n   drawPlayer('cube',tor.x,bodyY,tor.z,torsoW,horizontal?.45:torsoH,horizontal?1.15:.43,shirt,yaw);\n   drawPlayer('cube',tor.x,bodyY-.39,tor.z,hipW,.22,.43,shorts,yaw);\n   drawPlayer('sphere',head.x,horizontal?bodyY+.12:2.31*scale+jump,head.z,headR,headR*1.08,headR*.96,skin);\n   drawPlayer('sphere',head.x,(horizontal?bodyY+.12:2.31*scale+jump)+.24,head.z,headR,.18,headR,hair);\n   for(const side of [-1,1]){\n    const arm=f(-.2,side*.56);drawPlayer('cyl',arm.x,bodyY+.02,arm.z,armT,armL,armT,skin,yaw);\n    const kick=side===1&&pose.kind!=='header',foot=f(kick?1.08*arc:-.18,side*.21);\n    const footY=horizontal?(kick?1.9*arc+.4:.55):kick?.15+.92*arc:.12+jump;\n    drawPlayer('cube',foot.x,footY+.28,foot.z,legT,.55,legT,shorts,yaw);\n    drawPlayer('cyl',foot.x,footY+.12,foot.z,legT*.92,.29,legT*.92,socks,yaw);\n    drawPlayer('cube',foot.x,footY,foot.z,.29,.17,.45,boot,yaw);\n   }\n   if(i===this.active)drawPlayer('cyl',p.x,.06,p.z,1.55,.025,1.55,color('#4af3df'));\n   return;\n  }";
+import {V41_METHODS} from './mechanics.mjs';

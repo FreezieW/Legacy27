@@ -37,6 +37,7 @@ export function gameplayV41Html(html){
  replace("if(['shoot','pass','through'].includes(obj.a))game.action","if(obj.a==='pass'||obj.a==='through')swipe=dy<-24&&Math.abs(dy)>Math.abs(dx)?'up':'';if(['shoot','pass','through'].includes(obj.a))game.action");
  replace("  obj.btn.dataset.drag=dir;\n }\n e.preventDefault();","  obj.btn.dataset.drag=dir;\n }else if(obj.a==='pass'||obj.a==='through'){const dx=e.clientX-obj.x,dy=e.clientY-obj.y;obj.btn.dataset.drag=dy<-24&&Math.abs(dy)>Math.abs(dx)?'loft':'';}\n e.preventDefault();");
  replace('.act-shoot[data-drag="power"]{','.act[data-drag="loft"]{box-shadow:0 0 0 3px #eacf78,inset 0 0 20px #eacf7855}\n.act-shoot[data-drag="power"]{');
+ html=html.replace(/<title>LEGACY 27 V(?:39|40\.1) — ULTIMATE CLUB<\/title>/,'<title>LEGACY 27 V41 — ULTIMATE CLUB</title>');
  return html;
 }
 

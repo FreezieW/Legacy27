@@ -8,8 +8,8 @@
   },
   "scripts": {
     "build": "node scripts/restore-original.mjs",
-    "start": "node scripts/preflight-v40.mjs && node server/index.mjs",
-    "test": "node --check server/index.mjs && node --check server/bridge.js && node scripts/restore-original.mjs && node scripts/test-match-start.mjs && npm run test:v40 && node --check scripts/preflight-v40.mjs && npm audit --omit=dev --audit-level=high && node scripts/test-release-gate.mjs && node scripts/test-v41.mjs",
+    "start": "node scripts/preflight-v40.mjs --deploy && node server/index.mjs",
+    "test": "node --check server/index.mjs && node --check server/bridge.js && node scripts/restore-original.mjs && node scripts/test-match-start.mjs && npm run test:v40 && node --check scripts/preflight-v40.mjs && node scripts/test-deploy-readiness.mjs && npm audit --omit=dev --audit-level=high && node scripts/test-release-gate.mjs && node scripts/test-v41.mjs",
     "test:v40": "node scripts/test-v40-core.mjs && node scripts/test-v40-authority.mjs && node scripts/test-v40-store.mjs && node scripts/test-v40-roster-shootout.mjs && node scripts/test-v40-gateway.mjs && node scripts/test-v40-presentation.mjs && node scripts/test-v40-parity.mjs",
     "test:integration": "V40_PREFLIGHT=1 node scripts/preflight-v40.mjs"
   },

@@ -5,6 +5,7 @@ import {randomBytes,randomUUID} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
+import {bindDeployReadiness} from './deploy-readiness.mjs';
 import pg from 'pg';
 import WebSocket from 'ws';
 import {originalCatalog} from '../server/v40/roster.mjs';
@@ -16,7 +17,9 @@ if(process.env.V40_PREFLIGHT!=='1'){console.log('V40 real integration gate skipp
 if(!connectionString)throw Error('V40 integration requires DATABASE_URL');
 const schema='legacy_v40_test_'+randomBytes(12).toString('hex');
 const admin=new Pool({connectionString,max:1,connectionTimeoutMillis:5000,statement_timeout:8000,query_timeout:10000});
-let pool,child,created=false;
+let pool,child,readiness,created=false;
+// A deployment is never allowed to wait indefinitely or continue after a failed gate.
+const watchdog=setTimeout(()=>{console.error('V40 INTEGRATION DEADLINE at '+stage);child?.kill('SIGKILL');process.exit(1);},180000);
 const sockets=new Set();
 let stage='create isolated schema';
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
@@ -29,6 +32,10 @@ function socketClient(url,cookie,origin){
  return {ws,inbox,send:m=>ws.send(JSON.stringify(m)),take:async(type,p=()=>true)=>waitFor(()=>{const i=inbox.findIndex(m=>m.type===type&&p(m));return i<0?null:inbox.splice(i,1)[0];}),close:()=>ws.terminate()};
 }
 try{
+ if(process.argv.includes('--deploy')){
+   readiness=await bindDeployReadiness(Number(process.env.PORT||3000),'0.0.0.0');
+   console.log('V40 deploy readiness port bound; HTTP 503 until integration completes');
+ }
  await admin.query('CREATE SCHEMA "'+schema+'"');created=true;
  pool=new Pool({connectionString,options:'-c search_path='+schema,max:4,connectionTimeoutMillis:5000,statement_timeout:8000,query_timeout:10000});
  assert.equal((await pool.query('SELECT current_schema() AS name')).rows[0].name,schema);
@@ -38,14 +45,20 @@ try{
  const saved={version:2,clubName:'Integration fixture',coins:1000,xp:0,cards,squad:cards.slice(0,11).map(x=>x.id),formation:'4-3-3',settings:{},matches:0,wins:0,draws:0,losses:0,goals:0,conceded:0};
  step('start actual application in isolated schema');
  let port=0,childError=false;
+ console.log('V40 isolated application: launching Node child on loopback');
  child=spawn(process.execPath,['server/index.mjs'],{env:{...process.env,NODE_ENV:'test',PORT:'0',V40_ENABLED:'1',V40_PREFLIGHT:'0',V40_TEST_SCHEMA:schema},stdio:['ignore','pipe','pipe']});
- child.on('exit',()=>childError=true);child.on('error',()=>childError=true);
- let buffer='';child.stdout.on('data',data=>{buffer+=data;let i;while((i=buffer.indexOf('\n'))>=0){const line=buffer.slice(0,i);buffer=buffer.slice(i+1);try{const e=JSON.parse(line);if(e.event==='server_listening')port=e.port;if(e.event==='migration_error'||e.event==='v40_engine_error'||e.event==='v40_settlement_retry')console.log('V40 isolated application event: '+e.event+' '+(e.code||''));}catch{}}});
- child.stderr.on('data',()=>{});
+ child.on('spawn',()=>console.log('V40 isolated application: child spawned'));
+ child.on('exit',(code,signal)=>{childError=true;console.log('V40 isolated application: child exit code='+code+' signal='+signal);});
+ child.on('error',e=>{childError=true;console.error('V40 isolated application: spawn error '+(e.code||'unknown'));});
+ let buffer='';child.stdout.on('data',data=>{buffer+=data;let i;while((i=buffer.indexOf('\n'))>=0){const line=buffer.slice(0,i);buffer=buffer.slice(i+1);try{const e=JSON.parse(line);if(e.event==='server_listening'){port=e.port;console.log('V40 isolated application: loopback port ready');}if(e.event==='migration_ready'||e.event==='v40_ready')console.log('V40 isolated application event: '+e.event);if(e.event==='migration_error'||e.event==='v40_engine_error'||e.event==='v40_settlement_retry')console.log('V40 isolated application event: '+e.event+' '+(e.code||''));}catch{}}});
+ // Report error classes/codes without dumping environment variables, credentials or stack payloads.
+ child.stderr.on('data',data=>{const message=data.toString();const kind=message.match(/\b(?:TypeError|SyntaxError|ReferenceError|RangeError|Error|EADDRINUSE|EACCES|ECONNREFUSED|ERR_[A-Z_]+)\b/)?.[0]||'unknown';console.error('V40 isolated application stderr: '+kind);});
  await waitFor(()=>{if(childError)throw Error('Isolated application exited');return port;});
+ step('isolated application health and database migration');
  const base='http://127.0.0.1:'+port,wsURL='ws://127.0.0.1:'+port+'/v40/ws';
  await waitFor(async()=>{try{const r=await fetch(base+'/health',{signal:AbortSignal.timeout(2000)});if(!r.ok)return false;const h=await r.json();return h.database&&h.version==='V41';}catch{return false;}});
- assert.equal(await (await fetch(base+'/offline')).text(),(await import('../server/v41/gameplay.mjs')).gameplayV41Html((await import('../server/match-start-fix.mjs')).repairMatchStart(source)),'offline exact shared V41 HTML');
+ step('verify shared V41 offline response');
+ assert.equal(await (await fetch(base+'/offline',{signal:AbortSignal.timeout(10000)})).text(),(await import('../server/v41/gameplay.mjs')).gameplayV41Html((await import('../server/match-start-fix.mjs')).repairMatchStart(source)),'offline exact shared V41 HTML');
  const accounts=[];
  step('real registration, save, authentication, news and assets');
  for(let i=0;i<4;i++){
@@ -150,5 +163,5 @@ finally{
  if(child&&child.exitCode===null){child.kill('SIGTERM');await Promise.race([once(child,'exit'),delay(4000)]);if(child.exitCode===null){child.kill('SIGKILL');await Promise.race([once(child,'exit'),delay(1000)]);}}
  await pool?.end();
  if(created){await admin.query('DROP SCHEMA "'+schema+'" CASCADE');console.log('V40 isolated test schema removed');}
- await admin.end();
+ try{await admin.end();}finally{await readiness?.close();clearTimeout(watchdog);}
 }

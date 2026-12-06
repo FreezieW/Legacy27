@@ -24,11 +24,11 @@ try{
  const authority=async c=>assert.equal((await c.query('SELECT current_schema() AS name')).rows[0].name,schema);
  const tx=async fn=>{const c=await pool.connect();try{await c.query('BEGIN');await authority(c);const v=await fn(c);await c.query('COMMIT');return v;}catch(e){try{await c.query('ROLLBACK');}catch{}throw e;}finally{c.release();}};
  await tx(async c=>{for(const path of ['../server/schema.sql','../server/v42/schema.sql','../server/v42/ownership.sql'])await c.query(readFileSync(new URL(path,import.meta.url),'utf8'));});
- for(const [i,id] of users.entries()){await pool.query('INSERT INTO legacy_users(id,name,name_key,salt,password_hash) VALUES($1,$2,$2,$3,$3)',[id,'fixture'+i,'fixture']);await pool.query('INSERT INTO legacy_clubs(user_id,state) VALUES($1,$2::jsonb)',[id,JSON.stringify({coins:initial,cards:i===0?cards:[],squad:i===0?[inSquad.id]:[],version:2})]);}
+ for(const [i,id] of users.entries()){await pool.query('INSERT INTO legacy_users(id,name,name_key,salt,password_hash) VALUES($1,$2,$2,$3,$3)',[id,'fixture'+i,'fixture']);await pool.query('INSERT INTO legacy_clubs(user_id,state) VALUES($1,$2::jsonb)',[id,JSON.stringify({coins:initial,cards:i===0?cards:[],squad:i===0?[inSquad.id,...Array(10).fill(null)]:Array(11).fill(null),version:2})]);}
  // Migrate populated legacy clubs without changing original local IDs or squad references.
  for(const id of users)await tx(async c=>{await c.query('SELECT pg_advisory_xact_lock(270042)');await initializeInventory(c,id,catalog);});
  const migrated=(await pool.query('SELECT state,revision FROM legacy_clubs WHERE user_id=$1',[seller])).rows[0];
- assert.equal(migrated.state.cards.length,cards.length);assert.deepEqual(migrated.state.squad,[inSquad.id]);
+ assert.equal(migrated.state.cards.length,cards.length);assert.deepEqual(migrated.state.squad,[inSquad.id,...Array(10).fill(null)]);
  for(const [i,card] of cards.entries()){assert.equal(migrated.state.cards[i].id,card.id);Object.assign(card,migrated.state.cards[i]);}
  assert.equal(new Set(cards.map(c=>c.instanceId)).size,cards.length);
  await tx(async c=>{await c.query('SELECT pg_advisory_xact_lock(270042)');const r=await initializeInventory(c,seller,catalog);assert.equal(r.revision,Number(migrated.revision));});

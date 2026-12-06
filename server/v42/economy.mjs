@@ -10,11 +10,11 @@ const fail=m=>{throw Error(m);};
 export function identifyEarnedPacks(state){if(!Array.isArray(state.unopened))return false;let changed=false;for(const p of state.unopened)if(!p.instanceId){p.instanceId=randomUUID();changed=true;}return changed;}
 function section(source,a,b){const i=source.indexOf(a),j=source.indexOf(b,i+a.length);if(i<0||j<=i)fail('Missing original economy anchor: '+a);return source.slice(i,j);}
 const secureMath=Object.create(Math,{random:{value:()=>randomInt(0,2**48-1)/2**48}});
-export function compileLegacyEconomy(source){
+export function compileLegacyEconomy(source,{clock=Date.now}={}){
  if(createHash('sha256').update(source).digest('hex')!==ORIGINAL_SHA)fail('Original economy verification failed');
- const catalog=originalCatalog(source),DATA=catalog.DATA;let packEngine=compilePackEngine(DATA.players),cachedAvailability=availabilityKey();
- function availabilityKey(){const now=Date.now();return DATA.players.filter(p=>availability(p,now).channels.includes('pack')&&availability(p,now).active).map(p=>p.id).join('|');}
- function getPackEngine(){const key=availabilityKey();if(key!==cachedAvailability){packEngine=compilePackEngine(DATA.players);cachedAvailability=key;}return packEngine;}
+ const catalog=originalCatalog(source),DATA=catalog.DATA;const initialNow=clock();let packEngine=compilePackEngine(DATA.players,{now:initialNow}),cachedAvailability=availabilityKey(initialNow);
+ function availabilityKey(now){return DATA.players.filter(p=>availability(p,now).channels.includes('pack')&&availability(p,now).active).map(p=>p.id).join('|');}
+ function getPackEngine(){const now=clock(),key=availabilityKey(now);if(key!==cachedAvailability){packEngine=compilePackEngine(DATA.players,{now});cachedAvailability=key;}return packEngine;}
  const chunks=[
   section(source,'function fresh(){','\nlet state;try'),
   section(source,'state.settings={...fresh().settings,...state.settings};','\nlet seasonTab='),
@@ -56,7 +56,7 @@ export function compileLegacyEconomy(source){
  function run(initial,action,args={},locked=new Set(),verifiedMatch=null){
   // The trusted original starter factory generates independent clubs. Existing data are cloned.
   const data=initial?DATA:{...DATA,starter:DATA.makeStarter(DATA.players)};
-  const mint=(p,type)=>{if(!DATA.byId.has(p.id))fail('Unknown catalog mint');const id=randomUUID();return {id,instanceId:id,playerId:p.id,type,tradeable:availability(p).tradeable===true,games:0,goals:0,assists:0};};
+  const mint=(p,type)=>{if(!DATA.byId.has(p.id))fail('Unknown catalog mint');const id=randomUUID();return {id,instanceId:id,playerId:p.id,type,tradeable:availability(p,clock()).tradeable===true,games:0,goals:0,assists:0};};
   const copy=initial?structuredClone(initial):null;if(copy)identifyEarnedPacks(copy);const r=program(data,secureMath,Date,copy,action,args,locked,verifiedMatch,mint,catalog.chemistry.chemistryDetails,catalog.chemistry.effectiveMatchPlayer,getPackEngine(),matchReward);identifyEarnedPacks(r.state);return r;
  }
  return {catalog:DATA,get packEngine(){return getPackEngine();},packOdds:()=>getPackEngine().publicOdds(),prepare:state=>run(state,'prepare').state,command:(state,action,args,locked)=>{if(action==='verified-match'||action==='match-options'||action==='prepare')fail('Internal economy action');return run(state,action,args,locked);},matchOptions:(state,args,locked)=>run(state,'match-options',args,locked),settleVerified:(state,verifiedMatch,locked)=>run(state,'verified-match',{},locked,verifiedMatch)};

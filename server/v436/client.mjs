@@ -47,7 +47,7 @@ import {KITS,celebrations,slots,situations,defaults,validateConfig,contrasts,mak
  async function offline({mode,names,players}){
   if(starting||selection)throw Error('Trikotauswahl läuft bereits');starting=true;
   let cfg;try{cfg=await ensure();}catch(e){cfg=config;host?.toast('Personalisierung derzeit nicht abrufbar; zuletzt geladene Trikots werden verwendet.');}
-  const choice=makeSelection([clone(cfg),defaults()],Date.now());
+  const guest=defaults(),kit=KITS[guest.kits.away];guest.ultras.primary=kit.main;guest.ultras.secondary=kit.secondary;guest.ultras.pyroColor='#ff7538';guest.ultras.smokeColor='#e3a9a5';guest.ultras.banner=String(names[1]||'GASTTEAM').replace(/[\u0000-\u001f\u007f]/g,'').slice(0,32);const choice=makeSelection([clone(cfg),guest],Date.now());
   return new Promise(resolve=>createSelection({mode,names,players,packet:selectionPacket(choice,Date.now()),onChoose:id=>{if(choose(choice,0,id,Date.now())){selection.packet=selectionPacket(choice,Date.now());refreshSelection();}},onEnd:resolve}));
  }
  function online(room,send){const s=room.side;createSelection({mode:room.mode,names:[room.names[s],room.names[1-s]],players:[room.squads[s].players[9],room.squads[1-s].players[9]],side:s,packet:room.kit,onChoose:send,online:true});}

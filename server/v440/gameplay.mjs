@@ -61,9 +61,9 @@ const METHODS=String.raw`// Visual procedures have their own hash; never consume
   const strength=u.intensity/100;
   const energy=against?.12:miss?.19:late?(e.intense?1:.60):goal?(e.cheer?1:.32):initial?.80:attack?.67:.35;
   return {u,initial,goal,late,against,attack,miss,energy:energy*strength,
-   flags:u.flags!=='none'&&(late?u.events.goal.flags:!!e.flags),blocks:initial||goal||late||u.events.during.blocks,
+   flags:strength>0&&u.flags!=='none'&&(late?u.events.goal.flags:!!e.flags),blocks:initial||goal||late||u.events.during.blocks,
    choreo:u.choreography!=='none'&&(initial||late)&&!!e.choreography,
-   pyro:!!(initial||goal||late)&&!!e.pyro,smoke:!!(initial||goal||late)&&!!e.smoke,
+   pyro:strength>0&&!!(initial||goal||late)&&!!e.pyro,smoke:strength>0&&!!(initial||goal||late)&&!!e.smoke,
    support:late?!!e.volume:goal?!!e.cheer:initial||!!u.events.during.support};
  };
  // Bounded LOD budgets for the existing immediate-mode WebGL / Canvas world renderer.
@@ -150,10 +150,10 @@ const METHODS=String.raw`// Visual procedures have their own hash; never consume
     const i=row*cols+j,z=-33+(j+.5)*66/cols,x=s*(FIELD_X+12+row*2.7),y=8+row*2.02;
     const wave=Math.sin(t*(2+3*m.energy)+j*.66+row*.7),lift=Math.max(0,wave)*m.energy*.45;
     let c=hash(i,team)<.66?u.primary:u.secondary;
-    if(m.choreo){if(u.choreography==='stripes')c=j%4<2?u.primary:u.secondary;else if(u.choreography==='mosaic')c=(j+row)%2?u.primary:u.secondary;else c=Math.abs(j-(cols-1)/2)<cols*.26?u.secondary:u.primary;g.v440Stats.choreography++;}
+    if(m.choreo){if(u.choreography==='stripes')c=j%4<2?u.primary:u.secondary;else if(u.choreography==='mosaic')c=(j+row)%2?u.primary:u.secondary;else c=Math.abs(j-(cols-1)/2)<cols*.26?u.secondary:u.primary;this.v440Stats.choreography++;}
     draw(this,'cube',x,y+lift,z,1.05,.85,Math.min(2.2,42/cols),rgba(c),0);
     if(near&&j%2===0){for(let k=0;k<(budget.detail?2:1);k++)draw(this,'sphere',x,y+.64+lift,z+(k-.5)*.8,.34,.39,.34,rgba('#c69572'));if(m.choreo||wave>.40)draw(this,'cube',x-s*.42,y+.80+lift,z,.10,.19,1.35,rgba(u.secondary));if(m.flags&&j%4===0)flag(this,x-s*.6,y-.15,z+.5,u,t*(2+3*m.energy)+j,.70,s*PI/2);}
-    g.v440Stats.blocks++;
+    this.v440Stats.blocks++;
    }
    if(u.banner){draw(this,'cube',s*(FIELD_X+6.6),2.15,0,.24,1.45,Math.min(31,Math.max(9,u.banner.length*.85)),rgba(u.primary));this.v440BannerPoints.push({team,x:s*(FIELD_X+6.44),y:2.15,z:0,text:u.banner,color:u.secondary,bg:u.primary});}
    if(m.flags){const n=near?Math.max(1,Math.round(budget.flags*(.4+u.intensity/100*.6))):2;for(let i=0;i<n;i++)flag(this,s*(FIELD_X+10+(i%2)*2),8.2,-28+(i+.5)*56/n,u,t*(2+4*m.energy)+i*1.4,i%3===0?3.5:2.0,s*PI/2);}

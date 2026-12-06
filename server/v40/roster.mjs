@@ -2,8 +2,9 @@
 import {expandCatalog} from '../v451/catalog.mjs';
 import {expandTotwCatalog} from '../v461/totw.mjs';
 import {expandForgottenCatalog} from '../v46/catalog.mjs';
+import {expandFoundingCatalog,foundingChemistry} from '../v462/catalog.mjs';
 export function originalCatalog(verifiedOriginal){
- verifiedOriginal=expandForgottenCatalog(expandTotwCatalog(expandCatalog(verifiedOriginal)));
+ verifiedOriginal=foundingChemistry(expandFoundingCatalog(expandForgottenCatalog(expandTotwCatalog(expandCatalog(verifiedOriginal)))));
  const start=verifiedOriginal.indexOf('/* LEGACY27 REAL PLAYER CATALOG'),end=verifiedOriginal.indexOf('</script>',start);
  if(start<0||end<=start)throw Error('Missing V39 catalog');
  const window={};new Function('window',verifiedOriginal.slice(start,end))(window);

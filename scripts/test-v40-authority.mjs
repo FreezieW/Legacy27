@@ -21,6 +21,9 @@ function test(A,source,assert){
  m.input(0,{type:'action',action:'pass',power:.5});assert(g.ball.owner===holder,'opponent cannot use away pass');
  m.input(1,{type:'action',action:'pass',power:.5});assert(g.ball.owner===null&&g.ball.passFromTeam===1,'away passing original physics');
  const s=m.snapshot();assert(s.players.length===22&&s.active[1]>=11&&s.score.length===2,'shared snapshot');
+ // Server-only fixture: place the ball just across the original goal line, never via network input.
+ const goal=new A.AuthorityMatch(make,opts);goal.game.restart=null;Object.assign(goal.game.ball,{x:60.5,z:0,y:.23,owner:null,vx:0,vy:0,vz:0});goal.game.checkGoalAndOut();
+ assert(goal.game.score[0]===1&&goal.snapshot().events.some(e=>e.kind==='goal'&&e.team===0),'original goal event and score');
  const another=new A.AuthorityMatch(make,opts);
  assert(another.game!==g&&another.game.players[0]!==g.players[0],'isolated concurrent matches');
  for(let i=0;i<3600&&!another.result;i++){

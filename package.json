@@ -9,12 +9,12 @@
   "scripts": {
     "build": "node scripts/restore-original.mjs",
     "start": "node scripts/preflight-v40.mjs && node server/index.mjs",
-    "test": "node --check server/index.mjs && node --check server/bridge.js && node scripts/restore-original.mjs && node scripts/test-match-start.mjs && npm run test:v40 && node --check scripts/preflight-v40.mjs",
+    "test": "node --check server/index.mjs && node --check server/bridge.js && node scripts/restore-original.mjs && node scripts/test-match-start.mjs && npm run test:v40 && node --check scripts/preflight-v40.mjs && npm audit --omit=dev --audit-level=high",
     "test:v40": "node scripts/test-v40-core.mjs && node scripts/test-v40-authority.mjs && node scripts/test-v40-store.mjs && node scripts/test-v40-roster-shootout.mjs && node scripts/test-v40-gateway.mjs && node scripts/test-v40-presentation.mjs",
     "test:integration": "V40_PREFLIGHT=1 node scripts/preflight-v40.mjs"
   },
   "dependencies": {
     "pg": "8.16.3",
-    "ws": "8.18.3"
+    "ws": "8.23.1"
   }
 }

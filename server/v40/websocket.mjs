@@ -5,13 +5,13 @@ import {CompetitiveGateway} from './gateway.mjs';
 import {compileOnlineEngine} from './authority.mjs';
 import {originalCatalog} from './roster.mjs';
 
-export function installCompetitive({server,pool,tx,ready,authenticate,sameOrigin,original,log}){
+export function installCompetitive({server,pool,tx,ready,authenticate,sameOrigin,original,log,minutes=2}){
  const config=JSON.parse(readFileSync(new URL('./config.json',import.meta.url),'utf8'));
  const store=new CompetitiveStore({pool,tx,config}),catalog=originalCatalog(original),make=compileOnlineEngine(original);
- const gateway=new CompetitiveGateway({store,make,catalog,config,log});
+ const gateway=new CompetitiveGateway({store,make,catalog,config,log,minutes});
  const wss=new WebSocketServer({noServer:true,maxPayload:16384,perMessageDeflate:false,clientTracking:false});
  let initialized=false,init;
- async function initialize(){if(initialized)return true;if(!init)init=(async()=>{if(!await ready())return false;await store.abandonAfterRestart();initialized=true;return true;})().finally(()=>{init=null;});return init;}
+ async function initialize(){if(initialized)return true;if(!init)init=(async()=>{if(!await ready())return false;await store.abandonAfterRestart();initialized=true;log('v40_ready',{maxMatches:config.matchmaking.maxMatches});return true;})().finally(()=>{init=null;});return init;}
  const reject=(socket,status)=>{try{socket.end('HTTP/1.1 '+status+'\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');}catch{socket.destroy();}};
  server.on('upgrade',(req,socket,head)=>{
   socket.on('error',()=>socket.destroy());

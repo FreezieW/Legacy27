@@ -95,6 +95,20 @@ try{
    a.send({type:'forfeit'});a.send({type:'forfeit'});await a.take('result');await b.take('result');
  }
  assert.equal(Number((await pool.query('SELECT count(*) FROM legacy_v40_participants WHERE active')).rows[0].count),0);
+ step('real complete shortened WebSocket match, normal final whistle');
+ await delay(250);
+ for(const c of cs)c.inbox.splice(0,c.inbox.length);
+ cs[0].send({type:'invite',target:accounts[1].id});const nextInvite=(await cs[1].take('social',m=>m.invites.length>0)).invites[0];await cs[0].take('social',m=>m.invites.length>0);
+ cs[1].send({type:'inviteResponse',id:nextInvite.id,action:'accept'});
+ const full=await Promise.all([cs[0].take('match'),cs[1].take('match')]);
+ const fullId=full[0].room.id;assert.equal(fullId,full[1].room.id);
+ const until=Date.now()+25000;let lastAction=0,sawHalf=false,sawRunning=false;
+ while(Date.now()<until&&!cs[0].inbox.some(m=>m.type==='result')){
+   const last=cs[0].inbox.filter(m=>m.type==='snapshot').at(-1)?.data;
+   if(last){if(last.half===2)sawHalf=true;if(last.time>0)sawRunning=true;if(last.restart&&Date.now()-lastAction>350){const side=last.restart.team,client=cs[full[0].room.side===side?0:1];client.send({type:'action',action:last.restart.type==='penalty'?'shoot':'pass',power:.6});lastAction=Date.now();}}
+   await delay(80);
+ }
+ const finalA=(await cs[0].take('result')).data,finalB=(await cs[1].take('result')).data;assert.deepEqual(finalA,finalB);assert(!finalA.abandon&&sawHalf&&sawRunning);assert.equal((await pool.query('SELECT status FROM legacy_v40_matches WHERE id=$1',[fullId])).rows[0].status,'finished');
  for(const c of cs)c.close();
  step('PostgreSQL progression, checkpoints, claims, Champions qualification, ranks');
  let now=Date.parse('2026-12-05T12:00:00Z');const store=new CompetitiveStore({pool,tx,config:cfg,clock:()=>now});

@@ -67,22 +67,22 @@ export const TOTW_RELEASES = [
         "source": "https://sports.yahoo.com/soccer/articles/nightmare-barcola-caicedo-runs-show-143406212.html"
       },
       {
-        "baseId": "V22CHE006",
+        "baseId": "V2303D03",
         "slot": "IV",
-        "baseRating": 83,
-        "club": "Chelsea FC",
-        "league": "Premier League",
+        "baseRating": 78,
+        "club": "1. FSV Mainz 05",
+        "league": "Bundesliga",
         "upgrade": 1,
         "boost": {
           "PAC": 1,
           "SHO": 0,
-          "PAS": 1,
-          "DRI": 0,
-          "DEF": 1,
-          "PHY": 2
+          "PAS": 2,
+          "DRI": 1,
+          "DEF": 2,
+          "PHY": 1
         },
-        "reason": "90 minutes alongside Acheampong, clean sheet against Liverpool",
-        "source": "https://www.statmuse.com/fc/match/12-5-2026-che-vs-liv-112895"
+        "reason": "Started at centre-back and assisted Tietz in Mainz's 3–1 away win at RB Leipzig on 5 December; replaces Colwill at owner's request",
+        "source": "https://www.bundesliga.com/en/bundesliga/news/team-news-line-ups-2026-27-bayern-dortmund-fantasy-20707"
       },
       {
         "baseId": "V22VIL014",
@@ -126,14 +126,14 @@ export const TOTW_RELEASES = [
         "baseRating": 88,
         "club": "Chelsea FC",
         "league": "Premier League",
-        "upgrade": 2,
+        "upgrade": 1,
         "boost": {
           "PAC": 1,
-          "SHO": 3,
-          "PAS": 2,
-          "DRI": 2,
-          "DEF": 3,
-          "PHY": 2
+          "SHO": 2,
+          "PAS": 1,
+          "DRI": 1,
+          "DEF": 2,
+          "PHY": 1
         },
         "reason": "Goal, assist, dominant midfield performance against Liverpool",
         "source": "https://www.statmuse.com/fc/match/12-5-2026-che-vs-liv-112895"
@@ -157,22 +157,22 @@ export const TOTW_RELEASES = [
         "source": "https://www.bundesliga.com/en/bundesliga/news/eintracht-frankfurt-werder-bremen-match-report-highlights-matchday-12-40307"
       },
       {
-        "baseId": "V22CHE023",
+        "baseId": "V2301A04",
         "slot": "RF",
-        "baseRating": 84,
-        "club": "Chelsea FC",
-        "league": "Premier League",
+        "baseRating": 79,
+        "club": "TSG Hoffenheim",
+        "league": "Bundesliga",
         "upgrade": 1,
         "boost": {
           "PAC": 1,
-          "SHO": 1,
-          "PAS": 2,
-          "DRI": 1,
+          "SHO": 2,
+          "PAS": 1,
+          "DRI": 2,
           "DEF": 0,
           "PHY": 1
         },
-        "reason": "Assist for Caicedo and repeated attacking threat",
-        "source": "https://sports.yahoo.com/soccer/articles/nightmare-barcola-caicedo-runs-show-143406212.html"
+        "reason": "Scored the equalizer in Hoffenheim's 1–1 draw at Freiburg on 5 December; replaces Pedro Neto at owner's request",
+        "source": "https://www.bundesliga.com/en/bundesliga/news/team-news-line-ups-2026-27-bayern-dortmund-fantasy-20707"
       },
       {
         "baseId": "B04025",
@@ -180,14 +180,14 @@ export const TOTW_RELEASES = [
         "baseRating": 85,
         "club": "Bayer 04 Leverkusen",
         "league": "Bundesliga",
-        "upgrade": 2,
+        "upgrade": 1,
         "boost": {
           "PAC": 1,
-          "SHO": 3,
+          "SHO": 2,
           "PAS": 1,
-          "DRI": 2,
+          "DRI": 1,
           "DEF": 0,
-          "PHY": 2
+          "PHY": 1
         },
         "reason": "Substitute hat-trick to turn 0–1 into 3–1 win over Gladbach",
         "source": "https://www.bundesliga.com/en/bundesliga/news/bayer-leverkusen-borussia-monchengladbach-match-report-highlights-matchday-12-40295"
@@ -198,11 +198,11 @@ export const TOTW_RELEASES = [
         "baseRating": 88,
         "club": "FC Barcelona",
         "league": "La Liga",
-        "upgrade": 2,
+        "upgrade": 1,
         "boost": {
           "PAC": 1,
-          "SHO": 3,
-          "PAS": 2,
+          "SHO": 2,
+          "PAS": 1,
           "DRI": 2,
           "DEF": 0,
           "PHY": 1

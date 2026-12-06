@@ -130,6 +130,22 @@ export async function testHotfixBrowser({base,seller,buyer,expectedPrice}){
     const afterDecision=await page.evaluate(()=>{const g=window.__fixtureOffsideGame;for(let i=0;i<150;i++)g.tick(1/60);g.render();return {indirect:g.restart?.indirect,replay:g.v438Replay,spot:g.restart?.x};});
     assert.deepEqual(afterDecision,{indirect:true,replay:null,spot:34});await page.locator('#v438-offside').waitFor({state:'hidden'});assert((await page.locator('#setpiece-hint').textContent()).includes('INDIREKTER FREISTOSS'));
     console.log('V43.8 Chromium actual training engine: frozen 3D kick positions, both drawn lines, ABSEITS overlay and indirect restart passed');
+    const cinematic=await page.evaluate(()=>{
+     const g=window.__fixtureOffsideGame;g.half=2;g.seconds=g.halfSeconds*2+g.halfSeconds/45;g.v439Clock=null;g.v439ClockPacket();g.v439Clock.lost=4*g.halfSeconds/45;g.v439Clock.added=4;g.v439Clock.announced=true;
+     g.restart=null;g.goalFlow=null;g.v438Replay=null;g.v438Phase=null;g.active=9;g.lastTouchTeam=0;g.lastTouchPlayer=9;
+     for(const p of g.players){p.x=p.team===0?-20:40;p.z=(p.index-5)*4+12;p.vx=p.vz=0;}
+     Object.assign(g.players[9],{x:28,z:2,face:Math.PI/2});Object.assign(g.players[11],{x:57,z:0});
+     Object.assign(g.ball,{owner:9,from:9,x:28,z:2,y:.23,lock:0,vx:0,vz:0,vy:0,shotPhysics:null,v41Flight:null,v41Loose:null});
+     g.releaseShot(9,.65,'lowDriven');g.updateHUD();g.render();
+     const normal={x:30,y:28,z:26},target={x:28,y:.25,z:2};let view;for(let i=0;i<60;i++)view=g.v439View(normal,target);
+     return {rate:g.v439Rate(),kind:g.v439Drama?.variant,label:g.v439TimeLabel(),camera:view.cam,normal};
+    });
+    assert.equal(cinematic.rate,.3);assert.equal(cinematic.kind,'lowDriven');assert(cinematic.label.startsWith('90:00 +4'));assert.notDeepEqual(cinematic.camera,cinematic.normal);
+    await page.locator('#v439-drama.active').waitFor({state:'visible'});assert((await page.locator('#match-time').textContent()).includes('90:00 +4'));
+    const afterDrama=await page.evaluate(()=>{const g=window.__fixtureOffsideGame;Object.assign(g.ball,{x:61,z:0,y:.3,owner:null});g.checkGoalAndOut();g.render();const cam={x:30,y:28,z:26},target={x:28,y:.25,z:2};let view;for(let i=0;i<300;i++)view=g.v439View(cam,target);return {rate:g.v439Rate(),score:g.score,view,cam,target};});
+    assert.equal(afterDrama.rate,1);assert.deepEqual(afterDrama.score,[1,0]);assert.deepEqual(afterDrama.view,{cam:afterDrama.cam,target:afterDrama.target});
+    await page.locator('#v439-drama.active').waitFor({state:'detached'});console.log('V43.9 Chromium live 3D render, added-time HUD, vignette, camera transition and final goal passed');
+
     page.once('dialog',d=>d.accept());await page.locator('#match-home-v37').click();await page.locator('.v36-home-tabs').waitFor();console.log('V43.6 real Chromium training match auto-start and selected rendered kit passed');
    }
    console.log('V43.5 all seven leaderboard views, own rank, friends and period selection passed '+viewport.width+'x'+viewport.height);
@@ -146,7 +162,7 @@ export async function testHotfixBrowser({base,seller,buyer,expectedPrice}){
    assert((await page.locator('.m42-info').innerText()).includes(Number(expectedPrice).toLocaleString('de-DE')));
    await action(page,'candidates');await cards(page,1);
    await action(page,'home');await action(page,'back');
-   await page.locator('.v36-totw[data-page="news"]').click();await page.locator('[data-news-open="V43.8"]').first().waitFor();await page.locator('[data-news-open="V43.7"]').first().waitFor();await page.locator('[data-news-open="V43.6"]').first().waitFor();await page.locator('[data-news-open="V43.5"]').first().waitFor();await page.locator('[data-news-open="V43.4"]').first().waitFor();await page.locator('[data-news-open="V43.3.1"]').first().waitFor();await page.locator('[data-news-open="V43.3"]').first().waitFor();await page.locator('[data-news-open="V43.2"]').first().waitFor();await page.locator('[data-news-open="V43.1"]').first().waitFor();await page.locator('[data-news-open="V42"]').first().waitFor();
+   await page.locator('.v36-totw[data-page="news"]').click();await page.locator('[data-news-open="V43.9"]').first().waitFor();await page.locator('[data-news-open="V43.8"]').first().waitFor();await page.locator('[data-news-open="V43.7"]').first().waitFor();await page.locator('[data-news-open="V43.6"]').first().waitFor();await page.locator('[data-news-open="V43.5"]').first().waitFor();await page.locator('[data-news-open="V43.4"]').first().waitFor();await page.locator('[data-news-open="V43.3.1"]').first().waitFor();await page.locator('[data-news-open="V43.3"]').first().waitFor();await page.locator('[data-news-open="V43.2"]').first().waitFor();await page.locator('[data-news-open="V43.1"]').first().waitFor();await page.locator('[data-news-open="V42"]').first().waitFor();
    await page.locator('[data-news-open="V43.1"]').first().click();assert((await page.locator('.v37-news-article').innerText()).includes('TRANSFER MARKET & UI HOTFIX'));
    await page.locator('.v37-news-body [data-page="home"]').click();await page.locator('.v36-home-foot [data-page="settings"]').click();await page.locator('[data-account-logout]').waitFor();
    await Promise.all([page.waitForResponse(r=>r.url().endsWith('/api/save')&&r.status()===200,{timeout:15000}),page.locator('[data-setting="volume"]').selectOption('false')]);

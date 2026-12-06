@@ -65,3 +65,40 @@ for(const online of [false,true])for(const half of [1,2]){
 }
 {const c=fixture(true);launch(c);const g=c.g,start=g.seconds;g.moveBall=()=>{};g.resolveKeepers=()=>{};g.checkPossession=()=>{};g.checkGoalAndOut=()=>{};let count=0;for(let n=0;n<60;n++)if(g.v439WallStep())count++;assert.equal(count,18);assert(Math.abs(g.seconds-start-.3)<1e-7);}
 console.log('V43.9 deterministic regulation clock, dynamic 0–5, deadline/final goal, shot variants, both sides, unchanged fixed-step physics, drama ends and 30% scheduler passed');
+
+for(const online of [false,true]){
+ // Stoppage accounting uses actual elapsed intervals, including offside, goal replay, cards and long restarts.
+ const c=fixture(online,0,1,25),g=c.g;g.v439Clock.lost=0;g.v439Clock.added=0;
+ g.restart={type:'freekick',team:0,index:c.i,x:20,z:0,elapsed:1};g.tickRestart=()=>{};
+ g.players[c.i].card='yellow';ticks(g,60);assert(Math.abs(g.v439Clock.lossBy.card-1)<1e-6);
+ g.players[c.i].card='red';ticks(g,60);assert(Math.abs(g.v439Clock.lossBy.card-2)<1e-6);
+ g.restart=null;g.goalFlow={phase:'replay',elapsed:0,team:0,scorer:c.i};g.replayData={frames:[],duration:3};g.applyReplayFrame=()=>{};ticks(g,60);assert(Math.abs(g.v439Clock.lossBy.goal-1)<1e-6);
+ g.goalFlow=null;g.replayData=null;g.restart={type:'freekick',team:1,index:12,x:20,z:0,elapsed:1,indirect:true};g.v438Replay={elapsed:0,duration:2.5};ticks(g,60);assert(Math.abs(g.v439Clock.lossBy.offside-1)<1e-6);
+ g.v438Replay=null;g.restart={type:'throwin',team:0,index:c.i,x:20,z:0,elapsed:1};ticks(g,60);assert(Math.abs(g.v439Clock.lossBy.restart-1)<1e-6);
+ g.continueHalf();assert.equal(g.v439Clock.lost,0);assert.equal(g.seconds,g.halfSeconds);
+}
+// Real localhost sockets with the authoritative action, fixed-step clock and two identical snapshot streams.
+{
+ const {WebSocketServer,WebSocket}=await import('ws'),{once}=await import('node:events');
+ const wsServer=new WebSocketServer({host:'127.0.0.1',port:0});await once(wsServer,'listening');
+ const clients=[],peers=new Map(),network=new AuthorityMatch(make,create(true).opts),c=fixture(true,1),g=network.game;
+ g.restart=null;g.goalFlow=null;g.paused=false;g.half=2;g.halfSeconds=120;g.seconds=c.g.seconds;g.v439Clock=structuredClone(c.g.v439Clock);g.updateAI=()=>{};g.updateUser=()=>{};g.movePlayers=()=>{};
+ for(let i=0;i<22;i++)Object.assign(g.players[i],{x:c.g.players[i].x,z:c.g.players[i].z,vx:0,vz:0});
+ Object.assign(g.ball,c.g.ball);g.lastTouchTeam=1;g.lastTouchPlayer=c.i;g.controllers[1].active=c.i;
+ function packet(socket,match){return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{socket.off('message',on);reject(Error('V43.9 socket timeout'));},4000);function on(raw){const m=JSON.parse(String(raw));if(match(m)){clearTimeout(timer);socket.off('message',on);resolve(m);}}socket.on('message',on);});}
+ wsServer.on('connection',(peer,req)=>{const side=Number(new URL(req.url,'http://fixture').searchParams.get('side'));peers.set(side,peer);peer.on('message',raw=>{const m=JSON.parse(String(raw));network.input(side,m.input);peer.send(JSON.stringify({ack:m.id}));});});
+ let id=0;
+ async function input(side,action){const n=++id,p=packet(clients[side],m=>m.ack===n);clients[side].send(JSON.stringify({id:n,input:action}));await p;}
+ async function publish(){const s=network.snapshot(),pending=clients.map(c=>packet(c,m=>m.seq===s.seq));for(const p of peers.values())p.send(JSON.stringify(s));const [a,b]=await Promise.all(pending);assert.deepEqual(a,b);return a;}
+ try{
+  for(const side of [0,1]){const socket=new WebSocket('ws://127.0.0.1:'+wsServer.address().port+'/?side='+side);clients.push(socket);await once(socket,'open');}
+  await input(1,{type:'action',action:'shoot',power:.6,swipe:'right'});assert(g.v439Drama);
+  const a=await publish();assert.equal(a.drama.team,1);assert.equal(a.drama.rate,.3);assert.equal(a.addedTime.added,4);
+  const mirror=globalThis.LegacyParity.project(a,1);assert.equal(mirror.drama.team,0);assert.equal(mirror.drama.index,(a.drama.index+11)%22);assert.equal(mirror.drama.x,-a.drama.x);assert.deepEqual(mirror.addedTime,a.addedTime);
+  g.moveBall=()=>{};g.resolveKeepers=()=>{};g.checkPossession=()=>{};g.checkGoalAndOut=()=>{};
+  await input(0,{type:'controls',x:1,z:0,keys:0,sprint:false,second:false,charge:0});assert.equal(g.controllers[0].stick.x,1);
+  for(let i=0;i<60;i++)network.tick();const b=await publish();assert(Math.abs(b.time-a.time-.3)<1e-7);assert(b.drama);
+  g.checkGoalAndOut=Object.getPrototypeOf(g).checkGoalAndOut.bind(g);Object.assign(g.ball,{x:-61,z:0,y:.3,owner:null});g.checkGoalAndOut();const end=await publish();assert.equal(end.drama,null);assert.deepEqual(end.score,[0,1]);
+ }finally{for(const socket of clients)socket.terminate();for(const peer of peers.values())peer.terminate();await new Promise(resolve=>wsServer.close(resolve));}
+}
+console.log('V43.9 actual interruption ledger and real two-client WebSocket action, mirror, clock, slowdown and goal passed');

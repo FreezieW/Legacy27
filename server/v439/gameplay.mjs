@@ -71,7 +71,7 @@ const METHODS=String.raw`// V43.9 shared simulation; no RNG, shot/keeper coeffic
   return null;
  };
  function closePeriod(g,s){
-  clearShot(g);s.closed=true;g.updateHUD();
+  clearShot(g);s.closed=true;g.seconds=Math.max(g.seconds,limit(g,s));g.updateHUD();
   if(g.half===1){g.onHalf=true;g.paused=true;g.callbacks.onHalf?.(g.score);}else g.endGame();
  }
  function lossKind(g,s){

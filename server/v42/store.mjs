@@ -26,10 +26,22 @@ export class MarketStore{
    await this.lock(c);
    const hash=createHash('sha256').update(JSON.stringify(request)).digest('hex');
    const old=(await c.query('SELECT request_hash,response FROM legacy_v42_operations WHERE user_id=$1 AND operation_id=$2',[user,op])).rows[0];
-   if(old){if(old.request_hash!==hash)reject('Operation ID reused');return old.response;}
+   if(old){if(old.request_hash==='v43.2:cancelled')reject('Operation cancelled');if(old.request_hash!==hash)reject('Operation ID reused');return old.response;}
    const response=await fn(c);
    await c.query('INSERT INTO legacy_v42_operations(user_id,operation_id,request_hash,response) VALUES($1,$2,$3,$4::jsonb)',[user,op,hash,JSON.stringify(response)]);
    return response;
+  });
+ }
+ // Resolve uncertainty using the same transaction lock as every economic write.
+ // A cancelled ID cannot execute later, even if a delayed original request arrives.
+ async reconcileOperation(user,op){
+  if(!uuid.test(user)||!uuid.test(op))reject('Invalid operation');
+  return this.tx(async c=>{
+   await this.lock(c);
+   const row=(await c.query('SELECT request_hash,response FROM legacy_v42_operations WHERE user_id=$1 AND operation_id=$2',[user,op])).rows[0];
+   if(row)return row.request_hash==='v43.2:cancelled'?{status:'cancelled'}:{status:'committed',receipt:row.response};
+   await c.query('INSERT INTO legacy_v42_operations(user_id,operation_id,request_hash,response) VALUES($1,$2,$3,$4::jsonb)',[user,op,'v43.2:cancelled','{}']);
+   return {status:'cancelled'};
   });
  }
  player(id){const p=this.catalog.byId.get(id);if(!p)reject('Unknown card');return p;}

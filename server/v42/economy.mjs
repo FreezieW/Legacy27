@@ -15,6 +15,7 @@ export function compileLegacyEconomy(source){
   section(source,'state.settings={...fresh().settings,...state.settings};','\nlet seasonTab='),
   section(source,'function betaExpired(){','\n// Old v1 saves'),
   section(source,'const SB_WEEK=7*86400000;','let sbTab='),
+  section(source,'function sbWeekStart(now=Date.now()){','function sbClock(){'),
   section(source,'function sbRank(points){','function sbData(club){'),
   section(source,'function sbData(club){','function sbRewardsHTML('),
   section(source,'const SBC32={','function sbcProgressCount('),

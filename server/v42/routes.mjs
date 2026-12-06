@@ -1,6 +1,6 @@
 // Market router adapter. Mount only after authoritative economy integration and release-gate checks.
 const idPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const errors=new Set(['Invalid operation','Operation ID reused','Club unavailable','Unknown card','Card unavailable, untradeable, in squad or already listed','Untradeable catalog card','Invalid offer price or duration','Invalid auction','Unknown auction','Auction unavailable','Invalid bid','Insufficient coins or invalid balance','Inventory integrity conflict','Cannot cancel','Cannot hide','Card unavailable','Offer expired','Unknown offline offer','Invalid page','Invalid filter','Invalid user','Listed card locked','Unverified card ownership','Invalid economy action','Internal economy action','Invalid match settings','Invalid match trace','Unknown match proof','Match proof expired or abandoned','Match verification busy; retry the saved trace','Match verification timed out; retry saved trace','Invalid match trace length or elapsed time','Match did not complete']);
+const errors=new Set(['Invalid operation','Operation ID reused','Operation cancelled','Club unavailable','Unknown card','Card unavailable, untradeable, in squad or already listed','Untradeable catalog card','Invalid offer price or duration','Invalid auction','Unknown auction','Auction unavailable','Invalid bid','Insufficient coins or invalid balance','Inventory integrity conflict','Cannot cancel','Cannot hide','Card unavailable','Offer expired','Unknown offline offer','Invalid page','Invalid filter','Invalid user','Listed card locked','Unverified card ownership','Invalid economy action','Internal economy action','Invalid match settings','Invalid match trace','Unknown match proof','Match proof expired or abandoned','Match verification busy; retry the saved trace','Match verification timed out; retry saved trace','Invalid match trace length or elapsed time','Match did not complete']);
 async function readJson(req,limit=16384){
  let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>limit)throw Error('Invalid operation');chunks.push(chunk);}
  try{return JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{throw Error('Invalid operation');}
@@ -34,7 +34,8 @@ export function createMarketRouter({store,authenticate,publicOrigin,log=()=>{}})
     else return send(res,404,{error:'Not found'});
    }else{
     const b=await readJson(req,action==='match-finish'?3*1024*1024:16384);if(!b||typeof b!=='object'||Array.isArray(b)||!idPattern.test(b.op||''))throw Error('Invalid operation');
-    if(action==='list')result=await store.list(user,b.op,b.cardId,b.start,b.buy,b.hours);
+    if(action==='reconcile')result=await store.reconcileOperation(user,b.op);
+    else if(action==='list')result=await store.list(user,b.op,b.cardId,b.start,b.buy,b.hours);
     else if(action==='bid')result=await store.bid(user,b.op,b.id,b.amount);
     else if(action==='buy')result=await store.buy(user,b.op,b.id);
     else if(action==='cancel')result=await store.cancel(user,b.op,b.id);
@@ -51,7 +52,12 @@ export function createMarketRouter({store,authenticate,publicOrigin,log=()=>{}})
   }catch(e){
    if(e?.code==='23505')return send(res,409,{error:'Offer already purchased or listed'});
    if(errors.has(e.message))return send(res,409,{error:e.message});
-   log('v42_market_error',{code:String(e?.code||'unknown').slice(0,32)});return send(res,503,{error:'Market temporarily unavailable'});
+   // Route and error class only, no SQL parameters, user IDs, credentials or payloads.
+   const routeName=/^(search|offline|inventory|club|candidates|transfers|list|bid|buy|cancel|watch|hide|offline-buy|quicksell|economy|match-start|match-finish|reconcile)$/.test(action)?action:'unknown';
+   const kind=['ReferenceError','TypeError','RangeError','SyntaxError'].includes(e?.name)?e.name:'Error';
+   const missing=kind==='ReferenceError'?String(e.message).match(/^([A-Za-z_$][\w$]{0,80}) is not defined$/)?.[1]:undefined;
+   log('v42_market_error',{route:routeName,method:req.method,kind,code:/^[A-Z0-9_]{1,32}$/.test(String(e?.code||''))?String(e.code):'unknown',...(missing?{missing}:{}),...(action==='economy'?{}:{})});
+   return send(res,503,{error:['search','offline','inventory','candidates','transfers'].includes(action)?'Market temporarily unavailable':'Serveraktion derzeit nicht verfügbar',retryable:true});
   }
  };
 }

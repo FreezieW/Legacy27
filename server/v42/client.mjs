@@ -40,7 +40,7 @@ export function createMarketApi({fetcher=globalThis.fetch,flush,refreshClub,base
 }
 export function mountMarket(root,{api,card,player,catalog,onBack=()=>{}}){
  if(!root||!api||typeof card!=='function'||typeof player!=='function'||!Array.isArray(catalog))throw Error('Missing market host');
- const size=20,s={mode:'online',section:'home',filters:{},sort:'price',page:0,category:'active',data:{rows:[],count:0},selected:0,notice:'',busy:false,details:false,offset:0,inventory:[],query:'',listing:null,coins:null,disposed:false,nextRefresh:0};
+ const size=20,s={mode:'online',section:'home',filters:{},sort:'price',page:0,category:'active',data:{rows:[],count:0},selected:0,notice:'',readFailures:0,busy:false,details:false,offset:0,inventory:[],query:'',listing:null,coins:null,disposed:false,nextRefresh:0};
  root.classList.add('m42');
  const current=()=>s.data.rows?.[s.selected];
  const nav=()=>'<div class="m42-nav">'+btn('home','‹ Märkte')+(s.mode==='online'?btn('online-home','Online-Transfermarkt')+btn('filters','Transfersuche')+btn('transfers','Transferliste')+btn('candidates','Kandidatenliste'):'')+'</div>';
@@ -89,11 +89,11 @@ export function mountMarket(root,{api,card,player,catalog,onBack=()=>{}}){
  async function load(){
   const route=s.section==='results'?(s.mode==='online'?'search':'offline'):s.section==='transfers'?'transfers':'candidates',old=key(current());
   const data=await api.get(route,s.mode==='offline'?{}:s.section==='results'?{...s.filters,page:s.page,sort:s.sort}:{page:s.page,category:s.category});
-  s.data=data;s.offset=Number(data.serverNow||Date.now())-Date.now();s.selected=Math.max(0,(data.rows||[]).findIndex(r=>key(r)===old));render();
+  if(s.disposed||!root.isConnected)return;s.readFailures=0;s.data=data;s.offset=Number(data.serverNow||Date.now())-Date.now();s.selected=Math.max(0,(data.rows||[]).findIndex(r=>key(r)===old));render();
  }
  async function inventory(){const d=await api.get('inventory');s.inventory=d.cards||[];s.coins=d.coins;s.page=0;s.listing=null;s.section='inventory';render();}
- const handle=async a=>{
-  if(s.busy||s.disposed)return;s.busy=true;s.notice='';
+ const handle=async (a,background=false)=>{
+  if(s.busy||s.disposed)return;s.busy=true;const previousNotice=s.notice;s.notice='';
   try{
    const r=current();
    if(a==='offline-home'){s.mode='offline';s.section='results';s.filters={};s.sort='price';s.page=0;s.details=false;s.data={rows:[],count:0};s.selected=0;render();await load();}
@@ -119,17 +119,17 @@ export function mountMarket(root,{api,card,player,catalog,onBack=()=>{}}){
     else await api.post(a,{id:r.id});
     s.notice='Aktion erfolgreich.';await load();
    }
-  }catch(e){s.notice=e.message||'Aktion fehlgeschlagen';render();}finally{s.busy=false;}
+  }catch(e){if(s.disposed||!root.isConnected)return;if(background){s.readFailures++;s.notice=s.readFailures<2?previousNotice:'Angebote konnten nicht aktualisiert werden. Die letzte bestätigte Ansicht bleibt sichtbar.';}else{s.notice=e.message||'Aktion fehlgeschlagen';}render();}finally{s.busy=false;}
  };
  const click=e=>{const b=e.target.closest?.('[data-action42]');if(!b||!root.contains(b)||b.disabled)return;e.preventDefault();e.stopPropagation();void handle(b.dataset.action42);};
  const input=e=>{const el=e.target;if(el.dataset?.filter42){s.filters[el.dataset.filter42]=el.value;if(el.dataset.filter42==='name')delete s.filters.playerId;}if(el.matches?.('#m42-buy')){const n=root.querySelector('#m42-net');if(n)n.textContent=fmt(Math.floor(num(el.value)*.95));}if(el.hasAttribute?.('data-inventory42')){s.query=el.value;s.page=0;s.listing=null;const pos=el.selectionStart;render();const n=root.querySelector('[data-inventory42]');n?.focus();n?.setSelectionRange(pos,pos);}};
  const change=e=>{if(e.target.hasAttribute?.('data-sort42')){s.sort=e.target.value;s.page=0;if(s.section==='results')void handle('refresh');}};
  const keyboard=e=>{if(!e.target.closest?.('.m42-strip')||!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();e.stopPropagation();const items=[...root.querySelectorAll('.m42-strip [data-action42]')],old=items.indexOf(e.target.closest?.('[data-action42]')),i=Math.min(items.length-1,Math.max(0,(old<0?s.selected:old)+(e.key==='ArrowRight'?1:-1)));if(i>=0)void handle('select:'+i).then(()=>root.querySelector('[data-action42="select:'+i+'"]')?.focus());};
  root.addEventListener('click',click);root.addEventListener('input',input);root.addEventListener('change',change);root.addEventListener('keydown',keyboard);
- const updateOffline=()=>{if(s.mode!=='offline'||s.section!=='results')return;const el=root.querySelector('[data-rotation42]');if(el)el.textContent=remaining(s.data.nextRotationAt,s.offset);if(document.hidden||s.busy)return;const due=!s.data.nextRotationAt||Date.now()+s.offset>=s.data.nextRotationAt;if(due&&Date.now()>=s.nextRefresh){s.nextRefresh=Date.now()+4000;void handle('refresh');}};
+ const updateOffline=()=>{if(s.mode!=='offline'||s.section!=='results')return;const el=root.querySelector('[data-rotation42]');if(el)el.textContent=remaining(s.data.nextRotationAt,s.offset);if(document.hidden||s.busy)return;const due=!s.data.nextRotationAt||Date.now()+s.offset>=s.data.nextRotationAt;if(due&&Date.now()>=s.nextRefresh){s.nextRefresh=Date.now()+4000;void handle('refresh',true);}};
  const clock=setInterval(()=>{if(!root.isConnected){dispose();return;}updateOffline();},500);
  const visibility=()=>{if(!document.hidden)updateOffline();};document.addEventListener('visibilitychange',visibility);
- const timer=setInterval(()=>{if(!root.isConnected){dispose();return;}if(s.mode==='offline'||document.hidden||s.busy||!['results','transfers','candidates'].includes(s.section)||root.contains(document.activeElement)&&['INPUT','SELECT'].includes(document.activeElement?.tagName))return;void handle('refresh');},10000);
+ const timer=setInterval(()=>{if(!root.isConnected){dispose();return;}if(s.mode==='offline'||document.hidden||s.busy||!['results','transfers','candidates'].includes(s.section)||root.contains(document.activeElement)&&['INPUT','SELECT'].includes(document.activeElement?.tagName))return;void handle('refresh',true);},10000);
  function dispose(){if(s.disposed)return;s.disposed=true;clearInterval(timer);clearInterval(clock);document.removeEventListener('visibilitychange',visibility);root.removeEventListener('click',click);root.removeEventListener('input',input);root.removeEventListener('change',change);root.removeEventListener('keydown',keyboard);}
  render();return {dispose};
 }

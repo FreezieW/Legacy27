@@ -5,7 +5,7 @@ const host=window.LegacyV42Host;
 if(!window.__legacyV42Enabled||!host)throw Error('Missing V42 account host');
 const config=await fetch('/v42/config.json',{credentials:'same-origin'}).then(r=>{if(!r.ok)throw Error('Market config unavailable');return r.json();});
 const pendingKey='legacy27-v42-op:'+window.__legacyV42User,proofKey='legacy27-v42-proof:'+window.__legacyV42User;
-let pending=null,proof=null,working=false,market=null,marketRoot=null,lastRevision=null,lastLocks='';
+let pending=null,proof=null,working=false,market=null,marketRoot=null,lastRevision=null,lastLocks='',refreshing=null;
 try{pending=JSON.parse(sessionStorage.getItem(pendingKey)||'null');}catch{}
 try{proof=JSON.parse(localStorage.getItem(proofKey)||'null');}catch{}
 function persistPending(v){pending=v;try{if(v)sessionStorage.setItem(pendingKey,JSON.stringify(v));else sessionStorage.removeItem(pendingKey);}catch{}}
@@ -14,34 +14,60 @@ async function read(route,params={}){
  const q=new URLSearchParams(Object.entries(params).filter(([,v])=>v!==undefined&&v!==null&&v!==''));
  const r=await fetch('/api/v42/'+route+'?'+q,{credentials:'same-origin',signal:AbortSignal.timeout(15000)}),data=await r.json();if(!r.ok)throw Error(data.error||'Server nicht erreichbar');return data;
 }
-async function refresh(){const d=await window.__legacyV42Refresh();lastRevision=d.revision;lastLocks=JSON.stringify(d.locked);return d;}
+async function refresh(){
+ if(refreshing)return refreshing;
+ const request=(async()=>{const d=await window.__legacyV42Refresh();lastRevision=d.revision;lastLocks=JSON.stringify(d.locked);return d;})();
+ refreshing=request;try{return await request;}finally{if(refreshing===request)refreshing=null;}
+}
 async function writeRaw(route,body,timeout=20000){
  const r=await fetch('/api/v42/'+route,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(timeout)});
  let data;try{data=await r.json();}catch{throw Error('Antwort nicht bestätigt. Bitte dieselbe Aktion erneut versuchen.');}
  if(!r.ok){const e=Error(data.error||'Aktion fehlgeschlagen');e.status=r.status;throw e;}return data;
 }
+// A lost response is not evidence that a write failed. The authenticated server
+// returns its durable receipt or atomically prevents the old operation from executing.
+async function reconcilePending(){
+ if(!pending)return null;
+ const old=pending;
+ const status=await writeRaw('reconcile',{op:old.op});
+ if(!['committed','cancelled'].includes(status.status))throw Error('Serverbestätigung unvollständig.');
+ if(status.status==='committed')persistPending({...old,receipt:status.receipt});
+ await refresh();persistPending(null);
+ return status;
+}
 async function post(route,params={}){
- if(working)throw Error('Bitte warte auf die laufende Serveraktion.');working=true;
+ if(working)throw Error('Eine Serveraktion läuft gerade. Bitte versuche es erneut.');working=true;
  try{
   await window.__legacyV40Flush();
   const fingerprint=JSON.stringify([route,params]);
-  if(pending&&pending.fingerprint!==fingerprint){
-   if(pending.receipt){await refresh();persistPending(null);}
-   else throw Error('Eine vorherige Aktion wird noch bestätigt. Bitte versuche es später erneut.');
+  if(pending){
+   const same=pending.fingerprint===fingerprint,status=await reconcilePending();
+   if(same&&status.status==='committed')return status.receipt;
+   if(status.status==='cancelled')host.toast('Vorherige Aktion nicht ausgeführt. Du kannst fortfahren.');
   }
-  if(!pending)persistPending({route,params,fingerprint,op:crypto.randomUUID()});
-  let result=pending.receipt;
-  if(!result){
-   try{result=await writeRaw(route,{...params,op:pending.op});}
-   catch(e){if(e.status>=400&&e.status<500&&e.status!==429)persistPending(null);throw e;}
+  persistPending({route,params,fingerprint,op:crypto.randomUUID()});
+  try{
+   const result=await writeRaw(route,{...params,op:pending.op});
    persistPending({...pending,receipt:result});
+   // Do not turn a committed transaction into a failed action when a refresh raced.
+   await refresh();persistPending(null);return result;
+  }catch(e){
+   // Even a rejected HTTP response can follow a committed request on retry.
+   // Always check the operation journal before clearing the pending ID.
+   try{
+    const status=await reconcilePending();
+    if(status.status==='committed')return status.receipt;
+   }catch{throw Error('Aktion noch nicht bestätigt. Dein Spielstand bleibt gesichert.');}
+   throw e;
   }
-  await refresh();persistPending(null);return result;
  }finally{working=false;}
 }
 async function retryPending(){
- if(!pending)return;
- const p=pending;try{await post(p.route,p.params);host.toast('Ausstehende Serveraktion bestätigt.');if(!host.inMatch())host.render();}catch(e){host.toast(e.message);}
+ if(!pending||working)return;
+ working=true;
+ try{await window.__legacyV40Flush();const status=await reconcilePending();if(status)host.toast(status.status==='committed'?'Ausstehende Aktion bestätigt.':'Unterbrochene Aktion wurde sicher beendet.');}
+ catch(e){/* Keep the exact pending ID; a genuine connectivity failure is handled by the next explicit action. */}
+ finally{working=false;}
 }
 async function finishProof(game=null,result=null){
  if(!proof||working)return null;working=true;
@@ -52,16 +78,17 @@ async function finishProof(game=null,result=null){
   if(game&&result){host.finishUI(game,result,r);if(r.score.join(':')!==result.score.join(':'))host.toast('Servergeprüftes Ergebnis: '+r.score.join(' : '));else host.toast('Matchbelohnung bestätigt.');}
   else host.toast('Ausstehende Matchbelohnung gutgeschrieben.');
   return r;
- }catch(e){host.toast('Matchbelohnung noch nicht bestätigt. Der Nachweis bleibt gespeichert: '+e.message);return null;}
+ }catch(e){if(e.status===409&&['Unknown match proof','Match proof expired or abandoned'].includes(e.message)){try{localStorage.setItem(proofKey+':recovery:'+proof.id,JSON.stringify(proof));await refresh();persistProof(null);host.toast('Das frühere Match ist serverseitig beendet. Ein neues Match ist möglich.');return {terminal:true};}catch{}}host.toast('Matchbelohnung noch nicht bestätigt. Der Nachweis bleibt gespeichert: '+e.message);return null;}
  finally{working=false;}
 }
-const api={get:async(route,params)=>{await refresh();return read(route,params);},post};
+// A failed ancillary club refresh must not be reported as a failed market read.
+const api={get:async(route,params)=>{const data=await read(route,params);if(!working)void refresh().catch(()=>{});return data;},post};
 function mount(){
  const root=document.getElementById('v42-market-root');if(!root)return;if(root===marketRoot)return;
  market?.dispose();marketRoot=root;market=mountMarket(root,{api,card:host.card,player:host.player,catalog:host.catalog(),onBack:host.back});
 }
 window.LegacyV42={
- mount,post,economy:(action,args)=>post('economy',{action,args}),quicksell:p=>quicksellValue(p,config),
+ mount,post,prepare:async()=>{if(working)throw Error('Eine Serveraktion läuft gerade. Bitte versuche es erneut.');working=true;try{await window.__legacyV40Flush();if(pending)await reconcilePending();}finally{working=false;}},economy:(action,args)=>post('economy',{action,args}),quicksell:p=>quicksellValue(p,config),
  seed:seed=>{window.__legacyV42Random=seededRandom(seed);},
  startMatch:async(mode,club)=>{
   if(proof){if(!await finishProof())throw Error('Bitte bestätige zuerst die ausstehende Matchbelohnung.');}
@@ -83,7 +110,7 @@ async function recoverPending(){
  if(proof)await finishProof();else if(pending)await retryPending();
 }
 mount();
-void refresh().catch(e=>host.toast(e.message));
+void refresh().catch(()=>{});void recoverPending();
 if(pending||proof)host.toast('Eine ausstehende Aktion wird automatisch erneut geprüft.');
 addEventListener('online',()=>{retryAfter=0;void recoverPending();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void recoverPending();});

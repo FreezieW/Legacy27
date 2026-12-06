@@ -97,7 +97,7 @@
   if(window.LegacyV40Local?.inMatch())return notice('Beende zuerst dein Offline-Match.');
   if(S.preparing||S.claiming)return;
   const token=++preparation;S.preparing=true;render();
-  try{window.LegacyV40Local?.save();const revision=await window.__legacyV40Flush();if(token!==preparation)return;S.preparing=false;await action(revision);}
+  try{await window.LegacyV42?.prepare();window.LegacyV40Local?.save();const revision=await window.__legacyV40Flush();if(token!==preparation)return;S.preparing=false;await action(revision);}
   catch(e){S.preparing=false;notice(e.message||'Speichern fehlgeschlagen');render();}
  }
  root.addEventListener('input',e=>{if(e.target.id==='v40-search')S.query=e.target.value;});

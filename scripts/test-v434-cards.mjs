@@ -35,5 +35,5 @@ for(const [design,rarity,type,league] of fixtures){
 assert(cardHTML(henry).includes('data-card-art="icon"'));assert(cardHTML(henry).includes('>Henry</div>'));assert(cardHTML(henry).includes('>'+henry.ovr+'</div>'));
 const pixel=decodeURIComponent(fallbackPortraitURL(henry).split(',')[1]);assert(pixel.includes('viewBox="40 20 200 260"'));assert(!pixel.includes('#09131d'));assert(!pixel.includes('width="24" height="26"'));assert(!pixel.includes('width="22" height="23"'));
 assert(cardHTML({...field,last:'Ein außergewöhnlich langer Spielername'}).includes('card-long'));
-assert(catalog.players.every(p=>!['forgotten-ballers','potm'].includes(p.type)),'prepared templates do not add active promo players');
+assert(catalog.players.filter(p=>p.type==='forgotten-ballers').length===15);assert(catalog.players.every(p=>p.type!=='potm'),'POTM templates do not add active players');
 console.log('V43.4 12 vector templates, original catalog equality, all six outfield and GK stats, Henry alpha source, long names and unreleased content guards passed');

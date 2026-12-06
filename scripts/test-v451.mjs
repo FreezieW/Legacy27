@@ -13,7 +13,7 @@ assert.equal(expandCatalog(expanded),expanded);
 const start=source.indexOf('/* LEGACY27 REAL PLAYER CATALOG'),end=source.indexOf('</script>',start),w={};new Function('window',source.slice(start,end))(w);const old=w.GameData;
 const {DATA,chemistry}=originalCatalog(source),economy=compileLegacyEconomy(source,{clock:()=>Date.parse('2026-12-07T08:34:59Z')}),engine=economy.packEngine;
 const browser=originalCatalog(decorateCards(source)).DATA;
-assert.equal(expansion.length,41);assert.equal(DATA.players.length,old.players.length+41+11+15);assert.equal(DATA.byId.size,old.byId.size+41+11+15);assert.equal(new Set(expansion.map(p=>p.id)).size,41);
+assert.equal(expansion.length,41);assert.equal(DATA.players.length,old.players.length+41+11+15+5);assert.equal(DATA.byId.size,old.byId.size+41+11+15+5);assert.equal(new Set(expansion.map(p=>p.id)).size,41);
 assert.deepEqual(DATA.players.slice(0,old.players.length),old.players);
 const norm=p=>(p.first+' '+p.last).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z]/g,'');
 const conflicts=[];const config=JSON.parse(readFileSync(new URL('../server/v42/config.json',import.meta.url),'utf8'));

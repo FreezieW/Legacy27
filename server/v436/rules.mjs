@@ -11,7 +11,7 @@ export const KITS=Object.freeze({
 });
 export const celebrations=Object.freeze({0:'Sprungjubel',1:'Drehung',2:'Arme hoch'});
 export const slots=['home','away','third'];
-export const situations={before:['flags','choreography','smoke','pyro'],goal:['cheer','flags','pyro','smoke'],late:['intense','choreography','volume'],during:['flags','blocks','support']};
+export const situations={before:['flags','choreography','smoke','pyro'],goal:['cheer','flags','pyro','smoke'],late:['intense','choreography','volume','pyro','smoke'],during:['flags','blocks','support']};
 const palette=/^#[0-9a-f]{6}$/i;
 export function defaults(){return {kits:{home:'ocean',away:'crimson',third:'ivory'},celebration:0,ultras:{primary:'#176acb',secondary:'#f3f0e2',pyroColor:'#c52840',smokeColor:'#8ed5ef',flags:'club',banner:'LEGACY 27',choreography:'stripes',intensity:70,events:Object.fromEntries(Object.entries(situations).map(([k,v])=>[k,Object.fromEntries(v.map(x=>[x,true]))]))}};}
 const fail=()=>{throw Object.assign(Error('Ungültige Vereinspersonalisierung'),{status:400});};
@@ -20,7 +20,7 @@ export function validateConfig(v){
  if(!k||!u||!Object.hasOwn(KITS,k.home)||!Object.hasOwn(KITS,k.away)||!(k.third===null||Object.hasOwn(KITS,k.third))||!Number.isInteger(v.celebration)||!Object.hasOwn(celebrations,v.celebration))fail();
  if(new Set(slots.map(x=>k[x]).filter(Boolean)).size!==slots.map(x=>k[x]).filter(Boolean).length)fail();
  if(!['primary','secondary','pyroColor','smokeColor'].every(x=>typeof u[x]==='string'&&palette.test(u[x]))||!['club','stripes','checkered','none'].includes(u.flags)||!['stripes','mosaic','crest','none'].includes(u.choreography)||typeof u.banner!=='string'||u.banner.length>32||/[\u0000-\u001f\u007f]/.test(u.banner)||!Number.isInteger(u.intensity)||u.intensity<0||u.intensity>100)fail();
- const events={};for(const [key,fields] of Object.entries(situations)){events[key]={};for(const x of fields){if(typeof u.events?.[key]?.[x]!=='boolean')fail();events[key][x]=u.events[key][x];}}
+ const events={};for(const [key,fields] of Object.entries(situations)){events[key]={};for(const x of fields){const value=u.events?.[key]?.[x];if(key==='late'&&['pyro','smoke'].includes(x)&&value===undefined){if(typeof u.events?.goal?.[x]!=='boolean')fail();events[key][x]=u.events.goal[x];}else{if(typeof value!=='boolean')fail();events[key][x]=value;}}}
  return {kits:Object.fromEntries(slots.map(x=>[x,k[x]])),celebration:v.celebration,ultras:{primary:u.primary.toLowerCase(),secondary:u.secondary.toLowerCase(),pyroColor:u.pyroColor.toLowerCase(),smokeColor:u.smokeColor.toLowerCase(),flags:u.flags,banner:u.banner,choreography:u.choreography,intensity:u.intensity,events}};
 }
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
@@ -45,4 +45,4 @@ export function resolveKits(configs,chosen){
 export function kitPair(configs,chosen){return resolveKits(configs,chosen).map(id=>KITS[id]);}
 export function makeSelection(configs,now){return {configs,chosen:[configs[0].kits.home,configs[1].kits.away],deadline:now+5000};}
 export function choose(selection,side,id,now){if(!selection||now>=selection.deadline||![0,1].includes(side)||!available(selection.configs[side]).includes(id))return false;selection.chosen[side]=id;return true;}
-export function selectionPacket(selection,now){return {deadline:selection.deadline,serverNow:now,choices:selection.configs.map(c=>c.kits),desired:[...selection.chosen],selected:resolveKits(selection.configs,selection.chosen),celebrations:selection.configs.map(c=>c.celebration)};}
+export function selectionPacket(selection,now){return {deadline:selection.deadline,serverNow:now,choices:selection.configs.map(c=>c.kits),desired:[...selection.chosen],selected:resolveKits(selection.configs,selection.chosen),celebrations:selection.configs.map(c=>c.celebration),ultras:selection.configs.map(c=>validateConfig(c).ultras)};}

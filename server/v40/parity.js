@@ -22,7 +22,7 @@ function spatial(obj,side){
 function project(s,side){
  const players=Array.from({length:22},(_,i)=>spatial(s.players[swapIndex(i,side)],side));
  return {...s,players,ball:spatial(s.ball,side),score:swapPair(s.score,side),active:swapIndex(s.active[side],side),
-  drama:s.drama?spatial(s.drama,side):null,offside:s.offside?{...spatial(s.offside,side),lineX:side?-s.offside.lineX:s.offside.lineX,attackerX:side?-s.offside.attackerX:s.offside.attackerX,centerZ:side?-s.offside.centerZ:s.offside.centerZ}:null,
+  stadium:s.stadium?{intro:s.stadium.intro,reaction:spatial(s.stadium.reaction,side)}:null,drama:s.drama?spatial(s.drama,side):null,offside:s.offside?{...spatial(s.offside,side),lineX:side?-s.offside.lineX:s.offside.lineX,attackerX:side?-s.offside.attackerX:s.offside.attackerX,centerZ:side?-s.offside.centerZ:s.offside.centerZ}:null,
   restart:spatial(s.restart,side),goalFlow:spatial(s.goalFlow,side),lastGoalScorer:swapIndex(s.lastGoalScorer,side),lastGoalTeam:swapTeam(s.lastGoalTeam,side),
   cameraX:side?-s.cameraX:s.cameraX,cameraZ:side?-s.cameraZ:s.cameraZ,
   replay:s.replay?spatial(s.replay,side):null,goalNetTarget:spatial(s.goalNetTarget,side),setpieceFlightCam:spatial(s.setpieceFlightCam,side),
@@ -86,7 +86,7 @@ function createReplica(game,room,send,ui){
    if(disposed||finished||!s||!Array.isArray(s.players)||s.players.length!==22||s.seq<=lastSeq)return;
    const first=!previous,old=previous,v=project(s,side);lastSeq=s.seq;previous=v;
    if(!v.waiting&&intro){intro=false;ui.stopLineupIntro(false);}
-   game.seconds=v.time;game.halfSeconds=v.maxTime/2;game.half=v.half;game.v439Clock=v.addedTime;game.v439Drama=v.drama;game.onlineShootout=!!v.shootout;if(v.drama?.id!==old?.drama?.id)game.callbacks.onDrama?.(!!v.drama,v.drama);game.score=v.score;game.onHalf=!!v.onHalf;
+   game.seconds=v.time;game.halfSeconds=v.maxTime/2;game.half=v.half;game.v440Intro=v.stadium?.intro??null;game.v440Reaction=v.stadium?.reaction??null;game.v439Clock=v.addedTime;game.v439Drama=v.drama;game.onlineShootout=!!v.shootout;if(v.drama?.id!==old?.drama?.id)game.callbacks.onDrama?.(!!v.drama,v.drama);game.score=v.score;game.onHalf=!!v.onHalf;
    Object.assign(game.ball,v.ball);
    for(let i=0;i<22;i++)Object.assign(game.players[i],v.players[i]);
    game.active=v.active;game.restart=v.restart;game.v438Replay=v.offside;game.goalFlow=v.goalFlow;game.celebrationTimer=v.celebrationTimer;game.lastGoalScorer=v.lastGoalScorer;game.lastGoalTeam=v.lastGoalTeam;game.goalStyle=v.goalStyle;game.replayData=v.replay;game.setpieceFlightCam=v.setpieceFlightCam;game.goalNetTarget=v.goalNetTarget;game.finesseTrail=v.finesseTrail;
@@ -95,7 +95,7 @@ function createReplica(game,room,send,ui){
    // Snapshot transitions recover UI on reconnect without replaying duplicate events.
    const oldPhase=old?.goalFlow?.phase,newPhase=v.goalFlow?.phase;
    if(oldPhase&&!newPhase){ui.endGoalCelebration();ui.endGoalReplay();}
-   if(newPhase&&(!oldPhase||first)&&(first||!(s.events||[]).some(e=>e.kind==='goal'&&e.id>lastEvent&&!v.shootout))){const flow=v.goalFlow,player=game.players[flow.scorer];ui.showGoalLowerThird(flow.team,player?[player.info?.first,player.info?.last].filter(Boolean).join(' '):'SPIELER',flow.metres);}
+   if(newPhase&&newPhase!=='limbs'&&(!oldPhase||first)&&(first||!(s.events||[]).some(e=>e.kind==='goal'&&e.id>lastEvent&&!v.shootout))){const flow=v.goalFlow,player=game.players[flow.scorer];ui.showGoalLowerThird(flow.team,player?[player.info?.first,player.info?.last].filter(Boolean).join(' '):'SPIELER',flow.metres);}
    if(newPhase==='celebrate'&&oldPhase!=='celebrate')ui.showGoalCelebration(v.goalFlow.team);
    if(newPhase==='replay'&&oldPhase!=='replay')ui.showGoalReplay(v.replay||v.goalFlow);
    if(newPhase==='replay')game.callbacks.onReplayProgress?.(clamp(v.goalFlow.elapsed/(v.replay?.duration||1),0,1));
@@ -121,7 +121,7 @@ function createReplica(game,room,send,ui){
  game.__legacyOnline=api;
  // Original frame, renderer, HUD, joystick and action handlers remain in place. Never tick client physics.
  game.tick=()=>{};
- game.action=(act,power=.5,swipe='')=>{if(game.paused||game.v438Replay||finished||disconnected)return;if(act==='second')game.secondDefender=true;if(act==='sprint')game.sprint=true;pushInput(true);send({type:'action',action:act,power,swipe});};
+ game.action=(act,power=.5,swipe='')=>{if(game.paused||game.v438Replay||game.v440Intro||game.goalFlow?.phase==='limbs'||finished||disconnected)return;if(act==='second')game.secondDefender=true;if(act==='sprint')game.sprint=true;pushInput(true);send({type:'action',action:act,power,swipe});};
  game.pause=toggle=>api.pause(toggle);
  game.skipGoalReplay=()=>{if(game.goalFlow?.phase==='replay')send({type:'skipReplay'});};
  game.continueHalf=()=>{};

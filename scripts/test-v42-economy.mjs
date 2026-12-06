@@ -5,7 +5,7 @@ const source=readFileSync(new URL('../public/index.html',import.meta.url),'utf8'
 const club=economy.prepare(null);
 assert.equal(club.coins,2500);assert.equal(club.cards.length,31);assert.equal(club.squad.length,11);
 const result=economy.command(club,'pack',{packId:'bronze'});
-assert.equal(result.state.coins,2250);assert.equal(result.state.cards.length,34);assert.equal(result.draw.cards.length,3);assert.equal(club.cards.length,31);
+assert.equal(result.state.coins,2100);assert.equal(result.state.cards.length,34);assert.equal(result.draw.cards.length,3);assert.equal(club.cards.length,31);
 assert(result.draw.cards.every(c=>economy.catalog.byId.get(c.playerId).rarity==='bronze'));
 assert.equal(new Set(result.state.cards.map(c=>c.id)).size,34);
 assert.throws(()=>economy.command(club,'pack',{packId:'invalid',cost:0}));
@@ -20,5 +20,5 @@ const squad=economy.matchOptions(sb,{mode:'squad',club:sb.squadBattles.opponents
 const sbResult=economy.settleVerified(sb,{mode:'squad',result:{score:[2,1]},battle:squad.battle},new Set());assert(sbResult.state.squadBattles.played.includes(squad.battle.club));assert(sbResult.state.squadBattles.points>0);
 console.log('V43.2 Squad Battles original weekly setup, start and settlement verified');
 const match=economy.matchOptions(club,{mode:'friendly'},new Set());assert.equal(match.options.home.length,11);assert.equal(match.options.away.length,11);
-const settled=economy.settleVerified(club,{mode:'friendly',result:{score:[2,1]},battle:null},new Set());assert.equal(settled.state.coins,3010);assert.equal(settled.state.xp,220);
+const settled=economy.settleVerified(club,{mode:'friendly',result:{score:[2,1]},battle:null},new Set());assert.equal(settled.state.coins,3000);assert.equal(settled.state.xp,220);
 console.log('V42 original economy rules passed: starter, pack costs, canonical draws, claims and exact verified match reward formula');

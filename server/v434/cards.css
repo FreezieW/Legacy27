@@ -1,0 +1,48 @@
+/* One central responsive card layout. Text scales to the actual card width, not viewport. */
+.player-card[data-card-art]{aspect-ratio:240/416!important;height:auto!important;container-type:inline-size;isolation:isolate;position:relative;overflow:hidden;user-select:none;transition:filter .15s,transform .15s}
+.player-card[data-card-art]:not([data-card-art=legacy]){background:transparent!important;clip-path:none!important;border-radius:0!important;box-shadow:none!important;border:0!important;color:var(--card-ink)}
+.player-card[data-card-art]::after{display:none!important;animation:none!important}
+.player-card[data-card-art]:not([data-card-art=legacy]) .card-mosaic{inset:0!important;background:var(--card-art) center/100% 100% no-repeat;border:0!important;clip-path:none!important;z-index:0;pointer-events:none}
+.player-card[data-card-art] .card-rating,.player-card[data-card-art] .card-pos,.player-card[data-card-art] .card-flag,.player-card[data-card-art] .card-club-mark,.player-card[data-card-art] .card-name,.player-card[data-card-art] .card-stats{color:inherit;text-shadow:none!important;z-index:6}
+.player-card[data-card-art] .card-rating{left:10%;top:12%;width:26%;text-align:center;font:900 19cqw/.9 "Arial Narrow",Arial,sans-serif!important;letter-spacing:-.07em}
+.player-card[data-card-art] .card-pos{left:10%;top:24%;width:26%;text-align:center;font:800 9.5cqw/1 Arial,sans-serif!important}
+.player-card[data-card-art] .card-flag{left:10%;top:32.5%;width:26%;justify-content:center;min-height:0;font:700 12cqw/1 Arial,sans-serif!important}
+.player-card[data-card-art] .card-flag>*{max-width:76%;max-height:13cqw;font-size:inherit}
+.player-card[data-card-art] .card-flag .flag-england,.player-card[data-card-art] .card-flag .flag-scotland,.player-card[data-card-art] .card-flag .flag-wales,.player-card[data-card-art] .card-flag .flag-northern-ireland{width:18cqw!important;height:11cqw!important}
+.player-card[data-card-art] .card-club-mark{position:absolute;left:13%;top:43%;width:20%;aspect-ratio:1;display:grid;place-items:center;clip-path:polygon(5% 0,95% 0,95% 60%,50% 100%,5% 60%);background:currentColor}
+.player-card[data-card-art] .card-club-mark span{display:grid;place-items:center;width:86%;height:84%;clip-path:inherit;background:#182330;color:#fff4d0;font:900 7.3cqw/1 Arial,sans-serif}
+.player-card[data-card-art] .card-avatar{right:4%;left:auto;top:11%;width:61%;height:49%;overflow:visible!important;isolation:isolate;display:block;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;filter:none!important;z-index:3}
+.player-card[data-card-art] .real-card-photo,.player-card[data-card-art] .real-card-photo[data-photo-kind=exact]{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center bottom;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;filter:none!important;mix-blend-mode:normal!important}
+.player-card[data-card-art] .real-card-photo[data-photo-kind=pixel]{image-rendering:pixelated}
+.player-card[data-card-art] .card-name{top:60%;left:5%;width:90%;height:11%;padding:0 2%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font:900 10.1cqw/.96 "Arial Narrow",Arial,sans-serif!important;text-align:center;text-transform:none;white-space:normal;overflow-wrap:anywhere;overflow:visible;text-overflow:clip;border-bottom:1px solid currentColor}
+.player-card[data-card-art].card-medium-name .card-name{font-size:8.6cqw!important}
+.player-card[data-card-art].card-long .card-name{font-size:7.3cqw!important}
+.player-card[data-card-art] .card-stats{top:73%;left:12%;right:12%;height:20%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,1fr);column-gap:5%;row-gap:0;font:700 8.5cqw/1 "Arial Narrow",Arial,sans-serif!important;align-items:center}
+.player-card[data-card-art] .card-stats span{display:flex;gap:1.6cqw;justify-content:flex-start;align-items:center;white-space:nowrap;min-width:0;font:inherit!important}
+.player-card[data-card-art] .card-stats b{font-size:9.1cqw;font-weight:900}.player-card[data-card-art] .card-stats i{font-size:7.4cqw;font-style:normal;font-weight:700}
+.player-card[data-card-art] .card-special-tag{top:5%;font-size:6cqw!important}
+.player-card[data-card-art^=potm-] .card-league-mark{position:absolute;top:6%;left:39%;width:22%;text-align:center;font:900 italic 11cqw/1 Arial,sans-serif;z-index:5}
+.player-card[data-card-art^=potm-] .card-rating{top:17%}.player-card[data-card-art^=potm-] .card-pos{top:28%}.player-card[data-card-art^=potm-] .card-flag{top:36%}.player-card[data-card-art^=potm-] .card-club-mark{top:46%}.player-card[data-card-art^=potm-] .card-avatar{top:16%;height:46%}.player-card[data-card-art^=potm-] .card-name{top:62%}
+.player-card[data-card-art^=potm-] .card-stats{top:76%;left:7%;right:7%;height:13%;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:1fr;gap:0}
+.player-card[data-card-art^=potm-] .card-stats span{flex-direction:column-reverse;gap:.9cqw;justify-content:center}.player-card[data-card-art^=potm-] .card-stats b{font-size:8.8cqw}.player-card[data-card-art^=potm-] .card-stats i{font-size:5.7cqw}
+.player-card[data-card-art=forgotten] .card-name,.player-card[data-card-art=forgotten] .card-rating,.player-card[data-card-art=forgotten] .card-stats{font-family:Georgia,"Times New Roman",serif!important}
+.player-card[data-card-art=forgotten] .card-club-mark span{background:#381c24}
+.player-card[data-card-art=legacy] .card-avatar{background:none}.player-card[data-card-art=legacy]{color:var(--ink)}
+/* All original context-specific widths stay intact. New shape is not stretched. */
+.m42-card>.player-card[data-card-art]{aspect-ratio:240/416!important;max-height:none!important}
+.sbc32-complete>.player-card[data-card-art]{height:auto!important}
+.lineup-intro .li-pitch-spot .player-card[data-card-art] .card-name{top:60%;border-bottom:0}
+.lineup-intro .li-feature-card .player-card[data-card-art] .card-name{top:60%}
+.sbc32-slot .player-card[data-card-art] .card-name,.sbc32-slot .player-card[data-card-art] .card-stats,.lineup-intro .li-pitch-spot .player-card[data-card-art] .card-stats{display:grid!important}
+.player-card[data-card-art="gold"]{--card-art:url("/v434/gold.svg");--card-ink:#21170a;}
+.player-card[data-card-art="silver"]{--card-art:url("/v434/silver.svg");--card-ink:#111921;}
+.player-card[data-card-art="bronze"]{--card-art:url("/v434/bronze.svg");--card-ink:#2a160f;}
+.player-card[data-card-art="totw"]{--card-art:url("/v434/totw.svg");--card-ink:#fbe4a2;}
+.player-card[data-card-art="hero"]{--card-art:url("/v434/hero.svg");--card-ink:#fff4ff;}
+.player-card[data-card-art="icon"]{--card-art:url("/v434/icon.svg");--card-ink:#2b2417;}
+.player-card[data-card-art="potm-pl"]{--card-art:url("/v434/potm-pl.svg");--card-ink:#fff5ff;}
+.player-card[data-card-art="potm-ll"]{--card-art:url("/v434/potm-ll.svg");--card-ink:#fff0c1;}
+.player-card[data-card-art="potm-bl"]{--card-art:url("/v434/potm-bl.svg");--card-ink:#fff1ed;}
+.player-card[data-card-art="potm-sa"]{--card-art:url("/v434/potm-sa.svg");--card-ink:#f1f8ff;}
+.player-card[data-card-art="potm-l1"]{--card-art:url("/v434/potm-l1.svg");--card-ink:#fff2f8;}
+.player-card[data-card-art="forgotten"]{--card-art:url("/v434/forgotten.svg");--card-ink:#f4d18e;}

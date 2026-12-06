@@ -29,5 +29,5 @@ export function installCompetitive({server,pool,tx,ready,authenticate,sameOrigin
  const timer=setInterval(()=>{const now=performance.now();acc=Math.min(.1,acc+(now-last)/1000);last=now;let count=0;while(acc>=1/60&&count++<5){gateway.tick();acc-=1/60;}},16);
  const sweep=setInterval(()=>void gateway.sweep().catch(()=>log('v40_sweep_error')),1500);
  timer.unref();sweep.unref();
- return {gateway,close(){clearInterval(timer);clearInterval(sweep);gateway.close();wss.close();}};
+ return {gateway,initialize,close(){clearInterval(timer);clearInterval(sweep);gateway.close();wss.close();}};
 }

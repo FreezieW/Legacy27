@@ -110,7 +110,7 @@ export class CompetitiveGateway{
  startPacket(c,r){const side=r.record.users.indexOf(c.id);this.send(c,{type:'match',room:{id:r.record.id,mode:r.record.mode,side,names:r.names,squads:r.squads}});}
  async launch(record){
   try{
-   if(this.closed||record.users.some(id=>!this.clients.has(id)))throw Error('Opponent disconnected');
+   if(this.closed||record.users.some(id=>!this.clients.has(id)||this.registry.activity.has(id)))throw Error('Opponent disconnected');
    const squads=record.clubs.map(c=>rosterFromState(this.catalog,c.state));
    const authority=new AuthorityMatch(this.make,{home:squads[0].players,away:squads[1].players,formation:squads[0].formation,awayFormation:squads[1].formation,minutes:this.minutes,difficulty:3,zoom:2.05,autoSwitch:true,decisive:record.mode==='playoffs'||record.mode==='finals'});
    this.registry.begin(record.id,record.users,record.mode);

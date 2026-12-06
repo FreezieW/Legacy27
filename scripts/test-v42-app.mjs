@@ -1,0 +1,93 @@
+// Actual server integration, entirely isolated from public user tables.
+import assert from 'node:assert/strict';
+import {randomUUID,randomBytes} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import pg from 'pg';
+import {compileLegacyEconomy} from '../server/v42/economy.mjs';
+import {compileReplayEngine} from '../server/v42/replay.mjs';
+import {attachTraceRecorder,resetControls} from '../server/v42/trace.mjs';
+import {bindDeployReadiness} from './deploy-readiness.mjs';
+const deploy=process.argv.includes('--deploy');
+if(deploy&&process.env.V42_ENABLED!=='1'){console.log('V42 app gate not enabled');process.exit(0);}
+if((!deploy&&process.env.V42_TEST_ISOLATED!=='1')||!process.env.DATABASE_URL)throw Error('Explicit isolated test mode required');
+const schema='legacy_v40_test_'+randomBytes(12).toString('hex'),connectionString=process.env.DATABASE_URL;
+const admin=new pg.Pool({connectionString,max:1,connectionTimeoutMillis:5000,query_timeout:10000});
+let pool,child,readiness,created=false,base;
+const secret=randomBytes(32).toString('hex'),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let stage='startup';const timer=setTimeout(()=>{console.error('V42 integration deadline at '+stage);child?.kill('SIGKILL');process.exit(1);},240000);
+const step=s=>{stage=s;console.log('V42 app: '+s);};
+async function start(){
+ let port=0,dead=false,buffer='';
+ child=spawn(process.execPath,['server/index.mjs'],{env:{...process.env,NODE_ENV:'test',PORT:'0',V40_ENABLED:'1',V40_PREFLIGHT:'0',V42_ENABLED:'1',V40_TEST_SCHEMA:schema,LEGACY_RELEASE_SECRET:secret,LEGACY_RELEASE_CODE:'fixture-only'},stdio:['ignore','pipe','pipe']});
+ child.on('exit',()=>dead=true);child.on('error',()=>dead=true);child.stderr.on('data',d=>{console.error('V42 test child stderr: '+(String(d).match(/\b(?:TypeError|SyntaxError|ReferenceError|RangeError|Error|EADDRINUSE|ERR_[A-Z_]+)\b/)?.[0]||'unknown'));});
+ child.stdout.on('data',d=>{buffer+=d;let i;while((i=buffer.indexOf('\n'))>=0){const line=buffer.slice(0,i);buffer=buffer.slice(i+1);try{const e=JSON.parse(line);if(e.event==='server_listening')port=e.port;if(['migration_ready','migration_error','v40_ready','v42_market_ready'].includes(e.event))console.log('V42 child: '+e.event+' '+(e.code||''));}catch{}}});
+ const until=Date.now()+25000;
+ while(!port&&Date.now()<until&&!dead)await sleep(50);assert(port&&!dead,'isolated app port');
+ base='http://127.0.0.1:'+port;
+ while(Date.now()<until&&!dead){try{const r=await fetch(base+'/health',{signal:AbortSignal.timeout(2000)});if(r.ok){const h=await r.json();assert.equal(h.version,'V42');assert.equal(h.database,true);return;}}catch(e){if(e.name==='AssertionError')throw e;}await sleep(100);}
+ throw Error('V42 app health did not become ready');
+}
+async function stop(){if(!child)return;const p=child;child=null;if(p.exitCode!==null||p.signalCode!==null)return;p.kill('SIGTERM');await Promise.race([once(p,'exit'),sleep(5000)]);if(p.exitCode===null&&p.signalCode===null){p.kill('SIGKILL');await Promise.race([once(p,'exit'),sleep(1000)]);}}
+async function reg(name){
+ const r=await fetch(base+'/register',{method:'POST',headers:{Origin:base},body:new URLSearchParams({name,password:randomBytes(18).toString('hex')}),redirect:'manual'});
+ assert.equal(r.status,303);const cookie=r.headers.get('set-cookie').split(';')[0],id=(await pool.query('SELECT id FROM legacy_users WHERE name=$1',[name])).rows[0].id;return {id,cookie};
+}
+async function req(a,route,params=null,expected=200){
+ const init={headers:{Cookie:a.cookie,Origin:base},signal:AbortSignal.timeout(90000)};
+ if(params!==null){init.method='POST';init.headers['Content-Type']='application/json';init.body=JSON.stringify({...params,op:params.op||randomUUID()});}
+ const res=await fetch(base+'/api/v42/'+route,init),data=await res.json();assert.equal(res.status,expected,route+': '+JSON.stringify(data).slice(0,200));return data;
+}
+async function save(a,view,state,expected){
+ const r=await fetch(base+'/api/save',{method:'PUT',headers:{Cookie:a.cookie,Origin:base,'Content-Type':'application/json'},body:JSON.stringify({revision:view.revision,operationId:randomUUID(),state})});assert.equal(r.status,expected);return r.json();
+}
+try{
+ if(deploy)readiness=await bindDeployReadiness(Number(process.env.PORT||3000),'0.0.0.0');
+ await admin.query('CREATE SCHEMA "'+schema+'"');created=true;pool=new pg.Pool({connectionString,options:'-c search_path='+schema,max:2,connectionTimeoutMillis:5000,query_timeout:10000});assert.equal((await pool.query('SELECT current_schema() AS name')).rows[0].name,schema);
+ step('start real application with additive migrations');await start();
+ const original=readFileSync(new URL('../public/index.html',import.meta.url),'utf8'),economy=compileLegacyEconomy(original);
+ const a=await reg('LegacyFixture'),b=await reg('BuyerFixture');
+ const old=economy.prepare(null),star=economy.catalog.players.find(p=>p.ovr>=90&&p.rarity!=='pro');assert(star);
+ old.cards.push({id:'old-high-rated',playerId:star.id,type:star.type||'common',tradeable:true,games:7,goals:4,assists:1});old.coins=20000000;
+ const buyer=economy.prepare(null);buyer.coins=20000000;
+ await pool.query('UPDATE legacy_clubs SET state=$2::jsonb WHERE user_id=$1',[a.id,JSON.stringify(old)]);
+ await pool.query('UPDATE legacy_clubs SET state=$2::jsonb WHERE user_id=$1',[b.id,JSON.stringify(buyer)]);
+ step('legacy migration and metadata save protection');
+ let av=await req(a,'club'),bv=await req(b,'club');assert.equal(av.state.cards.length,old.cards.length);assert.deepEqual(av.state.squad,old.squad);assert.equal(av.state.coins,old.coins);assert.equal(av.state.cards.find(c=>c.id==='old-high-rated').goals,4);
+ assert.equal(new Set([...av.state.cards,...bv.state.cards].map(c=>c.instanceId)).size,av.state.cards.length+bv.state.cards.length);
+ await save(a,av,{...av.state,coins:av.state.coins+999999},409);await save(a,av,{...av.state,cards:[...av.state.cards,{...av.state.cards[0],id:'forged'}]},409);
+ await save(a,av,{...av.state,clubName:'Fixture United'},200);av=await req(a,'club');assert.equal(av.state.clubName,'Fixture United');
+ step('server pack rules and shared offline market');
+ const beforePack=av.state.coins,packOp=randomUUID(),pack=await req(a,'economy',{action:'pack',args:{packId:'bronze'},op:packOp});assert.equal(pack.draw.cards.length,3);assert.deepEqual((await req(a,'economy',{action:'pack',args:{packId:'bronze'},op:packOp})).draw,pack.draw);
+ av=await req(a,'club');assert.equal(av.state.coins,beforePack-250);
+ const offline=await req(b,'offline');assert.equal(offline.count,20);const item=offline.rows[0];await req(b,'offline-buy',{cycle:offline.cycle,playerId:item.playerId});await req(b,'offline-buy',{cycle:offline.cycle,playerId:item.playerId},409);
+ step('real HTTP listing, locking, bid and concurrent buy');
+ const inv=await req(a,'inventory'),card=inv.cards.find(c=>c.id==='old-high-rated');assert(card);const startPrice=card.priceLimits.min,buyPrice=Math.min(card.priceLimits.max,startPrice+500);
+ const listing=await req(a,'list',{cardId:card.id,start:startPrice,buy:buyPrice,hours:1});
+ const lockView=await req(a,'club');assert(lockView.locked.includes(card.id));
+ await save(a,lockView,{...lockView.state,squad:[card.id,...lockView.state.squad.slice(1)]},409);
+ await req(a,'quicksell',{id:card.id},409);
+ const found=await req(b,'search?playerId='+encodeURIComponent(star.id));assert.equal(found.count,1);
+ await req(b,'bid',{id:listing.id,amount:startPrice});assert.equal((await req(b,'candidates')).rows[0].own_status,'highest');
+ const bBefore=await req(b,'club'),sBefore=await req(a,'club');const [p,q]=await Promise.all([req(b,'buy',{id:listing.id}).then(x=>[200,x]).catch(()=>[409]),req(b,'buy',{id:listing.id}).then(x=>[200,x]).catch(()=>[409])]);assert.equal([p,q].filter(x=>x[0]===200).length,1);
+ av=await req(a,'club');bv=await req(b,'club');assert.equal(av.state.coins,sBefore.state.coins+Math.floor(buyPrice*.95));assert.equal(bv.state.coins,bBefore.state.coins+startPrice-buyPrice);assert(bv.state.cards.some(c=>c.instanceId===card.instanceId));assert(!av.state.cards.some(c=>c.id===card.id));
+ step('real match ticket and deterministic full match reward');
+ const t=await req(b,'match-start',{mode:'friendly'}),make=compileReplayEngine(original);
+ let g,local;g=make(t.options,t.seed,{onFoul:()=>resetControls(g),onHalf:()=>resetControls(g),onEnd:r=>{resetControls(g);local=r;}});
+ g.paused=false;const recorder=attachTraceRecorder(g);
+ for(let i=0;i<60000&&!g.ended;i++){if(g.onHalf){g.continueHalf();continue;}if(g.restart?.team===0)g.action(g.restart.type==='penalty'?'shoot':'pass',.6);else if(i%100===0)g.action('through',.6,'up');g.stick={x:i%120<60?.6:-.3,z:.15};g.tick(1/60);}
+ assert(g.ended,'normal full match completed');const trace=recorder.finish();
+ await pool.query("UPDATE legacy_v42_match_proofs SET started_at=clock_timestamp()-$2*interval '1 second' WHERE id=$1",[t.id,Math.ceil(trace.ticks/60)+3]);
+ const prior=await req(b,'club'),receipt=await req(b,'match-finish',{id:t.id,trace,score:[999,0]});assert.deepEqual(receipt.score,local.score);
+ const [x,y]=local.score,expected=(x>y?380:x===y?220:130)+x*65;assert.equal(receipt.coinsAward,expected);assert.equal((await req(b,'club')).state.coins,prior.state.coins+expected);
+ assert.deepEqual(await req(b,'match-finish',{id:t.id,trace}),receipt);
+ step('actual app restart, expiry and persistence');
+ const c=(await req(a,'inventory')).cards[0];assert(c);const pending=await req(a,'list',{cardId:c.id,start:c.priceLimits.min,buy:Math.min(c.priceLimits.max,c.priceLimits.min+500),hours:1});
+ await stop();await pool.query("UPDATE legacy_v42_auctions SET ends_at=clock_timestamp()-interval '1 second' WHERE id=$1",[pending.id]);await start();
+ assert((await req(a,'transfers?category=expired')).rows.some(x=>x.id===pending.id));assert((await req(a,'inventory')).cards.some(x=>x.id===c.id));
+ assert((await req(b,'club')).state.cards.some(x=>x.instanceId===card.instanceId));
+ console.log('V42 actual HTTP/PostgreSQL app integration passed: migration, save guard, economy, auctions, verified full match, process restart, expiry');
+}finally{
+ await stop();await pool?.end();if(created){await admin.query('DROP SCHEMA "'+schema+'" CASCADE');console.log('V42 isolated application test schema removed');}await admin.end();await readiness?.close();clearTimeout(timer);
+}

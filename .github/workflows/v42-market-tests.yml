@@ -39,3 +39,4 @@ jobs:
       - run: node scripts/test-v42-ui.mjs
       - run: node scripts/test-v42-economy.mjs
       - run: node scripts/test-v42-replay.mjs
+      - run: node scripts/test-v42-app.mjs

@@ -42,7 +42,10 @@ export const forgottenCards=[
     "tier": "legend",
     "price": 0,
     "portraitCredit": "Originales lokales Pixelporträt · LEGACY 27",
-    "ratingSource": "LEGACY 27 V46 – verbindliche Season 1 Kartenwerte"
+    "ratingSource": "LEGACY 27 V46 – verbindliche Season 1 Kartenwerte",
+    "rewardChannel": "season",
+    "releaseAt": "2026-12-07T09:35:00+01:00",
+    "expiresAt": "2027-01-05T09:35:00+01:00"
   },
   {
     "id": "V46FB_MARTIAL",
@@ -86,7 +89,10 @@ export const forgottenCards=[
     "tier": "legend",
     "price": 0,
     "portraitCredit": "Originales lokales Pixelporträt · LEGACY 27",
-    "ratingSource": "LEGACY 27 V46 – verbindliche Season 1 Kartenwerte"
+    "ratingSource": "LEGACY 27 V46 – verbindliche Season 1 Kartenwerte",
+    "rewardChannel": "season",
+    "releaseAt": "2026-12-07T09:35:00+01:00",
+    "expiresAt": "2027-01-05T09:35:00+01:00"
   },
   {
     "id": "V46FB_ALLI",
@@ -130,7 +136,10 @@ export const forgottenCards=[
     "tier": "legend",
     "price": 0,
     "portraitCredit": "Originales lokales Pixelporträt · LEGACY 27",
-    "ratingSource": "LEGACY 27 V46 – verbindliche Season 1 Kartenwerte"
+    "ratingSource": "LEGACY 27 V46 – verbindliche Season 1 Kartenwerte",
+    "rewardChannel": "season",
+    "releaseAt": "2026-12-07T09:35:00+01:00",
+    "expiresAt": "2027-01-05T09:35:00+01:00"
   },
   {
     "id": "V46FB_COUTINHO",
@@ -175,7 +184,10 @@ export const forgottenCards=[
     "tier": "legend",
     "price": 0,
     "portraitCredit": "Originales lokales Pixelporträt · LEGACY 27",
-    "ratingSource": "LEGACY 27 V46 – verbindliche Season 1 Kartenwerte"
+    "ratingSource": "LEGACY 27 V46 – verbindliche Season 1 Kartenwerte",
+    "rewardChannel": "season",
+    "releaseAt": "2026-12-07T09:35:00+01:00",
+    "expiresAt": "2027-01-05T09:35:00+01:00"
   },
   {
     "id": "V46FB_JAMES",
@@ -219,7 +231,10 @@ export const forgottenCards=[
     "tier": "legend",
     "price": 0,
     "portraitCredit": "Originales lokales Pixelporträt · LEGACY 27",
-    "ratingSource": "LEGACY 27 V46 – verbindliche Season 1 Kartenwerte"
+    "ratingSource": "LEGACY 27 V46 – verbindliche Season 1 Kartenwerte",
+    "rewardChannel": "season",
+    "releaseAt": "2026-12-07T09:35:00+01:00",
+    "expiresAt": "2027-01-05T09:35:00+01:00"
   },
   {
     "id": "V46FB_POGBA",
@@ -264,7 +279,10 @@ export const forgottenCards=[
     "tier": "legend",
     "price": 0,
     "portraitCredit": "Originales lokales Pixelporträt · LEGACY 27",
-    "ratingSource": "LEGACY 27 V46 – verbindliche Season 1 Kartenwerte"
+    "ratingSource": "LEGACY 27 V46 – verbindliche Season 1 Kartenwerte",
+    "rewardChannel": "season",
+    "releaseAt": "2026-12-07T09:35:00+01:00",
+    "expiresAt": "2027-01-05T09:35:00+01:00"
   },
   {
     "id": "V46FB_FATI",
@@ -308,7 +326,10 @@ export const forgottenCards=[
     "tier": "legend",
     "price": 0,
     "portraitCredit": "Originales lokales Pixelporträt · LEGACY 27",
-    "ratingSource": "LEGACY 27 V46 – verbindliche Season 1 Kartenwerte"
+    "ratingSource": "LEGACY 27 V46 – verbindliche Season 1 Kartenwerte",
+    "rewardChannel": "objective",
+    "releaseAt": "2026-12-07T09:35:00+01:00",
+    "expiresAt": "2027-01-05T09:35:00+01:00"
   },
   {
     "id": "V46FB_BELLERIN",
@@ -352,7 +373,10 @@ export const forgottenCards=[
     "tier": "legend",
     "price": 0,
     "portraitCredit": "Originales lokales Pixelporträt · LEGACY 27",
-    "ratingSource": "LEGACY 27 V46 – verbindliche Season 1 Kartenwerte"
+    "ratingSource": "LEGACY 27 V46 – verbindliche Season 1 Kartenwerte",
+    "rewardChannel": "objective",
+    "releaseAt": "2026-12-12T19:00:00+01:00",
+    "expiresAt": "2027-01-05T09:35:00+01:00"
   },
   {
     "id": "V46FB_PEPE",
@@ -396,7 +420,10 @@ export const forgottenCards=[
     "tier": "legend",
     "price": 0,
     "portraitCredit": "Originales lokales Pixelporträt · LEGACY 27",
-    "ratingSource": "LEGACY 27 V46 – verbindliche Season 1 Kartenwerte"
+    "ratingSource": "LEGACY 27 V46 – verbindliche Season 1 Kartenwerte",
+    "rewardChannel": "objective",
+    "releaseAt": "2026-12-16T19:00:00+01:00",
+    "expiresAt": "2027-01-05T09:35:00+01:00"
   },
   {
     "id": "V46FB_WERNER",
@@ -440,7 +467,10 @@ export const forgottenCards=[
     "tier": "legend",
     "price": 0,
     "portraitCredit": "Originales lokales Pixelporträt · LEGACY 27",
-    "ratingSource": "LEGACY 27 V46 – verbindliche Season 1 Kartenwerte"
+    "ratingSource": "LEGACY 27 V46 – verbindliche Season 1 Kartenwerte",
+    "rewardChannel": "objective",
+    "releaseAt": "2026-12-20T19:00:00+01:00",
+    "expiresAt": "2027-01-05T09:35:00+01:00"
   },
   {
     "id": "V46FB_KURZAWA",
@@ -484,7 +514,10 @@ export const forgottenCards=[
     "tier": "legend",
     "price": 0,
     "portraitCredit": "Originales lokales Pixelporträt · LEGACY 27",
-    "ratingSource": "LEGACY 27 V46 – verbindliche Season 1 Kartenwerte"
+    "ratingSource": "LEGACY 27 V46 – verbindliche Season 1 Kartenwerte",
+    "rewardChannel": "sbc",
+    "releaseAt": "2026-12-10T19:00:00+01:00",
+    "expiresAt": "2027-01-05T09:35:00+01:00"
   },
   {
     "id": "V46FB_BAILLY",
@@ -528,7 +561,10 @@ export const forgottenCards=[
     "tier": "legend",
     "price": 0,
     "portraitCredit": "Originales lokales Pixelporträt · LEGACY 27",
-    "ratingSource": "LEGACY 27 V46 – verbindliche Season 1 Kartenwerte"
+    "ratingSource": "LEGACY 27 V46 – verbindliche Season 1 Kartenwerte",
+    "rewardChannel": "sbc",
+    "releaseAt": "2026-12-14T19:00:00+01:00",
+    "expiresAt": "2027-01-05T09:35:00+01:00"
   },
   {
     "id": "V46FB_UMTITI",
@@ -572,7 +608,10 @@ export const forgottenCards=[
     "tier": "legend",
     "price": 0,
     "portraitCredit": "Originales lokales Pixelporträt · LEGACY 27",
-    "ratingSource": "LEGACY 27 V46 – verbindliche Season 1 Kartenwerte"
+    "ratingSource": "LEGACY 27 V46 – verbindliche Season 1 Kartenwerte",
+    "rewardChannel": "sbc",
+    "releaseAt": "2026-12-18T19:00:00+01:00",
+    "expiresAt": "2027-01-05T09:35:00+01:00"
   },
   {
     "id": "V46FB_ISCO",
@@ -616,7 +655,10 @@ export const forgottenCards=[
     "tier": "legend",
     "price": 0,
     "portraitCredit": "Originales lokales Pixelporträt · LEGACY 27",
-    "ratingSource": "LEGACY 27 V46 – verbindliche Season 1 Kartenwerte"
+    "ratingSource": "LEGACY 27 V46 – verbindliche Season 1 Kartenwerte",
+    "rewardChannel": "sbc",
+    "releaseAt": "2026-12-22T19:00:00+01:00",
+    "expiresAt": "2027-01-05T09:35:00+01:00"
   },
   {
     "id": "V46FB_KARIUS",
@@ -660,7 +702,10 @@ export const forgottenCards=[
     "tier": "legend",
     "price": 0,
     "portraitCredit": "Originales lokales Pixelporträt · LEGACY 27",
-    "ratingSource": "LEGACY 27 V46 – verbindliche Season 1 Kartenwerte"
+    "ratingSource": "LEGACY 27 V46 – verbindliche Season 1 Kartenwerte",
+    "rewardChannel": "objective",
+    "releaseAt": "2026-12-07T09:35:00+01:00",
+    "expiresAt": "2027-01-05T09:35:00+01:00"
   }
 ];
 export function expandForgottenCatalog(source){

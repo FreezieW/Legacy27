@@ -120,5 +120,5 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)void recov
 setInterval(()=>void recoverPending(),15000);
 setInterval(()=>{
  if(document.hidden||working||host.inMatch()||['transfers','communityMarket'].includes(host.view())||['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName))return;
- const before=lastRevision,locks=lastLocks;void refresh().then(d=>{if(before!==null&&(before!==d.revision||locks!==JSON.stringify(d.locked))&&!host.inMatch()&&['club','inventory','shop'].includes(host.view()))host.render();}).catch(()=>{});
+ const before=lastRevision,locks=lastLocks;void refresh().then(d=>{if(before!==null&&(before!==d.revision||locks!==JSON.stringify(d.locked))&&!host.inMatch()&&['club','squad','inventory','shop'].includes(host.view()))host.render();}).catch(()=>{});
 },30000);

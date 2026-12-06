@@ -45,4 +45,4 @@ export function resolveKits(configs,chosen){
 export function kitPair(configs,chosen){return resolveKits(configs,chosen).map(id=>KITS[id]);}
 export function makeSelection(configs,now){return {configs,chosen:[configs[0].kits.home,configs[1].kits.away],deadline:now+5000};}
 export function choose(selection,side,id,now){if(!selection||now>=selection.deadline||![0,1].includes(side)||!available(selection.configs[side]).includes(id))return false;selection.chosen[side]=id;return true;}
-export function selectionPacket(selection,now){return {deadline:selection.deadline,serverNow:now,choices:selection.configs.map(c=>c.kits),selected:resolveKits(selection.configs,selection.chosen),celebrations:selection.configs.map(c=>c.celebration)};}
+export function selectionPacket(selection,now){return {deadline:selection.deadline,serverNow:now,choices:selection.configs.map(c=>c.kits),desired:[...selection.chosen],selected:resolveKits(selection.configs,selection.chosen),celebrations:selection.configs.map(c=>c.celebration)};}

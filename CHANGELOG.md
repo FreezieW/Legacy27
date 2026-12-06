@@ -1,3 +1,17 @@
+# V43.3 – Competitive Menu Overhaul: merged, deployment started (06.12.2026)
+
+Code commit `0bd83c6d06427e0aac28f5d1c7b5b839ff20a9d3`, version 43.3.0, Render deployment `dep-dcakmet9el5s739phukg` started 12:47:07 MEZ. All GitHub CI checks passed: https://github.com/FreezieW/Legacy27/actions/runs/47645342047 including Chromium at 390x844, 820x1180, 1440x900, direct navigation, distinct Connect screen, real initial division/weekly rewards/qualification data, countdowns and existing HTTP/PostgreSQL/WebSocket regression tests. Production build passed; latest observed deployment status update_in_progress, awaiting startup checks. Do not claim live until Render confirms. Last confirmed live is V43.2. No manual pixel-perfect screenshot comparison or physical-device acceptance; playoffs/finals business rules tested via existing PostgreSQL integration, not separate browser fixtures for every rank.
+
+V43.3 changes: separate direct Rivals and Champions screens in server/v40/client.js and scoped reference-inspired CSS; no shared tabs, Connect via home friend button. Division shields, stage/checkpoint and streak display, qualification/playoffs/finals phase, actual remaining games and rank threshold progress, existing claim actions, server timestamp in dashboard packet. Existing competitive rewards are coins only (no pack grants); use coin artwork, not fake packs. Existing account Season Beta XP/level/expiry shown separately, no fabricated Rivals season milestone or entry-attempt counter. No gameplay, matchmaking, rewards, economic rules, schema or release-gate changes. Release remains 07.12.2026 09:35 Europe/Berlin; free infrastructure retained. V43.4 not started.
+
+---
+
+# V43.2 – Critical Action & Match Fix: LIVE (06.12.2026, 12:20:01 MEZ)
+
+Render confirmed `dep-dcak8jl9el5s739o31ug`, code `c44dfddedfe48dc77537bd5c01d11c5d82be6698` live. CI https://github.com/FreezieW/Legacy27/actions/runs/47642713536 passed. Restored original Squad Battles weekly helper, atomically reconciled interrupted writes using existing PostgreSQL operation journal, and separated market reads from club synchronization. Original operation IDs, idempotency, transaction locks, data protection and release gate retained. No gameplay or economy change.
+
+---
+
 # V43.1 – Transfer Market & UI Hotfix: LIVE (06.12.2026, 11:38:22 MEZ)
 
 Production: https://legacy27.onrender.com — Render deploy `dep-dcajl2t9el5s739m1og0`, code commit `6904da1926caffe8961aa7cb1087d46822f51c81`, package 43.1.0. Main fast-forwarded without conflicts from `c87a604d7e50f902fdcfcce60ec36a0aed86e6da`. Deployment started 11:35:55 MEZ; Render confirmed live 11:38:22 MEZ. Final CI run https://github.com/FreezieW/Legacy27/actions/runs/47638977765 succeeded, including actual isolated Chromium UI tests at 390x844, 820x1180, 1440x900 and seller transfer list at 1280x800. Verified 20 original cards with nonzero dimensions, original rating/name/position/flag/portrait/stat markup and nation/club metadata, direct offline entry, no filters or manual refresh, countdown-triggered request, online filters/search, candidates, transfer list, news, settings, autosave, reload, logout/relogin. Countdown boundary tested with shortened displayed test deadline; real server cycle remains five minutes and deterministic next-cycle generation/reload stability tested independently. Real physical device and production account acceptance not performed.

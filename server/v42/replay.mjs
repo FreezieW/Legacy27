@@ -3,6 +3,7 @@ import {createHash} from 'node:crypto';
 import {repairMatchStart} from '../match-start-fix.mjs';
 import {patchV41Engine} from '../v41/gameplay.mjs';
 import {seededRandom,applyControls,resetControls,assertAction,MAX_TICKS,MAX_EVENTS} from './trace.mjs';
+import {observeMatch} from '../v46/stats.mjs';
 const BLOCK='/* LEGACY 27 — self-contained WebGL';
 const HASH='bd8bef011952cdfc348526d386e64e4a931fefbc6ef48ade444f72706bfdcf4e';
 export function compileReplayEngine(original){
@@ -22,7 +23,7 @@ export function verifyTrace(make,opts,seed,trace,bench=new Map(),elapsedMs=Infin
  if(!trace||!Array.isArray(trace.events)||trace.events.length>MAX_EVENTS||!Number.isInteger(trace.ticks)||trace.ticks<1||trace.ticks>MAX_TICKS||trace.ticks*1000/60>elapsedMs+2000)throw Error('Invalid match trace length or elapsed time');
  let game,result=null,ticks=0,subs=0,halfExtra=0;const used=new Set(),scorers=[];
  game=make(opts,seed,{onFoul:()=>resetControls(game),onHalf:()=>resetControls(game),onEnd:r=>{resetControls(game);result=r;},onGoal:(team,score,scorer)=>{if(team===0&&scorer>=0&&scorer<11)scorers.push(game.players[scorer].info.id);}});
- game.paused=false;
+ const seasonObserver=observeMatch(game,opts);game.paused=false;
  for(const e of trace.events){
   if(!Array.isArray(e)||game.ended)throw Error('Invalid post-match trace');
   if(e[0]==='t'){
@@ -44,5 +45,5 @@ export function verifyTrace(make,opts,seed,trace,bench=new Map(),elapsedMs=Infin
   }else throw Error('Unknown trace event');
  }
  if(ticks!==trace.ticks||!game.ended||!result)throw Error('Match did not complete');
- return {result,scorers,ticks};
+ return {result,scorers,ticks,seasonStats:seasonObserver.snapshot()};
 }

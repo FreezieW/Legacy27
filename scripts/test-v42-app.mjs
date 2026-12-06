@@ -114,6 +114,28 @@ try{
  await stop();await pool.query("UPDATE legacy_v42_auctions SET ends_at=clock_timestamp()-interval '1 second' WHERE id=$1",[pending.id]);await start();
  assert((await req(a,'transfers?category=expired')).rows.some(x=>x.id===pending.id));assert((await req(a,'inventory')).cards.some(x=>x.id===c.id));
  assert((await req(b,'club')).state.cards.some(x=>x.instanceId===card.instanceId));
+ if(!deploy){
+  step('V45.1 new card ownership and market fixture');
+  const seller=await reg('V451Seller'),buyer=await reg('V451Buyer'),special=economy.catalog.players.filter(p=>p.id.startsWith('V451'));
+  assert.equal(special.length,41);
+  const own=economy.prepare(null),other=economy.prepare(null);own.coins=200000;other.coins=2000000;
+  own.cards.push(...special.map(p=>({id:randomUUID(),playerId:p.id,type:p.type,tradeable:true,games:0,goals:0,assists:0})));
+  await pool.query('UPDATE legacy_clubs SET state=$2::jsonb WHERE user_id=$1',[seller.id,JSON.stringify(own)]);
+  await pool.query('UPDATE legacy_clubs SET state=$2::jsonb WHERE user_id=$1',[buyer.id,JSON.stringify(other)]);
+  const before=await req(seller,'club');assert.equal(before.state.cards.filter(c=>c.playerId.startsWith('V451')).length,41);
+  const inventory=await req(seller,'inventory');assert.equal(inventory.cards.filter(c=>c.playerId.startsWith('V451')).length,41);
+  for(const pid of ['V451I_KLOSE','V451H_SRNA']){
+   const p=economy.catalog.byId.get(pid),card=inventory.cards.find(c=>c.playerId===pid),start=card.priceLimits.min,buy=Math.min(card.priceLimits.max,start+500);
+   const auction=await req(seller,'list',{cardId:card.id,start,buy,hours:1});
+   const query=new URLSearchParams({playerId:pid,type:p.rarity,nation:p.nation,league:p.league,minRating:String(p.ovr),maxRating:String(p.ovr)});
+   const offers=await req(buyer,'search?'+query);assert.equal(offers.count,1);
+   await req(buyer,'buy',{id:auction.id});const acquired=(await req(buyer,'inventory')).cards.find(c=>c.instanceId===card.instanceId);assert(acquired);
+   const beforeCoins=(await req(buyer,'club')).state.coins,sale=await req(buyer,'quicksell',{id:acquired.id});assert(sale.price>0);if(p.rarity==='icon')assert.equal(sale.price,5000);
+   assert.equal((await req(buyer,'club')).state.coins,beforeCoins+sale.price);await req(buyer,'quicksell',{id:acquired.id},409);
+  }
+  await stop();await start();const after=await req(seller,'club');assert.equal(after.state.cards.filter(c=>c.playerId.startsWith('V451')).length,39);assert.deepEqual(after.state.squad,before.state.squad);
+  console.log('V45.1 real isolated HTTP/PostgreSQL ownership, Icon/Hero auctions, league/nation/rating filters, quicksell, restart and preserved squad passed');
+ }
  step('V43.5 actual leaderboard data and persistence after restart');
  const third=await reg('PendingFixture');const {testLeaderboards}=await import('./test-v435-integration.mjs');await testLeaderboards({pool,a,b,c:third,base,original,buyPrice,req,save});
  if(!deploy){const {testV45Rewards}=await import('./test-v45-integration.mjs');await testV45Rewards({pool,original,a,b,third,req});}

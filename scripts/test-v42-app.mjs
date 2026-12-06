@@ -53,6 +53,7 @@ try{
  const buyer=economy.prepare(null);buyer.coins=20000000;
  await pool.query('UPDATE legacy_clubs SET state=$2::jsonb WHERE user_id=$1',[a.id,JSON.stringify(old)]);
  await pool.query('UPDATE legacy_clubs SET state=$2::jsonb WHERE user_id=$1',[b.id,JSON.stringify(buyer)]);
+ step('actual delivered V42 HTML and assets');const page=await fetch(base+'/game',{headers:{Cookie:a.cookie}});assert.equal(page.status,200);const pageHtml=await page.text();assert(pageHtml.includes('LEGACY 27 V42 — ULTIMATE CLUB'));assert(pageHtml.includes('/v42/host-client.mjs'));for(const name of ['client.mjs','host-client.mjs','client.css','trace.mjs','rules.mjs','config.json'])assert.equal((await fetch(base+'/v42/'+name)).status,200);
  step('legacy migration and metadata save protection');
  let av=await req(a,'club'),bv=await req(b,'club');assert.equal(av.state.cards.length,old.cards.length);assert.deepEqual(av.state.squad,old.squad);assert.equal(av.state.coins,old.coins);assert.equal(av.state.cards.find(c=>c.id==='old-high-rated').goals,4);
  assert.equal(new Set([...av.state.cards,...bv.state.cards].map(c=>c.instanceId)).size,av.state.cards.length+bv.state.cards.length);

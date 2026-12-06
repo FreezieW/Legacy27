@@ -15,7 +15,7 @@ const connectionString=process.env.DATABASE_URL;
 if(process.env.V40_PREFLIGHT!=='1'){console.log('V40 real integration gate skipped (not requested)');process.exit(0);}
 if(!connectionString)throw Error('V40 integration requires DATABASE_URL');
 const schema='legacy_v40_test_'+randomBytes(12).toString('hex');
-const admin=new Pool({connectionString,max:1,connectionTimeoutMillis:5000,statement_timeout:8000});
+const admin=new Pool({connectionString,max:1,connectionTimeoutMillis:5000,statement_timeout:8000,query_timeout:10000});
 let pool,child,created=false;
 const sockets=new Set();
 let stage='create isolated schema';
@@ -30,7 +30,7 @@ function socketClient(url,cookie,origin){
 }
 try{
  await admin.query('CREATE SCHEMA "'+schema+'"');created=true;
- pool=new Pool({connectionString,options:'-c search_path='+schema,max:4,connectionTimeoutMillis:5000,statement_timeout:8000});
+ pool=new Pool({connectionString,options:'-c search_path='+schema,max:4,connectionTimeoutMillis:5000,statement_timeout:8000,query_timeout:10000});
  assert.equal((await pool.query('SELECT current_schema() AS name')).rows[0].name,schema);
  const cfg=JSON.parse(await readFile(new URL('../server/v40/config.json',import.meta.url),'utf8'));
  const source=await readFile(new URL('../public/index.html',import.meta.url),'utf8');
@@ -115,13 +115,13 @@ try{
  let now=Date.parse('2026-12-05T12:00:00Z');const store=new CompetitiveStore({pool,tx,config:cfg,clock:()=>now});
  const [a,b]=accounts.slice(2).map(x=>x.id);
  // Real SQL transactions on disposable accounts, with controlled authoritative outcomes.
- await store.dashboard(a);await store.dashboard(b);
+ step('isolated DB: dashboard and duplicate settlement');await store.dashboard(a);await store.dashboard(b);
  let match=await store.begin([a,b],'rivals');
  const duplicate=await Promise.all([store.settle(match.id,[2,0]),store.settle(match.id,[2,0])]);assert.equal(duplicate.filter(x=>x.duplicate).length,1);
  for(let i=0;i<6;i++){match=await store.begin([a,b],'rivals');await store.settle(match.id,[1,0]);}
  let da=await store.dashboard(a);assert(da.week.wins>=7&&da.profile.division<10);
  const before=da.profile;match=await store.begin([a,b],'rivals');await store.settle(match.id,[0,1]);da=await store.dashboard(a);assert(da.profile.stage>=before.checkpoint);
- now=Date.parse('2026-12-10T12:00:00Z');da=await store.dashboard(a);assert.equal(da.week.wins,0);
+ step('isolated DB: week reset and concurrent reward claim');now=Date.parse('2026-12-10T12:00:00Z');da=await store.dashboard(a);assert.equal(da.week.wins,0);
  const reward=da.rewards.find(r=>r.kind==='rivals');assert(reward&&reward.tier==='upgrade');
  const revision=Number((await pool.query('SELECT revision FROM legacy_clubs WHERE user_id=$1',[a])).rows[0].revision);
  const coinsBefore=(await pool.query('SELECT state FROM legacy_clubs WHERE user_id=$1',[a])).rows[0].state.coins;
@@ -129,11 +129,11 @@ try{
  const club=(await pool.query('SELECT revision,state FROM legacy_clubs WHERE user_id=$1',[a])).rows[0];assert.equal(club.state.coins,coinsBefore+reward.coins);assert.deepEqual(club.state.cards,saved.cards);
  // Qualification fixture points are written only in the isolated schema.
  for(const id of [a,b])await pool.query("UPDATE legacy_v40_profiles SET progress=jsonb_set(progress,'{qualification}',to_jsonb($2::integer)) WHERE user_id=$1",[id,cfg.champions.entryPoints]);
- await store.enter(a);await store.enter(b);
+ step('isolated DB: Champions play-offs');await store.enter(a);await store.enter(b);
  for(let i=0;i<10;i++){match=await store.begin([a,b],'playoffs');await store.settle(match.id,i<5?[1,0]:[0,1]);}
  da=await store.dashboard(a);assert(R.qualified(da.entry,cfg));assert.equal(da.entry.playoffs.points,25);
  await assert.rejects(()=>store.begin([a,b],'finals'));
- now=Date.parse('2026-12-11T12:00:00Z');
+ step('isolated DB: Champions finals and persistence');now=Date.parse('2026-12-11T12:00:00Z');
  for(let i=0;i<20;i++){match=await store.begin([a,b],'finals');await store.settle(match.id,i===0?[0,0]:i<18?[1,0]:[0,1],i===0?{shootout:[5,4]}:{});}
  da=await store.dashboard(a);assert.equal(da.entry.finals.points,74);assert.equal(da.rank.name,'II');assert(da.rewards.some(r=>r.kind==='finals'&&r.coins===7000));
  await assert.rejects(()=>store.begin([a,b],'finals'));

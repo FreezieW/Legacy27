@@ -66,6 +66,7 @@ export function compileOnlineEngine(verifiedOriginal){
 }
 const visualPlayerKeys=['x','z','vx','vz','face','anim','stamina','card','diveTimer','diveDirection','diveTotal','diveHeight','slide','standTackle','stumbleTimer','skill','skillOffsetX','skillOffsetZ','wallJump','keeperThreat','v41Pose'];
 const copy=(o,keys)=>Object.fromEntries(keys.filter(k=>o[k]!==undefined).map(k=>[k,o[k]]));
+import {observeMatch} from '../v46/stats.mjs';
 export class AuthorityMatch{
   constructor(make,opts){
     this.events=[];this.eventId=0;this.skipVotes=new Set();this.result=null;this.sequence=0;this.phase='regulation';this.shootout=null;this.decisive=opts.decisive===true;
@@ -80,7 +81,7 @@ export class AuthorityMatch{
       onHalf:()=>this.event('halftime',{}),
       onEnd:r=>{this.result={score:[...r.score]};this.event('end',this.result);}
     });
-    this.halfWait=0;
+    this.seasonObserver=observeMatch(this.game,opts);this.halfWait=0;
     const g=this.game,normalEnd=g.endGame.bind(g);g.endGame=()=>this.finishPeriod(normalEnd);
   }
   finishPeriod(normalEnd){
@@ -94,7 +95,7 @@ export class AuthorityMatch{
     }
     if(this.phase==='extra-second'&&draw){
       this.phase='shootout';g.onlineShootout=true;
-      this.shootout={score:[0,0],attempts:[0,0],turn:0,regularScore:[...g.score],scored:false,flight:0,shot:false};
+      g.__v46PenaltyShootout=true;this.shootout={score:[0,0],attempts:[0,0],turn:0,regularScore:[...g.score],scored:false,flight:0,shot:false};
       this.nextPenalty();return;
     }
     return normalEnd();

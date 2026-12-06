@@ -35,7 +35,7 @@ function scenario(online,team=0,receiverX=32,ballX=10,second=30){
 function pass(c,kind){const {g,i,target,team}=c;if(kind==='cross'||kind==='high')return fixed(.5,()=>g.v41Loft(kind==='high',.6,g.players[i],g.players[target]));return fixed(.5,()=>as(g,team,()=>g.kickPass(kind==='through',.6,'')));}
 function whistle(c){const {g,target,team}=c,before=[...g.score],stats=g.playerMetrics[target].receives,x=g.players[target].x,z=g.players[target].z;
  g.receiveBall(target);assert(g.v438Replay);assert.equal(g.restart.type,'freekick');assert.equal(g.restart.indirect,true);assert.equal(g.restart.team,1-team);assert.equal(g.restart.x,x);assert.equal(g.restart.z,z);assert.equal(g.playerMetrics[target].receives,stats);assert.deepEqual(g.score,before);assert.equal(g.v438Replay.duration,2.5);
- const time=g.seconds;g.action('shoot',1,'left');for(let t=0;t<149;t++)g.tick(dt);assert(g.v438Replay);assert.equal(g.seconds,time);g.tick(dt);assert.equal(g.v438Replay,null);assert(g.restart.indirect);
+ const time=g.seconds;g.action('shoot',1,'left');for(let t=0;t<149;t++)g.tick(dt);assert(g.v438Replay);assert(Math.abs(g.seconds-time-149*dt)<1e-6);g.tick(dt);assert.equal(g.v438Replay,null);assert(g.restart.indirect);
 }
 for(const online of [false,true])for(const team of online?[0,1]:[0,1]){
  for(const kind of ['pass','through','high','cross']){
@@ -114,8 +114,8 @@ console.log('V43.8 actual receive path, passive/active challenge, goalkeeper sig
   await input(0,{type:'action',action:'pass',power:.6,swipe:''});assert(g.v438Phase?.indices.includes(c.target));
   Object.assign(g.ball,{owner:null,x:31.5,z:0,y:.23,lock:0});g.moveBall(dt);assert(g.v438Replay);
   const a=await publish();assert(a.offside&&a.restart.indirect&&a.players[c.target].x===32);assert(a.events.some(e=>e.kind==='foul'&&e.data.type==='offside'));
-  const time=a.time;await input(1,{type:'action',action:'shoot',power:1,swipe:''});for(let i=0;i<149;i++)network.tick();const b=await publish();assert(b.offside&&b.time===time);
-  network.tick();const after=await publish();assert(!after.offside&&after.restart.indirect&&after.time===time);assert.deepEqual(after.score,[0,0]);assert.equal(after.restart.x,a.restart.x);
+  const time=a.time;await input(1,{type:'action',action:'shoot',power:1,swipe:''});for(let i=0;i<149;i++)network.tick();const b=await publish();assert(b.offside&&Math.abs(b.time-time-149*dt)<1e-6);
+  network.tick();const after=await publish();assert(!after.offside&&after.restart.indirect&&Math.abs(after.time-time-150*dt)<1e-6);assert.deepEqual(after.score,[0,0]);assert.equal(after.restart.x,a.restart.x);
  }finally{for(const socket of clients)socket.terminate();for(const peer of peers.values())peer.terminate();await new Promise(resolve=>wsServer.close(resolve));}
 }
 console.log('V43.8 real localhost two-client authoritative offside, whistle, frozen kick positions, time and indirect restart passed');

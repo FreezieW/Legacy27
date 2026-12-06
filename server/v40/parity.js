@@ -22,7 +22,7 @@ function spatial(obj,side){
 function project(s,side){
  const players=Array.from({length:22},(_,i)=>spatial(s.players[swapIndex(i,side)],side));
  return {...s,players,ball:spatial(s.ball,side),score:swapPair(s.score,side),active:swapIndex(s.active[side],side),
-  offside:s.offside?{...spatial(s.offside,side),lineX:side?-s.offside.lineX:s.offside.lineX,attackerX:side?-s.offside.attackerX:s.offside.attackerX,centerZ:side?-s.offside.centerZ:s.offside.centerZ}:null,
+  drama:s.drama?spatial(s.drama,side):null,offside:s.offside?{...spatial(s.offside,side),lineX:side?-s.offside.lineX:s.offside.lineX,attackerX:side?-s.offside.attackerX:s.offside.attackerX,centerZ:side?-s.offside.centerZ:s.offside.centerZ}:null,
   restart:spatial(s.restart,side),goalFlow:spatial(s.goalFlow,side),lastGoalScorer:swapIndex(s.lastGoalScorer,side),lastGoalTeam:swapTeam(s.lastGoalTeam,side),
   cameraX:side?-s.cameraX:s.cameraX,cameraZ:side?-s.cameraZ:s.cameraZ,
   replay:s.replay?spatial(s.replay,side):null,goalNetTarget:spatial(s.goalNetTarget,side),setpieceFlightCam:spatial(s.setpieceFlightCam,side),
@@ -86,7 +86,7 @@ function createReplica(game,room,send,ui){
    if(disposed||finished||!s||!Array.isArray(s.players)||s.players.length!==22||s.seq<=lastSeq)return;
    const first=!previous,old=previous,v=project(s,side);lastSeq=s.seq;previous=v;
    if(!v.waiting&&intro){intro=false;ui.stopLineupIntro(false);}
-   game.seconds=v.time;game.halfSeconds=v.maxTime/2;game.half=v.half;game.score=v.score;game.onHalf=!!v.onHalf;
+   game.seconds=v.time;game.halfSeconds=v.maxTime/2;game.half=v.half;game.v439Clock=v.addedTime;game.v439Drama=v.drama;game.onlineShootout=!!v.shootout;if(v.drama?.id!==old?.drama?.id)game.callbacks.onDrama?.(!!v.drama,v.drama);game.score=v.score;game.onHalf=!!v.onHalf;
    Object.assign(game.ball,v.ball);
    for(let i=0;i<22;i++)Object.assign(game.players[i],v.players[i]);
    game.active=v.active;game.restart=v.restart;game.v438Replay=v.offside;game.goalFlow=v.goalFlow;game.celebrationTimer=v.celebrationTimer;game.lastGoalScorer=v.lastGoalScorer;game.lastGoalTeam=v.lastGoalTeam;game.goalStyle=v.goalStyle;game.replayData=v.replay;game.setpieceFlightCam=v.setpieceFlightCam;game.goalNetTarget=v.goalNetTarget;game.finesseTrail=v.finesseTrail;
@@ -111,7 +111,7 @@ function createReplica(game,room,send,ui){
     if(event.kind==='goal'&&!v.shootout){game.callbacks.onGoal?.(swapTeam(event.team,side),swapPair(event.score,side),swapIndex(event.scorer,side),event.metres);}
    }
    updatePaused();game.updateHUD();
-   if(v.phase?.startsWith('extra')||v.shootout){const minute=clamp(v.time/v.maxTime*90,0,120),m=Math.floor(minute);$('match-time').textContent=String(m).padStart(2,'0')+':'+String(Math.floor((minute-m)*60)).padStart(2,'0');}
+   if(v.phase?.startsWith('extra')||v.shootout){const minute=clamp(v.time/v.maxTime*90,0,120),m=Math.floor(minute);$('match-time').textContent=String(m).padStart(2,'0')+':'+String(Math.floor((minute-m)*60)).padStart(2,'0');$('match-time').classList?.remove('v439-added-time');}
    if(v.shootout)$('match-score').textContent=v.score.join(' - ')+' ('+v.shootout.score.join(':')+')';
    status.textContent=disconnected?'VERBINDUNG GETRENNT · WIEDERVERBINDUNG':v.waiting?'ONLINE · WARTE AUF GEGNER':v.shootout?'ONLINE · ELFMETERSCHIESSEN':v.phase?.startsWith('extra')?'ONLINE · VERLÄNGERUNG':'ONLINE · '+opponent;
   },

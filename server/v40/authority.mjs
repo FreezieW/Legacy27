@@ -87,10 +87,10 @@ export class AuthorityMatch{
     const g=this.game,draw=g.score[0]===g.score[1];
     if(!this.decisive||this.phase==='extra-second'&&!draw||this.phase==='regulation'&&!draw)return normalEnd();
     if(this.phase==='regulation'){
-      this.phase='extra-first';g.half=3;g.onlineEndAt=g.halfSeconds*7/3;g.startKickoff(0);this.event('extraTime',{});return;
+      this.phase='extra-first';g.seconds=g.halfSeconds*2;g.half=3;g.onlineEndAt=g.halfSeconds*7/3;g.startKickoff(0);this.event('extraTime',{});return;
     }
     if(this.phase==='extra-first'){
-      this.phase='extra-second';g.half=4;g.onlineEndAt=g.halfSeconds*8/3;g.startKickoff(1);return;
+      this.phase='extra-second';g.seconds=g.halfSeconds*7/3;g.half=4;g.onlineEndAt=g.halfSeconds*8/3;g.startKickoff(1);return;
     }
     if(this.phase==='extra-second'&&draw){
       this.phase='shootout';g.onlineShootout=true;
@@ -142,12 +142,12 @@ export class AuthorityMatch{
       return;
     }
     if(g.restart?.elapsed>15&&['freekick','penalty'].includes(g.restart.type))g.withTeam(g.restart.team,()=>g.takeRestart(false,.6,true));
-    if(!g.paused)g.tick(1/60);
+    if(!g.paused)g.v439WallStep();
     if(this.shootout&&!this.result){const s=this.shootout;if(!s.shot&&!g.restart)s.shot=true;if(s.shot){s.flight+=1/60;if(s.scored||g.goalFlow||g.restart||g.ball.owner!==null||s.flight>=4)this.finishPenalty();}}
     if(!g.players.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.z))||!Number.isFinite(g.ball.x)||!Number.isFinite(g.ball.z))throw Error('Non-finite authoritative state');
   }
   snapshot(){
     const g=this.game;
-    return {seq:++this.sequence,time:g.seconds,maxTime:g.halfSeconds*2,score:this.shootout?[...this.shootout.regularScore]:[...g.score],phase:this.phase,shootout:this.shootout?{score:[...this.shootout.score],attempts:[...this.shootout.attempts],turn:this.shootout.turn}:null,half:g.half,onHalf:g.onHalf,paused:g.paused,active:g.controllers.map(c=>c.active),offside:g.v438ReplayPacket(),ball:copy(g.v438VisualBall(),['x','y','z','vx','vy','vz','spin','owner','from','v41Flight','v41Loose','v41Rotation']),players:g.players.map((p,i)=>copy(g.v438VisualPlayer(i),visualPlayerKeys)),restart:g.restart?copy(g.restart,['type','team','index','x','z','elapsed','aimZ','indirect']):null,goalFlow:g.goalFlow?copy(g.goalFlow,['phase','team','scorer','metres','elapsed']):null,celebrationTimer:g.celebrationTimer,lastGoalScorer:g.lastGoalScorer,lastGoalTeam:g.lastGoalTeam,goalStyle:g.goalStyle,cameraX:g.cameraX,cameraZ:g.cameraZ,replayTeam:g.replayData?.team??null,replay:g.replayData?copy(g.replayData,['team','scorer','metres','speedKmh','simChance','variant','duration']):null,stats:copy(g,['shots','passes','successfulPasses','possession','fouls','saves','distanceCovered']),setpieceFlightCam:g.setpieceFlightCam?copy(g.setpieceFlightCam,['type','team','x','z','aimZ','remaining']):null,goalNetTarget:g.goalNetTarget,finesseTrail:g.finesseTrail,events:this.events.map(e=>({...e}))};
+    return {seq:++this.sequence,time:g.seconds,maxTime:g.halfSeconds*2,score:this.shootout?[...this.shootout.regularScore]:[...g.score],phase:this.phase,shootout:this.shootout?{score:[...this.shootout.score],attempts:[...this.shootout.attempts],turn:this.shootout.turn}:null,half:g.half,onHalf:g.onHalf,paused:g.paused,active:g.controllers.map(c=>c.active),addedTime:g.v439ClockPacket(),drama:g.v439DramaPacket(),offside:g.v438ReplayPacket(),ball:copy(g.v438VisualBall(),['x','y','z','vx','vy','vz','spin','owner','from','v41Flight','v41Loose','v41Rotation']),players:g.players.map((p,i)=>copy(g.v438VisualPlayer(i),visualPlayerKeys)),restart:g.restart?copy(g.restart,['type','team','index','x','z','elapsed','aimZ','indirect']):null,goalFlow:g.goalFlow?copy(g.goalFlow,['phase','team','scorer','metres','elapsed']):null,celebrationTimer:g.celebrationTimer,lastGoalScorer:g.lastGoalScorer,lastGoalTeam:g.lastGoalTeam,goalStyle:g.goalStyle,cameraX:g.cameraX,cameraZ:g.cameraZ,replayTeam:g.replayData?.team??null,replay:g.replayData?copy(g.replayData,['team','scorer','metres','speedKmh','simChance','variant','duration']):null,stats:copy(g,['shots','passes','successfulPasses','possession','fouls','saves','distanceCovered']),setpieceFlightCam:g.setpieceFlightCam?copy(g.setpieceFlightCam,['type','team','x','z','aimZ','remaining']):null,goalNetTarget:g.goalNetTarget,finesseTrail:g.finesseTrail,events:this.events.map(e=>({...e}))};
   }
 }

@@ -77,6 +77,10 @@ try{
  assert(f0.waiting&&f1.waiting,'synchronized original intro gate');await home.take('snapshot',m=>!m.data.waiting);await delay(60);
  home.send({type:'controls',x:0,z:.6,keys:0,sprint:false,second:false,charge:0});home.send({type:'action',action:'pass',power:.6});away.send({type:'controls',x:-1.3,z:0,keys:1,sprint:true,second:true,charge:0});away.send({type:'action',action:'second',power:.5});
  const ss=(await home.take('snapshot',m=>m.data.time>0)).data;
+ // After the opening kickoff, request a high pass repeatedly only until actual airborne state appears.
+ const highUntil=Date.now()+6500;let loftSnapshot=null;
+ while(Date.now()<highUntil&&!loftSnapshot){const last=home.inbox.filter(m=>m.type==='snapshot').at(-1)?.data;if(last?.ball?.owner!==null&&last?.ball?.owner!==undefined){const c=last.ball.owner<11?home:away;c.send({type:'action',action:'pass',power:.6,swipe:'up'});}await delay(200);loftSnapshot=home.inbox.find(m=>m.type==='snapshot'&&m.data.ball.v41Flight&&m.data.ball.y>1.0)?.data;}
+ assert(loftSnapshot,'actual websocket aerial flight');const awayLoft=(await away.take('snapshot',m=>m.data.seq===loftSnapshot.seq)).data;assert.deepEqual(awayLoft,loftSnapshot);
  const other=(await away.take('snapshot',m=>m.data.seq===ss.seq)).data;assert.deepEqual(other,ss);assert.equal(ss.players.length,22);
  away.send({type:'result',score:[999,0]});assert.equal((await away.take('error')).message,'Unsupported request');
  cs[1].close();await delay(200);cs[1]=socketClient(wsURL,accounts[1].cookie,base);

@@ -4,11 +4,12 @@ import {MatchRegistry,validateInput} from './match-registry.mjs';
 import {AuthorityMatch} from './authority.mjs';
 import {rosterFromState} from './roster.mjs';
 import * as R from './competitive.mjs';
+import {makeSelection,choose,selectionPacket} from '../v436/rules.mjs';
 const MODES=new Set(['rivals','playoffs','finals']);
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export class CompetitiveGateway{
- constructor({store,make,catalog,config,clock=()=>Date.now(),log=()=>{},minutes=2}){
-  this.store=store;this.make=make;this.catalog=catalog;this.config=config;this.clock=clock;this.log=log;this.minutes=minutes;
+ constructor({store,make,catalog,config,clock=()=>Date.now(),log=()=>{},minutes=2,customization=null}){
+  this.customization=customization;this.store=store;this.make=make;this.catalog=catalog;this.config=config;this.clock=clock;this.log=log;this.minutes=minutes;
   this.registry=new MatchRegistry(config.matchmaking,clock);this.clients=new Map();this.rooms=new Map();this.pumping=false;this.sweepBusy=false;this.frame=0;this.closed=false;
  }
  send(client,data,ephemeral=false){
@@ -46,6 +47,7 @@ export class CompetitiveGateway{
   c.last=now;this.registry.heartbeat(c.id);
   if(m.type==='ping'){this.send(c,{type:'pong'});return;}
   if(m.type==='parity'){c.parity=true;return;}
+  if(m.type==='kit'){const r=this.rooms.get(this.registry.byAccount.get(c.id));if(r?.kitSelection&&!r.finishing&&r.record.id===m.matchId&&choose(r.kitSelection,r.record.users.indexOf(c.id),m.id,now))this.broadcast(r,{type:'kit-update',matchId:r.record.id,kit:selectionPacket(r.kitSelection,now)});return;}
   if(m.type==='ready'){const r=this.rooms.get(this.registry.byAccount.get(c.id));if(r&&!r.finishing)r.ready.add(c.id);return;}
   if(m.type==='skipReplay'){const r=this.rooms.get(this.registry.byAccount.get(c.id));if(r&&!r.finishing)r.authority.skipReplay(r.record.users.indexOf(c.id));return;}
   if(m.type==='activity'){try{this.registry.setActivity(c.id,m.activity);}catch(e){this.fail(c,e);}return;}
@@ -110,16 +112,19 @@ export class CompetitiveGateway{
    }
   }finally{this.pumping=false;}
  }
- startPacket(c,r){const side=r.record.users.indexOf(c.id);this.send(c,{type:'match',room:{id:r.record.id,mode:r.record.mode,side,names:r.names,squads:r.squads,minutes:this.minutes,waiting:!r.started}});}
+ startPacket(c,r){const side=r.record.users.indexOf(c.id);this.send(c,{type:'match',room:{id:r.record.id,mode:r.record.mode,side,names:r.names,squads:r.squads,minutes:this.minutes,waiting:!r.started,kit:r.kitSelection?selectionPacket(r.kitSelection,this.clock()):r.finalKit||null,kitPending:!!r.kitSelection}});}
  async launch(record){
   try{
    if(this.closed||record.users.some(id=>!this.clients.has(id)||this.registry.activity.has(id)))throw Error('Opponent disconnected');
    const squads=record.clubs.map(c=>rosterFromState(this.catalog,c.state));
+   const kits=this.customization?await this.customization.pair(record.users):null;
+   if(this.closed||record.users.some(id=>!this.clients.has(id)))throw Error('Opponent disconnected');
    const authority=new AuthorityMatch(this.make,{home:squads[0].players,away:squads[1].players,formation:squads[0].formation,awayFormation:squads[1].formation,minutes:this.minutes,difficulty:3,zoom:2.05,autoSwitch:true,onlineAutoSwitch:squads.map(s=>s.autoSwitch),decisive:record.mode==='playoffs'||record.mode==='finals'});
    this.registry.begin(record.id,record.users,record.mode);
    // Do not retain complete save state or credentials in active match memory.
    const room={record:{id:record.id,mode:record.mode,users:record.users},names:record.clubs.map(x=>x.name),squads,authority,created:this.clock(),ready:new Set(record.users.filter(id=>!this.clients.get(id)?.parity)),started:false,finishing:false,pending:null,retryAt:0,lastSnapshot:null};
-   room.started=room.ready.size===2;this.rooms.set(record.id,room);
+   if(kits)room.kitSelection=makeSelection(kits,this.clock());
+   room.started=!room.kitSelection&&room.ready.size===2;this.rooms.set(record.id,room);
    for(const id of record.users){const c=this.clients.get(id);c.token++;this.send(c,{type:'queue',active:false});this.startPacket(c,room);}
    this.snapshot(room);
   }catch(e){await this.store.settle(record.id,[0,0],{abandon:true});this.registry.finish(record.id);throw e;}
@@ -153,6 +158,7 @@ export class CompetitiveGateway{
    if(room.finishing){if(!room.saving&&now>=room.retryAt)void this.persistResult(room);continue;}
    // Bounded session lifetime; no reward if server cannot complete a match.
    if(now-room.created>30*60000){this.finish(room,{abandon:true});continue;}
+   if(room.kitSelection){if(now<room.kitSelection.deadline)continue;room.finalKit=selectionPacket(room.kitSelection,now);room.kitSelection=null;room.started=true;this.broadcast(room,{type:'kit-final',matchId:room.record.id,kit:room.finalKit});this.snapshot(room);}
    if(this.registry.matches.get(room.record.id)?.disconnected.size)continue;
    if(!room.started){if(room.ready.size===2||now-room.created>=15000){room.started=true;this.snapshot(room);}else{if(this.frame%6===0)this.snapshot(room);continue;}}
    try{

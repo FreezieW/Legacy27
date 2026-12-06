@@ -13,7 +13,7 @@ export async function testHotfixBrowser({base,seller,buyer,expectedPrice}){
   await page.waitForFunction(()=>!!window.LegacyV42&&!!window.LegacyV42Host);
   return {page,context};
  }
- const market=page=>page.locator('[data-page="transfers"]').first().click();
+ const market=page=>page.locator('.v36-bottom-item[data-page="transfers"]').first().click();
  const action=(page,id)=>page.locator('[data-action42="'+id+'"]').first().click();
  async function cards(page,count){
   await page.waitForFunction(n=>document.querySelectorAll('.m42-strip .player-card').length===n,count);
@@ -26,7 +26,7 @@ export async function testHotfixBrowser({base,seller,buyer,expectedPrice}){
    const {page,context}=await pageFor(buyer,viewport);
    let requests=0;
    // Shorten the first displayed deadline only; the server's real five-minute cycle is unchanged.
-   await page.route('**/api/v42/offline?*',async route=>{
+   await page.route(/\/api\/v42\/offline(?:\?|$)/,async route=>{
     const response=await route.fetch(),data=await response.json();requests++;
     if(requests===1)data.nextRotationAt=data.serverNow+1500;
     await route.fulfill({response,json:data});
@@ -46,11 +46,10 @@ export async function testHotfixBrowser({base,seller,buyer,expectedPrice}){
    await page.locator('.v36-totw[data-page="news"]').click();await page.locator('[data-news-open="V43.1"]').first().waitFor();await page.locator('[data-news-open="V42"]').first().waitFor();
    await page.locator('[data-news-open="V43.1"]').first().click();assert((await page.locator('.v37-news-article').innerText()).includes('TRANSFER MARKET & UI HOTFIX'));
    await page.locator('.v37-news-body [data-page="home"]').click();await page.locator('.v36-home-foot [data-page="settings"]').click();await page.locator('[data-account-logout]').waitFor();
-   await page.locator('[data-setting="volume"]').selectOption('false');await page.waitForResponse(r=>r.url().endsWith('/api/save')&&r.status()===200,{timeout:15000});
+   await Promise.all([page.waitForResponse(r=>r.url().endsWith('/api/save')&&r.status()===200,{timeout:15000}),page.locator('[data-setting="volume"]').selectOption('false')]);
    await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.LegacyV42);await page.locator('.v36-home-foot [data-page="settings"]').click();assert.equal(await page.locator('[data-setting="volume"]').inputValue(),'false');
-   // Restore test account setting before the next viewport and verify logout.
-   await page.locator('[data-setting="volume"]').selectOption('true');await page.waitForResponse(r=>r.url().endsWith('/api/save')&&r.status()===200,{timeout:15000});
-   if(viewport.width===1440){await page.locator('[data-account-logout]').click();await page.waitForURL(base+'/');}
+   if(viewport.width===1440){await page.locator('[data-account-logout]').click();await page.waitForURL(base+'/');const login=page.locator('form[action="/login"]');await login.locator('[name="name"]').fill(buyer.name);await login.locator('[name="password"]').fill(buyer.password);await login.locator('button').click();await page.waitForURL(base+'/game');await page.waitForFunction(()=>!!window.LegacyV42);const cookies=await context.cookies(base),session=cookies.find(c=>c.name===buyer.cookie.split('=')[0]);assert(session);buyer.cookie=session.name+'='+session.value;await page.locator('.v36-home-foot [data-page="settings"]').click();assert.equal(await page.locator('[data-setting="volume"]').inputValue(),'false');}
+   await Promise.all([page.waitForResponse(r=>r.url().endsWith('/api/save')&&r.status()===200,{timeout:15000}),page.locator('[data-setting="volume"]').selectOption('true')]);
    await context.close();console.log('V43.1 browser viewport passed '+viewport.width+'x'+viewport.height);
   }
   const {page,context}=await pageFor(seller,{width:1280,height:800});await market(page);await action(page,'online-home');await action(page,'transfers');await cards(page,1);await context.close();

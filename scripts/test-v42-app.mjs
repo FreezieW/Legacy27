@@ -31,8 +31,9 @@ async function start(){
 }
 async function stop(){if(!child)return;const p=child;child=null;if(p.exitCode!==null||p.signalCode!==null)return;p.kill('SIGTERM');await Promise.race([once(p,'exit'),sleep(5000)]);if(p.exitCode===null&&p.signalCode===null){p.kill('SIGKILL');await Promise.race([once(p,'exit'),sleep(1000)]);}}
 async function reg(name){
- const r=await fetch(base+'/register',{method:'POST',headers:{Origin:base},body:new URLSearchParams({name,password:randomBytes(18).toString('hex')}),redirect:'manual'});
- assert.equal(r.status,303);const cookie=r.headers.get('set-cookie').split(';')[0],id=(await pool.query('SELECT id FROM legacy_users WHERE name=$1',[name])).rows[0].id;return {id,cookie};
+ const password=randomBytes(18).toString('hex');
+ const r=await fetch(base+'/register',{method:'POST',headers:{Origin:base},body:new URLSearchParams({name,password}),redirect:'manual'});
+ assert.equal(r.status,303);const cookie=r.headers.get('set-cookie').split(';')[0],id=(await pool.query('SELECT id FROM legacy_users WHERE name=$1',[name])).rows[0].id;return {id,cookie,name,password};
 }
 async function req(a,route,params=null,expected=200){
  const init={headers:{Cookie:a.cookie,Origin:base},signal:AbortSignal.timeout(90000)};

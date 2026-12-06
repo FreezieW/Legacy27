@@ -1,0 +1,21 @@
+import {randomInt,randomUUID} from 'node:crypto';
+import {foundingIds,isFounder} from './catalog.mjs';
+import {persistEconomyDelta} from '../v42/economy.mjs';
+import {availability} from '../v42/economy-config.mjs';
+export const START=Date.parse('2026-12-07T09:35:00+01:00'),END=Date.parse('2026-12-08T00:00:00+01:00');
+export const FOUNDING=Object.freeze({id:'founding-legends-release-2026',title:'FOUNDING LEGENDS PLAYER PICK',description:'1 von 5 Founding Legends',offerCount:5,chooseCount:1,fixedIds:foundingIds,min:85,max:85,types:['founding-legends'],tradeable:false,source:'release-day',exclusive:true});
+export const announcement=Object.freeze({id:'V462_FOUNDING',title:'FOUNDING LEGENDS – RELEASE DAY EXCLUSIVE',description:'You were there when it all began. Log in on December 7 and choose one of five exclusive 85-rated Founding Legends. Available for one day only.',playerIds:foundingIds});
+const reject=()=>{throw Error('Player Pick unavailable or already redeemed');};
+export function eligibleLogin(now){return now>=START&&now<END;}
+export function buildOffers(def,catalog,rng=randomInt){
+ if(!def||!Number.isInteger(def.offerCount)||def.offerCount<1||def.offerCount>20||!Number.isInteger(def.chooseCount)||def.chooseCount<1||def.chooseCount>def.offerCount||typeof def.tradeable!=='boolean'||!Number.isInteger(def.min)||!Number.isInteger(def.max)||def.min>def.max||!Array.isArray(def.types)||!def.types.length)reject();
+ const valid=p=>p&&p.ovr>=def.min&&p.ovr<=def.max&&def.types.includes(p.rarity||p.type)&&(!isFounder(p)||def.id===FOUNDING.id)&&(!def.tradeable||availability(p).tradeable);
+ if(def.fixedIds){if(def.fixedIds.length!==def.offerCount||new Set(def.fixedIds).size!==def.offerCount||!def.fixedIds.every(id=>valid(catalog.byId.get(id))))reject();return [...def.fixedIds];}
+ const pool=[...catalog.byId.values()].filter(p=>valid(p)&&availability(p).active&&availability(p).channels.includes('pack'));if(pool.length<def.offerCount)reject();
+ return Array.from({length:def.offerCount},()=>pool.splice(rng(pool.length),1)[0].id);
+}
+// Call from the verified login transaction, never from a client-supplied timestamp or reward definition.
+export async function grantPick(c,user,def,catalog,now){const offers=buildOffers(def,catalog);await c.query('INSERT INTO legacy_v462_picks(user_id,reward_id,definition,offers) VALUES($1,$2,$3::jsonb,$4::jsonb) ON CONFLICT(user_id,reward_id) DO NOTHING',[user,def.id,JSON.stringify(def),JSON.stringify(offers)]);}
+export async function grantFounding(c,user,catalog,now){if(eligibleLogin(now))await grantPick(c,user,FOUNDING,catalog,now);}
+export async function pickView(host,user,now){const rows=(await host.pool.query('SELECT reward_id,definition,offers,chosen,redeemed_at FROM legacy_v462_picks WHERE user_id=$1 ORDER BY granted_at,reward_id',[user])).rows;return {picks:rows.map(r=>({id:r.reward_id,title:r.definition.title,description:r.definition.description,chooseCount:r.definition.chooseCount,offerCount:r.definition.offerCount,tradeable:r.definition.tradeable,source:r.definition.source,offers:r.offers,chosen:r.chosen,redeemed:!!r.redeemed_at})),news:now>=START?announcement:null,serverNow:now};}
+export async function redeemPick(host,c,user,args,clubs,before,locked){if(!args||typeof args.id!=='string'||!Array.isArray(args.selected))reject();const row=(await c.query('SELECT definition,offers,chosen,redeemed_at FROM legacy_v462_picks WHERE user_id=$1 AND reward_id=$2 FOR UPDATE',[user,args.id])).rows[0];if(!row||row.redeemed_at)reject();const def=row.definition,ids=args.selected;if(ids.length!==def.chooseCount||new Set(ids).size!==ids.length||!ids.every(id=>typeof id==='string'&&row.offers.includes(id)&&host.catalog.byId.has(id)))reject();const next=structuredClone(before),cards=ids.map(playerId=>{const p=host.catalog.byId.get(playerId),id=randomUUID();return {id,instanceId:id,playerId,type:p.type,tradeable:def.tradeable===true&&!isFounder(p),games:0,goals:0,assists:0};});next.cards.push(...cards);await persistEconomyDelta(c,user,before,next,locked);clubs.set(user,next);await host.persist(c,clubs);await c.query('UPDATE legacy_v462_picks SET chosen=$3::jsonb,redeemed_at=clock_timestamp() WHERE user_id=$1 AND reward_id=$2',[user,args.id,JSON.stringify(ids)]);return {message:'Spielerauswahl erfolgreich',pick:{id:args.id,chosen:ids,redeemed:true}};}

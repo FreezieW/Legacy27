@@ -13,7 +13,7 @@
  for(const mode of Object.keys(titles)){
   const backdrop=document.createElement('div');backdrop.id='v433-'+mode+'-screen';backdrop.className='v40-backdrop';backdrop.hidden=true;
   const panel=document.createElement('section');panel.id='v433-'+mode+'-panel';panel.className='v40-panel';panel.dataset.mode=mode;panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-labelledby','v433-'+mode+'-title');
-  panel.innerHTML=`<div class="v40-head"><div><small>LEGACY 27 · V43.4</small><h2 id="v433-${mode}-title">${titles[mode]}</h2></div><button data-v40-close aria-label="Schließen">×</button></div><div class="v40-message" role="status"></div><main class="v40-content"></main>`;
+  panel.innerHTML=`<div class="v40-head"><div><small>LEGACY 27 · V43.6</small><h2 id="v433-${mode}-title">${titles[mode]}</h2></div><button data-v40-close aria-label="Schließen">×</button></div><div class="v40-message" role="status"></div><main class="v40-content"></main>`;
   backdrop.append(panel);root.append(backdrop);
   surfaces[mode]={backdrop,panel,content:panel.querySelector('.v40-content'),message:panel.querySelector('.v40-message')};
  }
@@ -63,6 +63,8 @@
    case 'search':S.search=m.results||[];if(S.open&&S.tab==='connect')render();break;
    case 'queue':S.queue=!!m.active;S.preparing=false;if(m.timeout)notice('Kein Gegner gefunden. Suche erneut.');if(S.open)render();break;
    case 'match':S.queue=false;S.preparing=false;startMatch(m.room);break;
+   case 'kit-update':if(S.match?.room.id===m.matchId&&S.match.room.kitPending){S.match.room.kit=m.kit;window.LegacyCustomization?.onlineUpdate(m.kit);}break;
+   case 'kit-final':if(S.match?.room.id===m.matchId){const room={...S.match.room,kit:m.kit,kitPending:false,waiting:false};window.LegacyCustomization?.closeSelection();S.match=null;startMatch(room);}break;
    case 'snapshot':applySnapshot(m.data);break;
    case 'result':showResult(m.data);break;
    case 'claimed':S.claiming=false;location.reload();break;
@@ -160,12 +162,14 @@
  document.addEventListener('keydown',e=>{const b=e.target.closest?.('[data-match="v40-rivals"],[data-match="v40-champions"]');if(b&&['Enter',' '].includes(e.key)){e.preventDefault();e.stopImmediatePropagation();open(b.dataset.match==='v40-champions'?'champions':'rivals');}},true);
  function resetInputs(){S.match?.replica?.reset();}
  function startMatch(room){
-  if(S.match?.room.id===room.id){S.match.room=room;S.match.replica?.connection(true);return;}
+  if(S.match?.room.id===room.id&&S.match.replica){S.match.room=room;S.match.replica.connection(true);return;}
+  if(room.kitPending){if(S.match?.room.id===room.id){S.match.room=room;window.LegacyCustomization?.onlineUpdate(room.kit);return;}stopMatch();S.open=false;hideSurfaces();S.match={room,replica:null,ended:false};syncFriendButton();const open=()=>{if(S.match?.room.id===room.id&&S.match.room.kitPending)window.LegacyCustomization?.online(S.match.room,id=>send({type:'kit',matchId:room.id,id}));};if(window.LegacyCustomization)open();else window.addEventListener('legacy-customization-ready',open,{once:true});return;}
+  if(room.kit&&!window.LegacyCustomization){S.match={room,replica:null,ended:false};window.addEventListener('legacy-customization-ready',()=>{if(S.match?.room.id===room.id)startMatch(room);},{once:true});return;}
   stopMatch();S.open=false;hideSurfaces();$('v40-connect').hidden=true;$('v40-alert').hidden=true;
   const m={room,replica:null,ended:false};S.match=m;
   const own=room.squads[room.side],opponent=room.squads[1-room.side];
   const returnMenu=()=>{stopMatch();const mode=matchMenu(room.mode);if(mode==='connect')close();else open(mode);};
-  const online={home:own.players,away:opponent.players,formation:own.formation,minutes:room.minutes||2,waiting:!!room.waiting,opponentName:room.names[1-room.side],label:modeName(room.mode).toUpperCase(),
+  const online={home:own.players,away:opponent.players,kitChoice:room.kit?window.LegacyCustomization?.visual(room.kit,room.side):null,formation:own.formation,minutes:room.minutes||2,waiting:!!room.waiting,opponentName:room.names[1-room.side],label:modeName(room.mode).toUpperCase(),
    attach(scene,ui){m.replica=window.LegacyParity.createReplica(scene,room,send,{...ui,returnMenu});},
    half(){m.replica?.half();},result(data){m.replica?.finish(data);}
   };
@@ -173,8 +177,8 @@
   catch(e){notice(e.message);console.error(e);m.replica?.dispose();window.LegacyV40Local?.stop();S.match=null;const mode=matchMenu(room.mode);if(mode==='connect')close();else open(mode);syncFriendButton();}
  }
  function applySnapshot(s){S.match?.replica?.apply(s);}
- function showResult(data){if(!S.match||S.match.ended)return;S.match.ended=true;S.match.replica?.finish(data);}
- function stopMatch(){const m=S.match;S.match=null;if(m){m.replica?.dispose();window.LegacyV40Local?.stop();}syncFriendButton();refreshPresence();}
+ function showResult(data){if(!S.match||S.match.ended)return;S.match.ended=true;if(!S.match.replica){const mode=matchMenu(S.match.room.mode);stopMatch();if(mode==='connect')close();else open(mode);notice('Match beendet.');return;}S.match.replica.finish(data);}
+ function stopMatch(){const m=S.match;S.match=null;if(m?.room?.kitPending)window.LegacyCustomization?.closeSelection();if(m){m.replica?.dispose();window.LegacyV40Local?.stop();}syncFriendButton();refreshPresence();}
  window.LegacyV40={open:mode=>{if(mode==='rivals'||mode==='champions')open(mode);},syncFriendButton,busy:()=>!!S.match||S.queue||S.preparing||S.claiming||S.invites.some(i=>i.sender===S.id)};
  setInterval(()=>{if(S.connected){const activity=window.LegacyV40Local?.activity();if(activity){send({type:'activity',activity:{...activity,mode:activity.mode==='friendly'?'offlineFriendly':activity.mode}});}else send({type:'activity',activity:null});}},3000);
  setInterval(()=>{if(S.match&&!S.match.ended)S.match.replica?.poll();},35);

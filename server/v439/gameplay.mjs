@@ -77,10 +77,12 @@ const METHODS=String.raw`// V43.9 shared simulation; no RNG, shot/keeper coeffic
  function lossKind(g,s){
   let changed=false;for(let i=0;i<g.players.length;i++){const c=g.players[i].card;if(c!==s.cards[i]&&c!=null)changed=true;s.cards[i]=c;}
   if(changed)s.cardPending=true;
-  if(g.goalFlow)return 'goal';
-  if(g.v438Replay)return 'offside';
-  if(!g.restart){s.cardPending=false;return null;}
-  if(s.cardPending)return 'card';
+  if(g.goalFlow){s.cardPending=false;s.cardRestart=null;return 'goal';}
+  if(g.v438Replay){s.cardPending=false;s.cardRestart=null;return 'offside';}
+  if(!g.restart){s.cardPending=false;s.cardRestart=null;return null;}
+  if(s.cardPending&&!s.cardRestart)s.cardRestart=g.restart;
+  if(s.cardRestart===g.restart)return 'card';
+  s.cardPending=false;s.cardRestart=null;
   if(g.restart.indirect)return 'offside';
   if(g.restart.type==='freekick'||g.restart.type==='penalty')return 'foul';
   return g.restart.elapsed>=.75?'restart':null;
@@ -120,7 +122,7 @@ const METHODS=String.raw`// V43.9 shared simulation; no RNG, shot/keeper coeffic
   if(d&&!this.goalFlow){
    const b=this.ball,side=direction(this,d.team),goal=side*FIELD_X,shooter=this.players[d.index];
    const span=Math.abs(goal-b.x),wide=clamp(span/42,0,1);
-   const focusX=lerp(b.x,goal,.37),focusZ=clamp(b.z*.64+(shooter?.z||0)*.10,-FIELD_Z+8,FIELD_Z-8);
+   const focusX=lerp(b.x,goal,lerp(.37,.23,wide)),focusZ=clamp(b.z*.72+(shooter?.z||0)*.10,-FIELD_Z+8,FIELD_Z-8);
    const aspect=this.canvas.clientWidth/Math.max(1,this.canvas.clientHeight),portrait=aspect<1.45?1.26:1;
    desiredCam={x:focusX-side*(5+wide*7),y:(18+wide*20)*portrait,z:focusZ+(26+wide*23)*portrait};
    desiredTarget={x:focusX,y:clamp(.65+b.y*.27,.65,2.5),z:focusZ};

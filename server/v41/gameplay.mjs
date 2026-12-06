@@ -1,6 +1,6 @@
 // V41 patch of the archived V39 engine, used by offline and online.
 export function patchV41Engine(source){
- const replace=(a,b)=>{if(source.split(a).length!==2)throw Error('V41 engine anchor mismatch: '+a.slice(0,100));source=source.replace(a,b);};
+ const replace=(a,b,count=1)=>{if(source.split(a).length!==count+1)throw Error('V41 engine anchor mismatch: '+a.slice(0,100));source=source.split(a).join(b);};
  replace('const skillBurst=(p.skillCooldown||0)>0?1.055:1;','p.v41Sprint=isSprinting&&length>.45;const skillBurst=(p.skillCooldown||0)>0?1.055:1;');
  replace('const backLine=clamp(ballAx-29,-42,-29);','const carrier=b.owner==null?null:this.players[b.owner],counter=carrier&&carrier.team!==p.team&&carrier.vx*side<-5;const backLine=clamp(ballAx-(counter?31:22),-42,-8);');
  replace('const midLine=clamp(backLine+14,-26,5);','const midLine=clamp(backLine+12,-29,9);');
@@ -19,7 +19,7 @@ export function patchV41Engine(source){
  replace('  // Full-body tackle: low horizontal torso, leading leg outstretched, trailing knee bent.',V41_POSE+'\n  // Full-body tackle: low horizontal torso, leading leg outstretched, trailing knee bent.');
  replace("r.draw('sphere',b.x+.035,y+.073,b.z+.05,.09,.07,.07,color('#172a36'));","const rot=b.v41Rotation||0;r.draw('sphere',b.x+Math.cos(rot)*.055,y+.073,b.z+Math.sin(rot)*.055,.09,.07,.07,color('#172a36'));");
  replace("r.draw('sphere',b.x-.05,y-.04,b.z-.055,.06,.045,.055,color('#172a36'));","r.draw('sphere',b.x-Math.cos(rot)*.065,y-.04,b.z-Math.sin(rot)*.065,.06,.045,.055,color('#172a36'));");
- replace('diveHeight:p.diveHeight,slide:p.slide?','diveHeight:p.diveHeight,v41Pose:p.v41Pose?{...p.v41Pose}:null,slide:p.slide?');
+ replace('diveHeight:p.diveHeight,slide:p.slide?','diveHeight:p.diveHeight,v41Pose:p.v41Pose?{...p.v41Pose}:null,slide:p.slide?',2);
  replace("p.diveHeight=u.diveHeight||'low';p.slide=","p.diveHeight=u.diveHeight||'low';p.v41Pose=u.v41Pose&&v.v41Pose?{...u.v41Pose,elapsed:lerp(u.v41Pose.elapsed,v.v41Pose.elapsed,f)}:u.v41Pose?{...u.v41Pose}:null;p.slide=");
  replace("spin:this.ball.spin,owner:this.ball.owner","spin:this.ball.spin,v41Rotation:this.ball.v41Rotation||0,owner:this.ball.owner");
  replace('b.owner=null;b.vx=b.vz=b.vy=0;\n  this.cameraX=','b.owner=null;b.vx=b.vz=b.vy=0;b.v41Rotation=lerp(a.ball.v41Rotation||0,c.ball.v41Rotation||0,f);\n  this.cameraX=');
@@ -32,7 +32,8 @@ export function gameplayV41Html(html){
  if(start<0||end<=start)throw Error('Missing original V41 engine');
  html=html.slice(0,start)+patchV41Engine(html.slice(start,end))+html.slice(end);
  const replace=(a,b)=>{if(html.split(a).length!==2)throw Error('V41 UI anchor mismatch: '+a.slice(0,100));html=html.replace(a,b);};
- replace('.act-shoot[data-action="shoot"]::after{','.act-pass[data-action="pass"]::after,.act-through[data-action="through"]::after,.act-shoot[data-action="shoot"]::after{');
+ replace('.act-shoot[data-action="shoot"]::before,.act-shoot[data-action="shoot"]::after{','.act-pass[data-action="pass"]::after,.act-through[data-action="through"]::after,.act-shoot[data-action="shoot"]::before,.act-shoot[data-action="shoot"]::after{');
+ replace('.act-shoot[data-action="shoot"]::after{top:-13px;','.act-pass[data-action="pass"]::after,.act-through[data-action="through"]::after,.act-shoot[data-action="shoot"]::after{top:-13px;');
  replace("if(['shoot','pass','through'].includes(obj.a))game.action","if(obj.a==='pass'||obj.a==='through')swipe=dy<-24&&Math.abs(dy)>Math.abs(dx)?'up':'';if(['shoot','pass','through'].includes(obj.a))game.action");
  replace("  obj.btn.dataset.drag=dir;\n }\n e.preventDefault();","  obj.btn.dataset.drag=dir;\n }else if(obj.a==='pass'||obj.a==='through'){const dx=e.clientX-obj.x,dy=e.clientY-obj.y;obj.btn.dataset.drag=dy<-24&&Math.abs(dy)>Math.abs(dx)?'loft':'';}\n e.preventDefault();");
  replace('.act-shoot[data-drag="power"]{','.act[data-drag="loft"]{box-shadow:0 0 0 3px #eacf78,inset 0 0 20px #eacf7855}\n.act-shoot[data-drag="power"]{');

@@ -6,13 +6,15 @@ import pg from 'pg';
 import {repairMatchStart} from './match-start-fix.mjs';
 import {installCompetitive} from './v40/websocket.mjs';
 import {decorateV40,decorateParity} from './v40/presentation.mjs';
+import {gameplayV41Html} from './v41/gameplay.mjs';
 import {createReleaseGate,RELEASE_AT} from './release-gate.mjs';
 const {Pool}=pg;
 const scrypt=promisify(scryptCb);
 const original=await readFile(new URL('../public/index.html',import.meta.url));
 const checksum='bd8bef011952cdfc348526d386e64e4a931fefbc6ef48ade444f72706bfdcf4e';
 if(createHash('sha256').update(original).digest('hex')!==checksum)throw new Error('Original verification failed');
-const playable=repairMatchStart(original.toString('utf8'));
+const basePlayable=repairMatchStart(original.toString('utf8'));
+const playable=gameplayV41Html(basePlayable);
 const bridge=await readFile(new URL('./bridge.js',import.meta.url));
 const schema=await readFile(new URL('./schema.sql',import.meta.url),'utf8');
 const competitiveSchema=await readFile(new URL('./v40/schema.sql',import.meta.url),'utf8');
@@ -20,7 +22,7 @@ const databaseURL=process.env.DATABASE_URL;
 const testSchema=process.env.V40_TEST_SCHEMA;
 if(testSchema&&(!/^legacy_v40_test_[a-f0-9]{24}$/.test(testSchema)||process.env.NODE_ENV!=='test'))throw Error('Invalid isolated test configuration');
 const competitiveEnabled=process.env.V40_ENABLED==='1'&&!!databaseURL;
-const v40Html=competitiveEnabled?decorateParity(decorateV40(playable)):null;
+const v40Html=competitiveEnabled?gameplayV41Html(decorateParity(decorateV40(basePlayable))):null;
 const v40Assets=competitiveEnabled?Object.fromEntries(await Promise.all(['client.js','client.css','news.svg','parity.js'].map(async name=>[name,await readFile(new URL('./v40/'+name,import.meta.url))]))):{};
 const pool=databaseURL?new Pool({connectionString:databaseURL,max:5,idleTimeoutMillis:30000,connectionTimeoutMillis:5000,statement_timeout:8000,query_timeout:10000,application_name:competitiveEnabled?'legacy27-v40':'legacy27-v39',...(testSchema?{options:'-c search_path='+testSchema}:{})}):null;
 const log=(event,detail={})=>console.log(JSON.stringify({time:new Date().toISOString(),event,...detail}));
@@ -41,7 +43,7 @@ const json=(res,status,data,extra={})=>send(res,status,JSON.stringify(data),'app
 function html(res,body,status=200,extra={}){send(res,status,body,'text/html; charset=utf-8',extra);}
 function redirect(res,url,extra={}){send(res,303,'','text/plain; charset=utf-8',{Location:url,...extra});}
 const esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
-function loginPage(error='',status=''){return '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LEGACY 27 – Konto</title><style>body{background:#071723;color:#f4f9fb;font:16px system-ui;margin:0;padding:24px}main{max-width:480px;margin:6vh auto;background:#122536;padding:24px;border:1px solid #2c485a}h1{color:#4bf5e0}form{display:grid;gap:12px;margin:20px 0}label{display:grid;gap:5px}input,button{padding:12px;font:inherit;border:1px solid #456479;background:#102536;color:white}button{background:#4bf5e0;color:#06252c;font-weight:700;cursor:pointer}a{color:#4bf5e0}small{color:#9fb5c5}.err{color:#ffb5a9}</style></head><body><main><h1>LEGACY 27 '+(competitiveEnabled?'V40.2.1':'V39')+'</h1><p>Vereinskonto · Server-Speicherung</p>'+ (error?'<p class="err">'+esc(error)+'</p>':'')+(status?'<p>'+esc(status)+'</p>':'')+'<form method="post" action="/login"><label>Benutzername<input name="name" autocomplete="username" required maxlength="22"></label><label>Passwort<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label><button>Anmelden</button></form><hr><form method="post" action="/register"><label>Neuer Benutzername<input name="name" autocomplete="username" required minlength="3" maxlength="22"></label><label>Neues Passwort<input name="password" type="password" autocomplete="new-password" required minlength="10" maxlength="128"></label><button>Registrieren</button></form><small>Der Offline-Verein und das ursprüngliche Online-Testprofil sind getrennt. Offline-Matches bleiben browserseitig.</small><p><a href="/offline">Original V39 ohne Konto spielen</a></p></main></body></html>';}
+function loginPage(error='',status=''){return '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LEGACY 27 – Konto</title><style>body{background:#071723;color:#f4f9fb;font:16px system-ui;margin:0;padding:24px}main{max-width:480px;margin:6vh auto;background:#122536;padding:24px;border:1px solid #2c485a}h1{color:#4bf5e0}form{display:grid;gap:12px;margin:20px 0}label{display:grid;gap:5px}input,button{padding:12px;font:inherit;border:1px solid #456479;background:#102536;color:white}button{background:#4bf5e0;color:#06252c;font-weight:700;cursor:pointer}a{color:#4bf5e0}small{color:#9fb5c5}.err{color:#ffb5a9}</style></head><body><main><h1>LEGACY 27 '+(competitiveEnabled?'V41':'V41 OFFLINE')+'</h1><p>Vereinskonto · Server-Speicherung</p>'+ (error?'<p class="err">'+esc(error)+'</p>':'')+(status?'<p>'+esc(status)+'</p>':'')+'<form method="post" action="/login"><label>Benutzername<input name="name" autocomplete="username" required maxlength="22"></label><label>Passwort<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label><button>Anmelden</button></form><hr><form method="post" action="/register"><label>Neuer Benutzername<input name="name" autocomplete="username" required minlength="3" maxlength="22"></label><label>Neues Passwort<input name="password" type="password" autocomplete="new-password" required minlength="10" maxlength="128"></label><button>Registrieren</button></form><small>Der Offline-Verein und das ursprüngliche Online-Testprofil sind getrennt. Offline-Matches bleiben browserseitig.</small><p><a href="/offline">V41 ohne Konto spielen</a></p></main></body></html>';}
 function sameOrigin(req){const origin=req.headers.origin;if(origin){try{const u=new URL(origin);if(u.host===req.headers.host&&u.protocol===(secure?'https:':'http:'))return;}catch{}throw new HttpError(403,'Fremde Herkunft');}if(req.headers['sec-fetch-site']==='cross-site')throw new HttpError(403,'Fremde Herkunft');}
 async function body(req,limit){let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>limit)throw new HttpError(413,'Anfrage zu groß');chunks.push(chunk);}return Buffer.concat(chunks).toString('utf8');}
 const attempts=new Map();
@@ -55,7 +57,7 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 async function handle(req,res){const path=new URL(req.url,'http://localhost').pathname;const method=req.method;
  if(await releaseGate.handle(req,res,path))return;
  if(method==='GET'&&path==='/health/live')return json(res,200,{status:'ok',original:checksum});
- if(method==='GET'&&path==='/health'){try{if(!await ready())return json(res,503,{status:'not_ready',database:false});if(competitiveEnabled&&!await competitive.initialize())return json(res,503,{status:'not_ready',database:true,competitive:false});await pool.query('SELECT 1');return json(res,200,{status:'ok',database:true,version:competitiveEnabled?'V40.2.1':'V39',original:checksum});}catch{return json(res,503,{status:'not_ready',database:false});}}
+ if(method==='GET'&&path==='/health'){try{if(!await ready())return json(res,503,{status:'not_ready',database:false});if(competitiveEnabled&&!await competitive.initialize())return json(res,503,{status:'not_ready',database:true,competitive:false});await pool.query('SELECT 1');return json(res,200,{status:'ok',database:true,version:'V41',original:checksum});}catch{return json(res,503,{status:'not_ready',database:false});}}
  if(method==='GET'&&competitiveEnabled&&path.startsWith('/v40/')){const name=path.slice(5);if(Object.hasOwn(v40Assets,name))return send(res,200,v40Assets[name],{'client.js':'text/javascript; charset=utf-8','parity.js':'text/javascript; charset=utf-8','client.css':'text/css; charset=utf-8','news.svg':'image/svg+xml'}[name]);}
  if(method==='GET'&&path==='/offline')return html(res,playable);
  if(method==='GET'&&path==='/bridge.js')return send(res,200,bridge,'text/javascript; charset=utf-8');

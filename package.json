@@ -1,6 +1,6 @@
 {
   "name": "legacy27",
-  "version": "40.2.1",
+  "version": "41.0.0",
   "private": true,
   "type": "module",
   "engines": {

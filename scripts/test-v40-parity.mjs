@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {decorateV40,decorateParity} from '../server/v40/presentation.mjs';
 import {repairMatchStart} from '../server/match-start-fix.mjs';
+import {gameplayV41Html} from '../server/v41/gameplay.mjs';
 import {compileOnlineEngine,AuthorityMatch} from '../server/v40/authority.mjs';
 import {validateInput} from '../server/v40/match-registry.mjs';
 import '../server/v40/parity.js';
-const source=readFileSync(new URL('../public/index.html',import.meta.url),'utf8'),offline=repairMatchStart(source),online=decorateParity(decorateV40(offline));
+const source=readFileSync(new URL('../public/index.html',import.meta.url),'utf8'),offline=gameplayV41Html(repairMatchStart(source)),online=gameplayV41Html(decorateParity(decorateV40(repairMatchStart(source))));
 const P=globalThis.LegacyParity;
 const originalCode=(start,end)=>{let i=offline.indexOf(start),j=offline.indexOf(end,i);assert(i>=0&&j>i);return offline.slice(i,j);};
 for(const [start,end] of [

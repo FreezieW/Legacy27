@@ -15,6 +15,8 @@ function spatial(obj,side){
  if(Number.isInteger(o.team))o.team=swapTeam(o.team,side);
  if(o.slide)o.slide=spatial(o.slide,side);
  if(o.standTackle)o.standTackle=spatial(o.standTackle,side);
+ if(o.v41Flight){o.v41Flight=spatial(o.v41Flight,side);o.v41Flight.offside=o.v41Flight.offside.map(i=>swapIndex(i,side));}
+ if(o.v41Loose)o.v41Loose=spatial(o.v41Loose,side);
  return o;
 }
 function project(s,side){

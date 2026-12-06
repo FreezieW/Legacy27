@@ -2,6 +2,7 @@
 // All patch anchors are checked, so an incompatible future engine fails closed.
 import {repairMatchStart} from '../match-start-fix.mjs';
 import {validateInput} from './match-registry.mjs';
+import {patchV41Engine} from '../v41/gameplay.mjs';
 const BLOCK='/* LEGACY 27 — self-contained WebGL';
 function replace(s,from,to,count=1){
   if(s.split(from).length!==count+1)throw Error('V40 engine anchor mismatch: '+from.slice(0,100));
@@ -48,7 +49,7 @@ export function onlineEngineSource(verifiedOriginal){
     [" start(){if(this.running)return;"," onlinePenaltySpot(side){return (side===0?1:-1)*(FIELD_X-11);}\n withTeam(side,fn){const old=this.controlledTeam;this.controlledTeam=side;try{return fn();}finally{this.controlledTeam=old;}}\n start(){if(this.running)return;"]
   ];
   for(const [a,b,n] of patches)s=replace(s,a,b,n);
-  return s;
+  return patchV41Engine(s);
 }
 export function compileOnlineEngine(verifiedOriginal){
   const window={devicePixelRatio:1};
@@ -63,7 +64,7 @@ export function compileOnlineEngine(verifiedOriginal){
     return game;
   };
 }
-const visualPlayerKeys=['x','z','vx','vz','face','anim','stamina','card','diveTimer','diveDirection','diveTotal','diveHeight','slide','standTackle','stumbleTimer','skill','skillOffsetX','skillOffsetZ','wallJump','keeperThreat'];
+const visualPlayerKeys=['x','z','vx','vz','face','anim','stamina','card','diveTimer','diveDirection','diveTotal','diveHeight','slide','standTackle','stumbleTimer','skill','skillOffsetX','skillOffsetZ','wallJump','keeperThreat','v41Pose'];
 const copy=(o,keys)=>Object.fromEntries(keys.filter(k=>o[k]!==undefined).map(k=>[k,o[k]]));
 export class AuthorityMatch{
   constructor(make,opts){
@@ -147,6 +148,6 @@ export class AuthorityMatch{
   }
   snapshot(){
     const g=this.game;
-    return {seq:++this.sequence,time:g.seconds,maxTime:g.halfSeconds*2,score:this.shootout?[...this.shootout.regularScore]:[...g.score],phase:this.phase,shootout:this.shootout?{score:[...this.shootout.score],attempts:[...this.shootout.attempts],turn:this.shootout.turn}:null,half:g.half,onHalf:g.onHalf,paused:g.paused,active:g.controllers.map(c=>c.active),ball:copy(g.ball,['x','y','z','vx','vy','vz','spin','owner','from']),players:g.players.map(p=>copy(p,visualPlayerKeys)),restart:g.restart?copy(g.restart,['type','team','index','x','z','elapsed','aimZ']):null,goalFlow:g.goalFlow?copy(g.goalFlow,['phase','team','scorer','metres','elapsed']):null,celebrationTimer:g.celebrationTimer,lastGoalScorer:g.lastGoalScorer,lastGoalTeam:g.lastGoalTeam,goalStyle:g.goalStyle,cameraX:g.cameraX,cameraZ:g.cameraZ,replayTeam:g.replayData?.team??null,replay:g.replayData?copy(g.replayData,['team','scorer','metres','speedKmh','simChance','variant','duration']):null,stats:copy(g,['shots','passes','successfulPasses','possession','fouls','saves','distanceCovered']),setpieceFlightCam:g.setpieceFlightCam?copy(g.setpieceFlightCam,['type','team','x','z','aimZ','remaining']):null,goalNetTarget:g.goalNetTarget,finesseTrail:g.finesseTrail,events:this.events.map(e=>({...e}))};
+    return {seq:++this.sequence,time:g.seconds,maxTime:g.halfSeconds*2,score:this.shootout?[...this.shootout.regularScore]:[...g.score],phase:this.phase,shootout:this.shootout?{score:[...this.shootout.score],attempts:[...this.shootout.attempts],turn:this.shootout.turn}:null,half:g.half,onHalf:g.onHalf,paused:g.paused,active:g.controllers.map(c=>c.active),ball:copy(g.ball,['x','y','z','vx','vy','vz','spin','owner','from','v41Flight','v41Loose','v41Rotation']),players:g.players.map(p=>copy(p,visualPlayerKeys)),restart:g.restart?copy(g.restart,['type','team','index','x','z','elapsed','aimZ']):null,goalFlow:g.goalFlow?copy(g.goalFlow,['phase','team','scorer','metres','elapsed']):null,celebrationTimer:g.celebrationTimer,lastGoalScorer:g.lastGoalScorer,lastGoalTeam:g.lastGoalTeam,goalStyle:g.goalStyle,cameraX:g.cameraX,cameraZ:g.cameraZ,replayTeam:g.replayData?.team??null,replay:g.replayData?copy(g.replayData,['team','scorer','metres','speedKmh','simChance','variant','duration']):null,stats:copy(g,['shots','passes','successfulPasses','possession','fouls','saves','distanceCovered']),setpieceFlightCam:g.setpieceFlightCam?copy(g.setpieceFlightCam,['type','team','x','z','aimZ','remaining']):null,goalNetTarget:g.goalNetTarget,finesseTrail:g.finesseTrail,events:this.events.map(e=>({...e}))};
   }
 }

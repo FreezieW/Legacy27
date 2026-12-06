@@ -44,8 +44,8 @@ try{
  child.stderr.on('data',()=>{});
  await waitFor(()=>{if(childError)throw Error('Isolated application exited');return port;});
  const base='http://127.0.0.1:'+port,wsURL='ws://127.0.0.1:'+port+'/v40/ws';
- await waitFor(async()=>{try{const r=await fetch(base+'/health',{signal:AbortSignal.timeout(2000)});if(!r.ok)return false;const h=await r.json();return h.database&&h.version==='V40.2.1';}catch{return false;}});
- assert.equal(await (await fetch(base+'/offline')).text(),(await import('../server/match-start-fix.mjs')).repairMatchStart(source),'offline exact HTML');
+ await waitFor(async()=>{try{const r=await fetch(base+'/health',{signal:AbortSignal.timeout(2000)});if(!r.ok)return false;const h=await r.json();return h.database&&h.version==='V41';}catch{return false;}});
+ assert.equal(await (await fetch(base+'/offline')).text(),(await import('../server/v41/gameplay.mjs')).gameplayV41Html((await import('../server/match-start-fix.mjs')).repairMatchStart(source)),'offline exact shared V41 HTML');
  const accounts=[];
  step('real registration, save, authentication, news and assets');
  for(let i=0;i<4;i++){

@@ -29,7 +29,7 @@ export async function testHotfixBrowser({base,seller,buyer,expectedPrice}){
    // No test player, rarity or card instance is ever written to PostgreSQL.
    const checks=await page.evaluate(async({source,fixtures,width})=>{
     const host=window.LegacyV42Host,players=host.catalog(),field=players.find(p=>p.rarity==='gold'&&p.pos!=='TW'),keeper=players.find(p=>p.pos==='TW');
-    const cardHTML=new Function('escapeHtml',source+'\\nreturn cardHTML;')(s=>String(s??'').replace(/[&<>"]/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[x])));
+    const cardHTML=new Function('escapeHtml',source+'\nreturn cardHTML;')(s=>String(s??'').replace(/[&<>"]/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[x])));
     const gallery=document.createElement('div');gallery.id='v434-test-gallery';Object.assign(gallery.style,{position:'fixed',inset:'0',overflow:'auto',zIndex:'9999',background:'#102029',display:'flex',flexWrap:'wrap',alignContent:'start',gap:'8px',padding:'8px'});
     document.body.append(gallery);
     const testWidth=width<500?142:width<1000?166:192;

@@ -13,7 +13,7 @@
  for(const mode of Object.keys(titles)){
   const backdrop=document.createElement('div');backdrop.id='v433-'+mode+'-screen';backdrop.className='v40-backdrop';backdrop.hidden=true;
   const panel=document.createElement('section');panel.id='v433-'+mode+'-panel';panel.className='v40-panel';panel.dataset.mode=mode;panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-labelledby','v433-'+mode+'-title');
-  panel.innerHTML=`<div class="v40-head"><div><small>LEGACY 27 · V43.3.1</small><h2 id="v433-${mode}-title">${titles[mode]}</h2></div><button data-v40-close aria-label="Schließen">×</button></div><div class="v40-message" role="status"></div><main class="v40-content"></main>`;
+  panel.innerHTML=`<div class="v40-head"><div><small>LEGACY 27 · V43.4</small><h2 id="v433-${mode}-title">${titles[mode]}</h2></div><button data-v40-close aria-label="Schließen">×</button></div><div class="v40-message" role="status"></div><main class="v40-content"></main>`;
   backdrop.append(panel);root.append(backdrop);
   surfaces[mode]={backdrop,panel,content:panel.querySelector('.v40-content'),message:panel.querySelector('.v40-message')};
  }

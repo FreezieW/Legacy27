@@ -17,13 +17,13 @@
 .player-card[data-card-art] .card-name{top:60%;left:5%;width:90%;height:11%;padding:0 2%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font:900 10.1cqw/.96 "Arial Narrow",Arial,sans-serif!important;text-align:center;text-transform:none;white-space:normal;overflow-wrap:anywhere;overflow:visible;text-overflow:clip;border-bottom:1px solid currentColor}
 .player-card[data-card-art].card-medium-name .card-name{font-size:8.6cqw!important}
 .player-card[data-card-art].card-long .card-name{font-size:7.3cqw!important}
-.player-card[data-card-art] .card-stats{top:73%;left:12%;right:12%;height:20%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,1fr);column-gap:5%;row-gap:0;font:700 8.5cqw/1 "Arial Narrow",Arial,sans-serif!important;align-items:center}
+.player-card[data-card-art] .card-stats{top:72%;left:12%;right:12%;height:17%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,1fr);column-gap:5%;row-gap:0;font:700 8.5cqw/1 "Arial Narrow",Arial,sans-serif!important;align-items:center}
 .player-card[data-card-art] .card-stats span{display:flex;gap:1.6cqw;justify-content:flex-start;align-items:center;white-space:nowrap;min-width:0;font:inherit!important}
 .player-card[data-card-art] .card-stats b{font-size:9.1cqw;font-weight:900}.player-card[data-card-art] .card-stats i{font-size:7.4cqw;font-style:normal;font-weight:700}
 .player-card[data-card-art] .card-special-tag{top:5%;font-size:6cqw!important}
 .player-card[data-card-art^=potm-] .card-league-mark{position:absolute;top:6%;left:39%;width:22%;text-align:center;font:900 italic 11cqw/1 Arial,sans-serif;z-index:5}
 .player-card[data-card-art^=potm-] .card-rating{top:17%}.player-card[data-card-art^=potm-] .card-pos{top:28%}.player-card[data-card-art^=potm-] .card-flag{top:36%}.player-card[data-card-art^=potm-] .card-club-mark{top:46%}.player-card[data-card-art^=potm-] .card-avatar{top:16%;height:46%}.player-card[data-card-art^=potm-] .card-name{top:62%}
-.player-card[data-card-art^=potm-] .card-stats{top:76%;left:7%;right:7%;height:13%;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:1fr;gap:0}
+.player-card[data-card-art^=potm-] .card-stats{top:75%;left:7%;right:7%;height:12%;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:1fr;gap:0}
 .player-card[data-card-art^=potm-] .card-stats span{flex-direction:column-reverse;gap:.9cqw;justify-content:center}.player-card[data-card-art^=potm-] .card-stats b{font-size:8.8cqw}.player-card[data-card-art^=potm-] .card-stats i{font-size:5.7cqw}
 .player-card[data-card-art=forgotten] .card-name,.player-card[data-card-art=forgotten] .card-rating,.player-card[data-card-art=forgotten] .card-stats{font-family:Georgia,"Times New Roman",serif!important}
 .player-card[data-card-art=forgotten] .card-club-mark span{background:#381c24}

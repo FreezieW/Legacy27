@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {randomUUID,randomBytes} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import pg from 'pg';
+import {initializeInventory,assertEconomySnapshot} from '../server/v42/ownership.mjs';
 import {MarketStore} from '../server/v42/store.mjs';
 import {quote,limits,net} from '../server/v42/rules.mjs';
 const config=JSON.parse(readFileSync(new URL('../server/v42/config.json',import.meta.url),'utf8'));
@@ -22,8 +23,19 @@ try{
  pool=new pg.Pool({connectionString,options:'-c search_path='+schema,max:6,connectionTimeoutMillis:5000,statement_timeout:8000,query_timeout:12000});
  const authority=async c=>assert.equal((await c.query('SELECT current_schema() AS name')).rows[0].name,schema);
  const tx=async fn=>{const c=await pool.connect();try{await c.query('BEGIN');await authority(c);const v=await fn(c);await c.query('COMMIT');return v;}catch(e){try{await c.query('ROLLBACK');}catch{}throw e;}finally{c.release();}};
- await tx(async c=>{for(const path of ['../server/schema.sql','../server/v42/schema.sql'])await c.query(readFileSync(new URL(path,import.meta.url),'utf8'));});
+ await tx(async c=>{for(const path of ['../server/schema.sql','../server/v42/schema.sql','../server/v42/ownership.sql'])await c.query(readFileSync(new URL(path,import.meta.url),'utf8'));});
  for(const [i,id] of users.entries()){await pool.query('INSERT INTO legacy_users(id,name,name_key,salt,password_hash) VALUES($1,$2,$2,$3,$3)',[id,'fixture'+i,'fixture']);await pool.query('INSERT INTO legacy_clubs(user_id,state) VALUES($1,$2::jsonb)',[id,JSON.stringify({coins:initial,cards:i===0?cards:[],squad:i===0?[inSquad.id]:[],version:2})]);}
+ // Migrate populated legacy clubs without changing original local IDs or squad references.
+ for(const id of users)await tx(async c=>{await c.query('SELECT pg_advisory_xact_lock(270042)');await initializeInventory(c,id,catalog);});
+ const migrated=(await pool.query('SELECT state,revision FROM legacy_clubs WHERE user_id=$1',[seller])).rows[0];
+ assert.equal(migrated.state.cards.length,cards.length);assert.deepEqual(migrated.state.squad,[inSquad.id]);
+ for(const [i,card] of cards.entries()){assert.equal(migrated.state.cards[i].id,card.id);Object.assign(card,migrated.state.cards[i]);}
+ assert.equal(new Set(cards.map(c=>c.instanceId)).size,cards.length);
+ await tx(async c=>{await c.query('SELECT pg_advisory_xact_lock(270042)');const r=await initializeInventory(c,seller,catalog);assert.equal(r.revision,Number(migrated.revision));});
+ assert.throws(()=>assertEconomySnapshot(migrated.state,{...migrated.state,coins:initial+1}));
+ assert.throws(()=>assertEconomySnapshot(migrated.state,{...migrated.state,cards:migrated.state.cards.slice(1)}));
+ assert.throws(()=>assertEconomySnapshot(migrated.state,{...migrated.state,activity:{packsOpened:9000}}));
+ assertEconomySnapshot(migrated.state,{...migrated.state,clubName:'Renamed fixture'});
  const create=()=>new MarketStore({pool,tx,catalog,config,secret,authority});
  let m=create();const get=async id=>(await pool.query('SELECT state FROM legacy_clubs WHERE user_id=$1',[id])).rows[0].state;
  const range=limits(players[0],config),start=Math.max(range.min,10000),buyPrice=start+5000;
@@ -48,7 +60,7 @@ try{
  const buys=await Promise.allSettled([m.buy(buyer,randomUUID(),a.id),m.buy(other,randomUUID(),a.id)]);
  assert.equal(buys.filter(x=>x.status==='fulfilled').length,1);const winner=buys[0].status==='fulfilled'?buyer:other,loser=winner===buyer?other:buyer;
  assert.equal((await get(winner)).coins,initial-buyPrice);assert.equal((await get(loser)).coins,initial);
- assert.equal((await get(seller)).coins,initial+net(buyPrice,config));assert(!(await get(seller)).cards.some(x=>x.instanceId===cards[0].instanceId));assert.equal((await get(winner)).cards.filter(x=>x.instanceId===cards[0].instanceId).length,1);
+ assert.equal((await get(seller)).coins,initial+net(buyPrice,config));assert(!(await get(seller)).cards.some(x=>x.instanceId===cards[0].instanceId));assert.equal((await get(winner)).cards.filter(x=>x.instanceId===cards[0].instanceId).length,1);assert.equal((await pool.query('SELECT owner_id FROM legacy_v42_instances WHERE instance_id=$1',[cards[0].instanceId])).rows[0].owner_id,winner);
  assert.equal((await m.candidates(winner))[0].own_status,'won');assert.equal((await m.transferList(seller))[0].status,'sold');
  const b=await m.list(seller,randomUUID(),cards[1].id,start,buyPrice,1);await m.bid(loser,randomUUID(),b.id,start);
  await pool.query("UPDATE legacy_v42_auctions SET ends_at=clock_timestamp()-interval '1 second' WHERE id=$1",[b.id]);

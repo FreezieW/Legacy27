@@ -1,5 +1,6 @@
 import {randomUUID,createHash,createHmac} from 'node:crypto';
 import {quote,limits,quicksellValue,net,increment,validateOffer,cardKind,quality,eligible,assertLockedSave,matches} from './rules.mjs';
+import {assertRegistryOwnership,transferRegistry,retireRegistry,registerMint} from './ownership.mjs';
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const reject=m=>{throw Error(m);};
 const n=v=>Number(v);
@@ -35,12 +36,13 @@ export class MarketStore{
  async locked(c,user){return new Set((await c.query("SELECT card_id FROM legacy_v42_auctions WHERE seller=$1 AND status='active'",[user])).rows.map(x=>x.card_id));}
  async guardSave(c,user,before,after){await this.lock(c);assertLockedSave(before,after,await this.locked(c,user));}
  async inventory(user){
-  return this.tx(async c=>{await this.lock(c);const clubs=await this.clubs(c,[user]);const s=clubs.get(user),locked=await this.locked(c,user);return {cards:eligible(s,locked),locked:[...locked],coins:s.coins};});
+  return this.tx(async c=>{await this.lock(c);const clubs=await this.clubs(c,[user]);const s=clubs.get(user),locked=await this.locked(c,user);const verified=new Set((await c.query('SELECT instance_id FROM legacy_v42_instances WHERE owner_id=$1 AND tradeable AND retired_at IS NULL',[user])).rows.map(x=>x.instance_id));return {cards:eligible(s,locked).filter(card=>verified.has(card.instanceId)&&this.catalog.byId.has(card.playerId)).map(card=>({...card,priceLimits:limits(this.player(card.playerId),this.config)})),locked:[...locked],coins:s.coins,total:s.cards.length};});
  }
  async list(user,op,cardId,start,buy,hours){
   return this.operation(user,op,['list',cardId,start,buy,hours],async c=>{
    const clubs=await this.clubs(c,[user]),s=clubs.get(user),card=owner(s,cardId);
    if(!card||card.tradeable!==true||!uuid.test(card.instanceId||'')||s.squad.includes(cardId)||(await this.locked(c,user)).has(cardId))reject('Card unavailable, untradeable, in squad or already listed');
+   await assertRegistryOwnership(c,user,card);
    const p=this.player(card.playerId);if(p.rarity==='pro')reject('Untradeable catalog card');
    validateOffer(p,start,buy,hours,this.config);const id=randomUUID();
    await c.query("INSERT INTO legacy_v42_auctions(id,seller,instance_id,card_id,card,player_id,player_name,quality,kind,position,nation,league,club,rating,start_price,buy_price,ends_at) VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,clock_timestamp()+$17*interval '1 hour')",[id,user,card.instanceId,cardId,JSON.stringify(card),p.id,[p.first,p.last].join(' '),quality(p),cardKind(p),p.pos,p.nation||'',p.league||'',p.club||'',p.ovr,start,buy,hours]);
@@ -65,6 +67,7 @@ export class MarketStore{
   const clubs=await this.clubs(c,[a.seller,buyer,a.high_bidder]),seller=clubs.get(a.seller),recipient=clubs.get(buyer),card=owner(seller,a.card_id);
   if(!card||card.instanceId!==a.instance_id||card.playerId!==a.player_id||card.tradeable!==true||seller.squad.includes(card.id)||recipient.cards.some(x=>x.instanceId===card.instanceId||x.id===card.instanceId))reject('Inventory integrity conflict');
   if(isBuy){if(a.high_bidder)coin(clubs.get(a.high_bidder),n(a.high_bid));coin(recipient,-price);}
+  await transferRegistry(c,a.seller,buyer,card);
   const proceeds=net(price,this.config);coin(seller,proceeds);
   seller.cards=seller.cards.filter(x=>x.id!==card.id);
   recipient.cards.push({...card,id:card.instanceId});
@@ -105,7 +108,7 @@ export class MarketStore{
   return {rows,count,page};
  }
  async hide(user,op,id){return this.operation(user,op,['hide',id],async c=>{const a=await this.auction(c,id);if(a.seller!==user||a.status==='active')reject('Cannot hide');await c.query('UPDATE legacy_v42_auctions SET seller_hidden=true WHERE id=$1',[id]);return {id,hidden:true};});}
- async quicksell(user,op,id){return this.operation(user,op,['quicksell',id],async c=>{const clubs=await this.clubs(c,[user]),s=clubs.get(user),card=owner(s,id);if(!card||card.tradeable!==true||s.squad.includes(id)||(await this.locked(c,user)).has(id))reject('Card unavailable');const price=quicksellValue(this.player(card.playerId),this.config);s.cards=s.cards.filter(x=>x.id!==id);coin(s,price);await this.persist(c,clubs);return {id,price};});}
+ async quicksell(user,op,id){return this.operation(user,op,['quicksell',id],async c=>{const clubs=await this.clubs(c,[user]),s=clubs.get(user),card=owner(s,id);if(!card||card.tradeable!==true||s.squad.includes(id)||(await this.locked(c,user)).has(id))reject('Card unavailable');await retireRegistry(c,user,card);const price=quicksellValue(this.player(card.playerId),this.config);s.cards=s.cards.filter(x=>x.id!==id);coin(s,price);await this.persist(c,clubs);return {id,price};});}
  async cycle(c){return n((await c.query('SELECT floor(extract(epoch from clock_timestamp())*1000/$1)::bigint AS cycle',[this.config.cycleMs])).rows[0].cycle);}
  offlineOffers(user,cycle){
   const hash=id=>createHmac('sha256',this.secret).update(user+'|'+cycle+'|'+id).digest('hex');
@@ -121,7 +124,7 @@ export class MarketStore{
    const offer=this.offlineOffers(user,cycle).find(x=>x.playerId===id);if(!offer)reject('Unknown offline offer');
    const clubs=await this.clubs(c,[user]),s=clubs.get(user),p=this.player(id),instanceId=randomUUID();
    await c.query('INSERT INTO legacy_v42_offline_purchases(user_id,cycle,player_id,instance_id,price) VALUES($1,$2,$3,$4,$5)',[user,cycle,id,instanceId,offer.buyPrice]);
-   coin(s,-offer.buyPrice);s.cards.push({id:instanceId,instanceId,playerId:id,type:p.type||'common',tradeable:true,games:0,goals:0,assists:0});await this.persist(c,clubs);return {instanceId,price:offer.buyPrice};
+   coin(s,-offer.buyPrice);const card={id:instanceId,instanceId,playerId:id,type:p.type||'common',tradeable:true,games:0,goals:0,assists:0};await registerMint(c,user,card);s.cards.push(card);await this.persist(c,clubs);return {instanceId,price:offer.buyPrice};
   });
  }
 }

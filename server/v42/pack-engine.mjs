@@ -78,7 +78,7 @@ export function compilePackEngine(players,{now=Date.now(),specs=PACKS}={}){
   if(!b.length)throw Error('Pack unavailable: catalog conflicts');
   return Array.from({length:spec.count},(_,i)=>({player:choose(b,u),type:i===0?'rare':'common'}));
  }
- const publicOdds=()=>({version:'V46.1',totw:totwStatus(now),packs:[...plans.values()].map(({spec,available,issues,rating,types,targets})=>({...spec,available,issues,ratingOdds:rating,types,targets})),
+ const publicOdds=(statusNow=now)=>({version:'V46.1',totw:totwStatus(statusNow),packs:[...plans.values()].map(({spec,available,issues,rating,types,targets})=>({...spec,available,issues,ratingOdds:rating,types,targets})),
  icon:{groups:ICON_GROUPS,missing:iconPlan.missing,available:iconPlan.missing.length===0},hero:{groups:HERO_GROUPS,missing:heroPlan.missing,available:heroPlan.missing.length===0,general:null,reason:'Keine kompatible bisherige Packwahrscheinlichkeit; Standardpacks enthalten derzeit keine Heroes.'}});
  return {plans,open,earned,publicOdds,iconPlan,heroPlan,pool};
 }

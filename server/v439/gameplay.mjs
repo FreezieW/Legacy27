@@ -108,7 +108,7 @@ const METHODS=String.raw`// V43.9 shared simulation; no RNG, shot/keeper coeffic
   this.seconds+=dt;
   if(this.seconds+EPS>=end){s.announced=true;s.added=Math.max(s.added,allowance(this,s));}
   const r=old.tick.call(this,dt);flight(this,dt);
-  if(s.announced)this.updateHUD();
+  if(s.announced){const label=this.v439TimeLabel();if(label!==s.lastHUD){s.lastHUD=label;this.updateHUD();}}
   return r;
  };
  proto.v439WallStep=function(){this.v439Credit=(this.v439Credit||0)+this.v439Rate();if(this.v439Credit+EPS<1)return false;this.v439Credit=Math.max(0,this.v439Credit-1);this.tick(STEP);return true;};
@@ -136,8 +136,25 @@ const METHODS=String.raw`// V43.9 shared simulation; no RNG, shot/keeper coeffic
  const overlay=(g,active)=>{const root=document.getElementById?.('match-root');if(!root?.appendChild||!document.createElement)return;
   let el=document.getElementById('v439-drama');if(!el&&active){el=document.createElement('div');el.id='v439-drama';el.setAttribute('aria-hidden','true');el.innerHTML='<span>LAST MINUTE DRAMA</span>';root.appendChild(el);}if(el)el.classList.toggle('active',!!active);
  };
- proto.render=function(...args){overlay(this,!!this.v439Drama&&!this.goalFlow);return old.render.apply(this,args);};
- proto.stop=function(...args){overlay(this,false);stopDrama(this);this.v439Camera=null;return old.stop.apply(this,args);};
+ // Interpolate only visual transforms between the fixed simulation steps. The saved
+ // authoritative positions, input reads, collision tests and replay traces never use this interpolation.
+ proto.render=function(...args){
+  const d=this.v439Drama,active=!!d&&!this.goalFlow&&!this.restart&&!this.v438Replay;overlay(this,active);
+  if(!active){this.v439Visual=null;return old.render.apply(this,args);}
+  const now=performance.now(),prior=this.v439Visual;
+  const keys=['x','z','vx','vz','face','anim','diveTimer'],ballKeys=['x','y','z'];
+  const capture=(o,ks)=>Object.fromEntries(ks.map(k=>[k,o[k]]));
+  const real={ball:capture(this.ball,ballKeys),players:this.players.map(p=>capture(p,keys))};
+  const priorPose=this.players.map(p=>p.v41Pose);
+  const oldFrame=prior?.id===d.id?prior.frame:null,step=prior?clamp((now-prior.at)/1000,1/240,.065):1/60;
+  const w=1-Math.exp(-step*32),mix=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)?lerp(a,b,w):b;
+  const next=oldFrame?{ball:Object.fromEntries(ballKeys.map(k=>[k,mix(oldFrame.ball[k],real.ball[k])])),players:real.players.map((p,i)=>Object.fromEntries(keys.map(k=>[k,k==='face'?oldFrame.players[i].face+Math.atan2(Math.sin(p.face-oldFrame.players[i].face),Math.cos(p.face-oldFrame.players[i].face))*w:mix(oldFrame.players[i][k],p[k])])))}:real;
+  const poses=priorPose.map((p,i)=>p&&prior?.id===d.id&&prior.poses[i]?.kind===p.kind?{...p,elapsed:mix(prior.poses[i].elapsed,p.elapsed)}:p?{...p}:null);
+  this.v439Visual={id:d.id,at:now,frame:next,poses};
+  try{Object.assign(this.ball,next.ball);for(let i=0;i<this.players.length;i++){Object.assign(this.players[i],next.players[i]);this.players[i].v41Pose=poses[i];}return old.render.apply(this,args);}
+  finally{Object.assign(this.ball,real.ball);for(let i=0;i<this.players.length;i++){Object.assign(this.players[i],real.players[i]);this.players[i].v41Pose=priorPose[i];}}
+ };
+ proto.stop=function(...args){overlay(this,false);stopDrama(this);this.v439Camera=null;this.v439Visual=null;return old.stop.apply(this,args);};
 }
 `;
 export function patchV439UI(html){

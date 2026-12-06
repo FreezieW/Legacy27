@@ -137,6 +137,8 @@ export async function testHotfixBrowser({base,seller,buyer,expectedPrice}){
      Object.assign(g.players[9],{x:28,z:2,face:Math.PI/2});Object.assign(g.players[11],{x:57,z:0});
      Object.assign(g.ball,{owner:9,from:9,x:28,z:2,y:.23,lock:0,vx:0,vz:0,vy:0,shotPhysics:null,v41Flight:null,v41Loose:null});
      g.releaseShot(9,.65,'lowDriven');g.updateHUD();g.render();
+     const first=g.ball.x;g.ball.x+=1;const authoritative=g.ball.x;g.render();if(g.ball.x!==authoritative||!(g.v439Visual.frame.ball.x>first&&g.v439Visual.frame.ball.x<authoritative))throw Error('visual interpolation changed authoritative state');
+
      const normal={x:30,y:28,z:26},target={x:28,y:.25,z:2};let view;for(let i=0;i<60;i++)view=g.v439View(normal,target);
      return {rate:g.v439Rate(),kind:g.v439Drama?.variant,label:g.v439TimeLabel(),camera:view.cam,normal};
     });

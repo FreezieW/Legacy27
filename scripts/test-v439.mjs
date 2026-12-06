@@ -102,3 +102,18 @@ for(const online of [false,true]){
  }finally{for(const socket of clients)socket.terminate();for(const peer of peers.values())peer.terminate();await new Promise(resolve=>wsServer.close(resolve));}
 }
 console.log('V43.9 actual interruption ledger and real two-client WebSocket action, mirror, clock, slowdown and goal passed');
+
+for(const online of [false,true])for(const team of [0,1]){
+ // Real keeper contact: actual keeper code catches a slow accurate shot; fast parry also
+ // terminates the first cinematic without changing the existing save mechanics.
+ for(const fast of [false,true]){
+  const c=fixture(online,team),g=c.g;launch(c);const k=g.players[(1-team)*11];
+  Object.assign(k,{x:c.dir*55,z:0,diveTimer:0,face:-c.dir*Math.PI/2});Object.assign(g.ball,{owner:null,x:c.dir*54.7,z:.25,y:.75,vx:c.dir*(fast?32:20),vz:0,vy:0,saveBlockedBy:-1,lock:0});
+  const saves=g.saves[1-team];fixed(0,()=>g.resolveKeepers(dt));assert.equal(g.saves[1-team],saves+1);assert.equal(g.ball.owner,fast?null:(1-team)*11);
+  g.moveBall=()=>{};g.checkPossession=()=>{};g.resolveKeepers=()=>{};g.checkGoalAndOut=()=>{};g.tick(dt);assert.equal(g.v439Drama,null);
+ }
+ // The existing engine has goal-frame visuals but no distinct physical post collision.
+ // A supplied rebound state is nevertheless handled without changing velocity or score.
+ {const c=fixture(online,team),g=c.g;launch(c);g.ball.x=c.dir*59;g.ball.z=3.66;g.ball.vx=-c.dir*12;g.ball.vz=2;g.ball.vy=.5;const before=stateBall(g);g.moveBall=()=>{};g.resolveKeepers=()=>{};g.checkPossession=()=>{};g.checkGoalAndOut=()=>{};ticks(g,1);assert.deepEqual(stateBall(g),before);assert(g.v439Drama);}
+}
+console.log('V43.9 actual keeper catch/parry and supplied goal-frame rebound state passed (no new post collision physics)');

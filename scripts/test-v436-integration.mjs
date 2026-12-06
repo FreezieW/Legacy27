@@ -32,7 +32,7 @@ export async function testCustomization({base,a,b,pool,req,stop,start,getBase}){
   for(const s of cs){s.send({type:'ready'});s.send({type:'kit',matchId:id,id:'midnight'});}
   const updates=await Promise.all(cs.map(s=>s.take('kit-update',m=>m.kit.desired.every(x=>x==='midnight'))));assert.deepEqual(updates[0].kit.selected,updates[1].kit.selected);assert(contrasts(...updates[0].kit.selected.map(x=>KITS[x])));
   assert(!cs[0].inbox.some(m=>m.type==='snapshot'&&!m.data.waiting));
-  const final=await Promise.all(cs.map(s=>s.take('kit-final')));assert.deepEqual(final[0].kit,final[1].kit);assert(final[0].kit.serverNow>=final[0].kit.deadline);assert.equal(final[0].kit.selected.length,2);assert.deepEqual(final[0].kit.ultras,[cfg.ultras,other.ultras]);
+  const final=await Promise.all(cs.map(s=>s.take('kit-final')));assert.deepEqual(final[0].kit,final[1].kit);assert(final[0].kit.serverNow>=final[0].kit.deadline);assert.equal(final[0].kit.selected.length,2);assert.deepEqual(final[0].kit.ultras,rooms[0].room.side===0?[cfg.ultras,other.ultras]:[other.ultras,cfg.ultras]);
   const started=await cs[0].take('snapshot',m=>!m.data.waiting&&m.data.time>0);assert(started.data.time>0);
   for(const s of cs)s.send({type:'kit',matchId:id,id:'ivory'});cs[0].send({type:'forfeit'});await cs[0].take('result');
   assert.equal((await pool.query('SELECT status FROM legacy_v40_matches WHERE id=$1',[id])).rows[0].status,'finished');

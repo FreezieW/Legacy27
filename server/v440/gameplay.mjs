@@ -23,7 +23,7 @@ const METHODS=String.raw`// Visual procedures have their own hash; never consume
  proto.v440Packet=function(){return {intro:this.v440Intro?{...this.v440Intro}:null,reaction:this.v440Reaction?{...this.v440Reaction}:null};};
  proto.v440ConfirmedGoal=function(team,scorer,metres){
   const minute=this.seconds/this.halfSeconds*45;
-  this.v440Reaction={id:this.v440ReactionId=(this.v440ReactionId||0)+1,team,kind:'goal',elapsed:0,duration:5};
+  this.v440Reaction={id:this.v440ReactionId=(this.v440ReactionId||0)+1,team,kind:'goal',elapsed:0,duration:9.5};
   // This method is called only inside the existing confirmed-goal branch, after
   // score/player-stat accounting. No additional goal or reward is produced.
   if(!this.onlineShootout&&this.half===2&&minute+EPS>=89&&this.score[team]===this.score[1-team]+1){
@@ -60,14 +60,15 @@ const METHODS=String.raw`// Visual procedures have their own hash; never consume
   const e=late?u.events.late:initial?u.events.before:goal?u.events.goal:u.events.during;
   const strength=u.intensity/100;
   const energy=against?.12:miss?.19:late?(e.intense?1:.60):goal?(e.cheer?1:.32):initial?.80:attack?.67:.35;
-  return {u,initial,goal,late,against,attack,miss,energy:energy*strength,
+  const effectAge=initial?this.v440Intro.elapsed:late?f.elapsed:r?.team===team&&r.kind==='goal'?r.elapsed:10,effectLife=initial?INTRO:late?LIMBS:9.5;
+  return {u,initial,goal,late,against,attack,miss,effectAge,effectLife,energy:energy*strength,
    flags:strength>0&&u.flags!=='none'&&(late?u.events.goal.flags:!!e.flags),blocks:initial||goal||late||u.events.during.blocks,
    choreo:u.choreography!=='none'&&(initial||late)&&!!e.choreography,
    pyro:strength>0&&!!(initial||goal||late)&&!!e.pyro,smoke:strength>0&&!!(initial||goal||late)&&!!e.smoke,
    support:late?!!e.volume:goal?!!e.cheer:initial||!!u.events.during.support};
  };
  // Bounded LOD budgets for the existing immediate-mode WebGL / Canvas world renderer.
- proto.v440Budget=function(){return this.software?{rows:2,cols:8,flags:3,smoke:3,fans:20,detail:0}:this.opts?.quality==='high'?{rows:3,cols:18,flags:7,smoke:9,fans:76,detail:2}:{rows:2,cols:13,flags:5,smoke:5,fans:42,detail:1};};
+ proto.v440Budget=function(){return this.software?{rows:2,cols:8,flags:3,smoke:3,fans:20,detail:0}:this.opts?.quality==='low'||this.v440Perf?.reduced?{rows:2,cols:10,flags:3,smoke:4,fans:28,detail:0}:this.opts?.quality==='high'?{rows:3,cols:18,flags:7,smoke:9,fans:76,detail:2}:{rows:2,cols:13,flags:5,smoke:5,fans:42,detail:1};};
  const draw=(g,mesh,x,y,z,sx,sy,sz,c,rot=0)=>{const a=[mesh,x,y,z,sx,sy,sz,c,rot];if(g.v440Batch)g.v440Batch.push(a);else g.r.draw(...a);g.v440Stats.draws++;};
  // ANGLE_instanced_arrays can reuse the renderer's three primitive meshes,
  // while its original program, bindings and shader stay unchanged.
@@ -121,9 +122,9 @@ const METHODS=String.raw`// Visual procedures have their own hash; never consume
   g.v440Stats.flags++;
  }
  function flare(g,x,y,z,m,t,i,cap){
-  const u=m.u,r=.85+.15*Math.sin(t*21+i*3),age=(t*.46+hash(i,8))%1;
-  if(m.pyro){draw(g,'sphere',x,y+.23,z,.24*r,.38*r,.24*r,rgba('#fff2c3'));draw(g,'sphere',x,y+.12,z,.70*r,.78*r,.70*r,rgba(u.pyroColor,.84));draw(g,'sphere',x,y,z,1.8*r,1.0*r,1.8*r,rgba(u.pyroColor,.18));g.v440Stats.pyro++;}
-  if(m.smoke&&i<cap){const s=1.5+age*3.1,drift=-Math.sign(x)*age*3.8;draw(g,'sphere',x+drift,y+1.6+age*4.2,z+Math.sin(i*2+t*.8)*age*2.7,s,s*.66,s*.85,rgba(u.smokeColor,.24*(1-age)+.025));g.v440Stats.smoke++;}
+  const u=m.u,r=.85+.15*Math.sin(t*21+i*3),age=clamp((m.effectAge-hash(i,8)*.45)/Math.max(1,m.effectLife),0,1),fade=clamp((1-age)*3.1,0,1);
+  if(m.pyro&&fade>.015){draw(g,'sphere',x,y+.23,z,.24*r,.38*r,.24*r,rgba('#fff2c3',fade));draw(g,'sphere',x,y+.12,z,.70*r,.78*r,.70*r,rgba(u.pyroColor,.84*fade));draw(g,'sphere',x,y,z,1.8*r,1.0*r,1.8*r,rgba(u.pyroColor,.18*fade));g.v440Stats.pyro++;}
+  if(m.smoke&&i<cap&&fade>.015){const s=1.5+age*3.1,drift=-Math.sign(x)*age*5.8;draw(g,'sphere',x+drift,y+1.6+age*4.2,z+Math.sin(i*2+t*.8)*age*2.7,s,s*.66,s*.85,rgba(u.smokeColor,(.20*(1-age)+.035)*fade));g.v440Stats.smoke++;}
  }
  function person(g,x,y,z,u,t,i,detail,energy,heading=0,run=false){
   const bob=(run?.14:.24*energy)*Math.abs(Math.sin(t*(run?8:4.8)+hash(i,21)*6.28)),s=run?1:1.04,c=rgba(hash(i,7)<.68?u.primary:u.secondary),skin=rgba(['#dba77d','#8f6045','#f0c49f','#b17c58'][i%4]);
@@ -167,7 +168,7 @@ const METHODS=String.raw`// Visual procedures have their own hash; never consume
    for(let i=0;i<count;i++){
     const seed=f.id*137+i,p0=hash(seed,1),p1=hash(seed,2),p2=hash(seed,3),p3=hash(seed,4),p4=hash(seed,5);
     const wait=.65+p0*2.2,run=clamp((f.elapsed-wait)/(3.0+p1*3.2),0,1);if(f.elapsed<wait)continue;
-    const cluster=i%4===0,entryX=s*(FIELD_X+3),entryZ=(p2-.5)*68;
+    const cluster=i%4===0,entryX=cluster?clamp(f.x+(p2-.5)*22,-FIELD_X+2,FIELD_X-2):s*(FIELD_X+3),entryZ=cluster?(i%2?1:-1)*(FIELD_Z+1):(p2-.5)*68;
     const tx=cluster?clamp(f.x+(p3-.5)*8,-FIELD_X+2,FIELD_X-2):(p3-.5)*104,tz=cluster?clamp(f.z+(p4-.5)*8,-FIELD_Z+2,FIELD_Z-2):(p4-.5)*69;
     const ease=run*run*(3-2*run),bend=Math.sin(run*PI)*(p1-.5)*10;
     const x=lerp(entryX,tx,ease),z=lerp(entryZ,tz,ease)+bend,heading=Math.atan2(tx-entryX,tz-entryZ+.01);
@@ -229,27 +230,31 @@ const METHODS=String.raw`// Visual procedures have their own hash; never consume
  };
  // Local synthesized audio, no licensed recordings or simulation RNG.
  function audio(g){
-  if(typeof window.__legacyV440Volume!=='function'||!window.__legacyV440Volume()){if(g.v440Audio)g.v440Audio.gain.gain.setTargetAtTime(0,g.v440Audio.ctx.currentTime,.12);return;}
+  if(typeof window.__legacyV440Volume!=='function'||!window.__legacyV440Volume()){if(g.v440Audio)g.v440Audio.master.gain.setTargetAtTime(0,g.v440Audio.ctx.currentTime,.12);return;}
   const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
   let a=g.v440Audio;
   if(!a){try{
-   const ctx=new C(),gain=ctx.createGain(),filter=ctx.createBiquadFilter(),noise=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate),samples=noise.getChannelData(0);let q=0;
+   const ctx=new C(),master=ctx.createGain(),gain=ctx.createGain(),filter=ctx.createBiquadFilter(),noise=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate),samples=noise.getChannelData(0);master.gain.value=1;master.connect(ctx.destination);let q=0;
    for(let i=0;i<samples.length;i++){q=.93*q+.07*(hash(i,19)*2-1);samples[i]=q*3.1;}
-   const loop=ctx.createBufferSource();loop.buffer=noise;loop.loop=true;filter.type='lowpass';filter.frequency.value=1800;gain.gain.value=0;loop.connect(filter);filter.connect(gain);gain.connect(ctx.destination);
-   const chant=ctx.createOscillator(),chantGain=ctx.createGain(),lfo=ctx.createOscillator(),lfoGain=ctx.createGain();chant.type='triangle';chant.frequency.value=116;chantGain.gain.value=.028;lfo.frequency.value=1.65;lfoGain.gain.value=.018;lfo.connect(lfoGain);lfoGain.connect(chantGain.gain);chant.connect(chantGain);chantGain.connect(filter);loop.start();chant.start();lfo.start();
+   const loop=ctx.createBufferSource();loop.buffer=noise;loop.loop=true;filter.type='lowpass';filter.frequency.value=1800;gain.gain.value=0;loop.connect(filter);filter.connect(gain);gain.connect(master);const delay=ctx.createDelay(.7),echo=ctx.createGain(),feedback=ctx.createGain();delay.delayTime.value=.19;echo.gain.value=.18;feedback.gain.value=.22;gain.connect(delay);delay.connect(echo);echo.connect(master);delay.connect(feedback);feedback.connect(delay);
+   const chant=ctx.createOscillator(),chantGain=ctx.createGain(),lfo=ctx.createOscillator(),lfoGain=ctx.createGain();chant.type='triangle';chant.frequency.value=116;chantGain.gain.value=.028;lfo.frequency.value=1.65;lfoGain.gain.value=.018;lfo.connect(lfoGain);lfoGain.connect(chantGain.gain);chant.connect(chantGain);chantGain.connect(filter);const flags=ctx.createBiquadFilter(),flagGain=ctx.createGain(),flagLfo=ctx.createOscillator(),flutter=ctx.createGain();flags.type='highpass';flags.frequency.value=1700;flagGain.gain.value=.001;flutter.gain.value=.001;flagLfo.frequency.value=3.1;loop.connect(flags);flags.connect(flagGain);flagGain.connect(master);flagLfo.connect(flutter);flutter.connect(flagGain.gain);flagLfo.start();loop.start();chant.start();lfo.start();
    const resume=()=>{if(ctx.state==='suspended')void ctx.resume().catch(()=>{});};window.addEventListener?.('pointerdown',resume);resume();
-   a=g.v440Audio={ctx,gain,filter,loop,chant,lfo,resume,noise,lastReaction:null};
+   a=g.v440Audio={ctx,master,gain,filter,loop,chant,lfo,flagGain,flagLfo,flutter,resume,noise,lastReaction:null};
   }catch{return;}}
   const moods=[g.v440Mood(0),g.v440Mood(1)],f=isLimbs(g)?g.goalFlow:null,r=g.v440Reaction;
   const peak=Math.max(...moods.map(m=>m.support?m.energy:0)),miss=moods.some(m=>m.miss),damp=g.v439Drama?.rate===.3;
   const level=(.025+peak*.14)*(damp?.20:miss?.45:1)*(g.paused&&!g.__legacyOnline&&!f&&!g.v440Intro? .40:1);
-  a.gain.gain.setTargetAtTime(peak>0?level:0,a.ctx.currentTime,.08);a.filter.frequency.setTargetAtTime(damp?480:miss?950:2000+peak*1000,a.ctx.currentTime,.12);
-  if(r&&a.lastReaction!==r.id){a.lastReaction=r.id;const m=moods[r.team];if(m?.support||m?.pyro){try{const burst=a.ctx.createBufferSource(),amp=a.ctx.createGain();burst.buffer=a.noise;burst.connect(amp);amp.connect(a.ctx.destination);amp.gain.setValueAtTime(m.pyro?.38:.23,a.ctx.currentTime);amp.gain.exponentialRampToValueAtTime(.001,a.ctx.currentTime+1.6);burst.start();burst.stop(a.ctx.currentTime+1.7);}catch{}}}
+  a.master.gain.setTargetAtTime(1,a.ctx.currentTime,.08);a.gain.gain.setTargetAtTime(peak>0?level:0,a.ctx.currentTime,.08);const flagLevel=Math.max(...moods.map(m=>m.flags?m.energy:0))*(damp?.2:1)*.025;a.flagGain.gain.setTargetAtTime(flagLevel,a.ctx.currentTime,.10);a.flutter.gain.setTargetAtTime(flagLevel*.45,a.ctx.currentTime,.10);g.v440AudioState={level:peak>0?level:0,damped:damp,flagLevel};a.filter.frequency.setTargetAtTime(damp?480:miss?950:2000+peak*1000,a.ctx.currentTime,.12);
+  if(r&&a.lastReaction!==r.id){a.lastReaction=r.id;const m=moods[r.team];if(m?.support||m?.pyro){try{const burst=a.ctx.createBufferSource(),amp=a.ctx.createGain();burst.buffer=a.noise;burst.connect(amp);amp.connect(a.master);amp.gain.setValueAtTime(m.pyro?.38:.23,a.ctx.currentTime);amp.gain.exponentialRampToValueAtTime(.001,a.ctx.currentTime+1.6);burst.start();burst.stop(a.ctx.currentTime+1.7);}catch{}}}
  }
- proto.render=function(...args){const out=old.render.apply(this,args);audio(this);return out;};
+ proto.render=function(...args){
+  const now=performance.now(),p=this.v440Perf||(this.v440Perf={at:now,mean:16.7,slow:0,fast:0,reduced:false}),dt=now-p.at;p.at=now;
+  if(dt>0&&dt<300){p.mean=lerp(p.mean,dt,.045);if(p.mean>39){p.slow++;p.fast=0;}else if(p.mean<23){p.fast++;p.slow=0;}else{p.slow=0;p.fast=0;}if(p.slow>40)p.reduced=true;if(p.fast>100)p.reduced=false;}
+  const out=old.render.apply(this,args);audio(this);return out;
+ };
  proto.stop=function(...args){
   const el=document.getElementById?.('v440-stadium-overlay');el?.remove?.();const a=this.v440Audio;if(a){window.removeEventListener?.('pointerdown',a.resume);void a.ctx.close().catch(()=>{});this.v440Audio=null;}
-  const inst=this.r?.v440Instance;if(inst&&this.r.gl){try{this.r.gl.deleteBuffer(inst.buffer);this.r.gl.deleteProgram(inst.p);}catch{}this.r.v440Instance=undefined;}this.v440Cam=null;this.v440Visual=null;this.v440Batch=null;this.v440Stats=null;this.v440BannerPoints=[];return old.stop.apply(this,args);
+  const inst=this.r?.v440Instance;if(inst&&this.r.gl){try{this.r.gl.deleteBuffer(inst.buffer);this.r.gl.deleteProgram(inst.p);}catch{}this.r.v440Instance=undefined;}this.v440Cam=null;this.v440Visual=null;this.v440Perf=null;this.v440AudioState=null;this.v440Batch=null;this.v440Stats=null;this.v440BannerPoints=[];return old.stop.apply(this,args);
  };
 }
 `;

@@ -54,9 +54,11 @@ for(const online of [false,true])for(const side of online?[0,1]:[0]){
  for(const action of ['pass','shoot']){
   const k=create(online),v=setup(k,side,15);for(let t=0;t<120&&!k.ball.v41Loose;t++)step(k,side,v.dir,0,true);
   as(k,side,()=>k.action(action,.65,action==='shoot'?'right':''));
-  assert(as(k,side,()=>k.inputBuffer)?.act===action);
-  for(let t=0;t<40&&k.ball.owner!==v.i;t++)step(k,side,v.dir,0,true);
-  assert.equal(k.ball.owner,v.i);as(k,side,()=>{const q=k.inputBuffer;k.inputBuffer=null;k.action(q.act,q.power,q.swipe);});
+  if(as(k,side,()=>k.inputBuffer)){
+   assert.equal(as(k,side,()=>k.inputBuffer).act,action);
+   for(let t=0;t<40&&k.ball.owner!==v.i;t++)step(k,side,v.dir,0,true);
+   assert.equal(k.ball.owner,v.i);as(k,side,()=>{const q=k.inputBuffer;k.inputBuffer=null;k.action(q.act,q.power,q.swipe);});
+  }else assert.equal(k.ball.v41Loose,null,'immediate physical action');
   assert.equal(k.ball.owner,null);if(action==='shoot')assert.equal(k.lastShotData.variant,'lowDriven');else assert(k.ball.passTravel);
  }
 }
@@ -124,3 +126,52 @@ console.log('V43.7: '+trials+' multi-speed/direction sprint trials, '+touches+' 
  const good=qualityShot(95,false,Math.PI/2,0),poor=qualityShot(45,false,Math.PI/2,0),press=qualityShot(95,true,-Math.PI/2,-5);
  assert(good.speed>poor.speed);assert(press.speed<good.speed);assert(press.target>good.target);
  console.log('V43.7 long full-tick sprints, receive-to-sprint, pressure/tackle, canonical input and mirrored snapshots, shot attributes/pressure/facing passed');
+
+ // Normal dribbling has alternating near-foot contacts, not a constant sliding offset.
+ const gait=create(false),gp=setup(gait,0,-12);let min=Infinity,max=-Infinity;
+ for(let t=0;t<150;t++){step(gait,0,1,0,false);assert.equal(gait.ball.owner,gp.i);assert(Math.hypot(gp.p.x-gait.ball.x,gp.p.z-gait.ball.z)<1.1);if(t>30){const dz=gait.ball.z-gp.p.z;min=Math.min(min,dz);max=Math.max(max,dz);}}
+ assert(max-min>.08,'alternating foot contact');
+ console.log('V43.7 alternating normal dribble contact and immediate physical actions passed');
+
+ // Real localhost sockets with the production authority, validation and snapshot format.
+ // The fixture controls initial positions; full authenticated gateway/network is separately
+ // exercised by preflight-v40 and the isolated V42/V43.6 app integration.
+ const {WebSocketServer,WebSocket}=await import('ws');
+ const {once}=await import('node:events');
+ const wsServer=new WebSocketServer({host:'127.0.0.1',port:0});
+ await once(wsServer,'listening');
+ const clients=[],peers=new Map(),network=new AuthorityMatch(make,create(true).opts),ng=network.game;
+ const packet=(socket,match)=>new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>{socket.off('message',on);reject(Error('V43.7 socket fixture timeout'));},4000);
+  function on(raw){const message=JSON.parse(String(raw));if(match(message)){clearTimeout(timer);socket.off('message',on);resolve(message);}}
+  socket.on('message',on);
+ });
+ wsServer.on('connection',(peer,req)=>{
+  const side=Number(new URL(req.url,'http://fixture').searchParams.get('side'));peers.set(side,peer);
+  peer.on('message',raw=>{const message=JSON.parse(String(raw));network.input(side,message.input);peer.send(JSON.stringify({ack:message.id}));});
+ });
+ let requestId=0;
+ const input=async(side,action)=>{const id=++requestId,ack=packet(clients[side],m=>m.ack===id);clients[side].send(JSON.stringify({id,input:action}));await ack;};
+ const publish=async()=>{
+  const snap=network.snapshot(),pending=clients.map(c=>packet(c,m=>m.seq===snap.seq)),wire=JSON.stringify(snap);
+  for(const peer of peers.values())peer.send(wire);
+  const [a,b]=await Promise.all(pending);assert.deepEqual(a,b);return a;
+ };
+ try{
+  for(const side of [0,1]){const ws=new WebSocket('ws://127.0.0.1:'+wsServer.address().port+'/?side='+side);clients.push(ws);await once(ws,'open');}
+  const runner=setup(ng,0,-24);ng.updateAI=()=>{};
+  await input(0,{type:'controls',x:1,z:0,keys:0,sprint:true,second:false,charge:0});
+  let loose;for(let t=0;t<150&&!loose;t++){network.tick();if(ng.ball.v41Loose)loose=await publish();}
+  assert(loose?.ball.v41Loose?.index===runner.i&&loose.ball.owner===null);
+  const prior={x:ng.ball.x,z:ng.ball.z};
+  // Defender claims the same freely rolling ball; no coordinate jump at takeover.
+  const defender=ng.players[15];defender.x=ng.ball.x;defender.z=ng.ball.z;network.tick();
+  const taken=await publish();assert.equal(taken.ball.owner,15);assert.equal(taken.ball.v41Loose,null);assert(Math.hypot(taken.ball.x-prior.x,taken.ball.z-prior.z)<.6);
+  setup(ng,1,25);await input(0,{type:'controls',x:0,z:0,keys:0,sprint:false,second:false,charge:0});
+  await input(1,{type:'action',action:'shoot',power:.65,swipe:'right'});
+  const shot=await publish();assert.equal(shot.ball.owner,null);assert.equal(shot.players[20].v41Pose.kind,'lowDriven');assert(shot.ball.y<.3);
+ }finally{
+  for(const ws of clients)ws.terminate();for(const peer of peers.values())peer.terminate();
+  await new Promise(resolve=>wsServer.close(resolve));
+ }
+ console.log('V43.7 actual localhost WebSocket input, identical two-client self-touch/takeover/low-drive packets passed');

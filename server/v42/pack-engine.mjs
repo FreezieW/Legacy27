@@ -76,7 +76,7 @@ export function compilePackEngine(players,{now=Date.now(),specs=PACKS}={}){
   }
   const lo=spec.min,hi=spec.rarity==='bronze'?69:spec.rarity==='silver'?74:99,b=bucket(standard,lo,hi);
   if(!b.length)throw Error('Pack unavailable: catalog conflicts');
-  return Array.from({length:spec.count},(_,i)=>({player:choose(b,u),type:i===0?'rare':'common'}));
+  return Array.from({length:spec.count},(_,i)=>({player:choose(b,u),type:spec.seasonReward?i<(spec.rare||0)?'rare':'common':i===0?'rare':'common'}));
  }
  const publicOdds=(statusNow=now)=>({version:'V46.1',totw:totwStatus(statusNow),packs:[...plans.values()].map(({spec,available,issues,rating,types,targets})=>({...spec,available,issues,ratingOdds:rating,types,targets})),
  icon:{groups:ICON_GROUPS,missing:iconPlan.missing,available:iconPlan.missing.length===0},hero:{groups:HERO_GROUPS,missing:heroPlan.missing,available:heroPlan.missing.length===0,general:null,reason:'Keine kompatible bisherige Packwahrscheinlichkeit; Standardpacks enthalten derzeit keine Heroes.'}});

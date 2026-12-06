@@ -97,11 +97,26 @@ export async function testHotfixBrowser({base,seller,buyer,expectedPrice}){
    assert.equal(await page.locator('.v40-social-tabs').count(),0);
    await page.locator('.v40-backdrop:not([hidden]) [data-v40-close]').click();
    await page.locator('[data-page="home"]').first().click();
-   await page.locator('.v36-home-tabs [data-page="club"]').click();await page.locator('[data-page="leaderboards"]').click();await page.locator('.lb-own .lb-self').waitFor();
+   await page.locator('.v36-home-tabs [data-page="club"]').click();await page.waitForFunction(()=>!!window.LegacyCustomization);assert.equal(await page.locator('.c436-pitch .player-card').count(),11);assert.equal(await page.locator('[data-c436-tile]').count(),5);
+   async function clubTile(id){const b=page.locator('[data-c436-tile="'+id+'"]');await b.click();if(await b.count())await b.click();}
+   await clubTile('squad');await page.locator('.builder-screen').waitFor();await page.locator('.builder-controls [data-page="club"]').click();
+   await clubTile('stadium');await page.locator('[data-c436-setkit="midnight"]').waitFor();await page.locator('[data-c436-tab="ultras"]').click();await page.locator('[data-c436-ultra="banner"]').waitFor();assert.equal(await page.locator('[data-c436-event]').count(),14);assert((await page.locator('.c436-ultra-notice').innerText()).includes('V44.0'));
+   await page.locator('[data-c436-tab="celebrations"]').click();assert.equal(await page.locator('[data-c436-celebration]').count(),3);await page.locator('[data-c436-tab="kits"]').click();assert.equal(await page.locator('[data-c436-setkit]').count(),8);await page.locator('.c436-surface header [data-page="club"]').click();
+   await clubTile('playerstats');await page.locator('.c436-stat-row').first().waitFor();await page.locator('[data-c436-sort="goals"]').click();await page.locator('.c436-surface header [data-page="club"]').click();
+   await clubTile('settings');await page.locator('[data-account-logout]').waitFor();await page.locator('#legacy-home-back').click();await page.locator('.v36-home-tabs [data-page="club"]').click();
+   await clubTile('leaderboards');await page.locator('.lb-own .lb-self').waitFor();
    for(const category of ['rivals','champions','value','squad','profit','wins','goals']){await page.locator('[data-lb-category="'+category+'"]').click();await page.locator('.lb-own .lb-self').waitFor();assert(await page.locator('.lb-list .lb-row').count()>=1);}
    await page.locator('[data-lb-scope="friends"]').click();await page.locator('.lb-own .lb-self').waitFor();assert.equal(await page.locator('.lb-list .lb-row').count(),1);
    await page.locator('[data-lb-period="week"]').click();await page.locator('.lb-own .lb-self').waitFor();
    await page.locator('.lb-back').click();await page.locator('#legacy-home-back').click();
+   console.log('V43.6 club hub, actual cards, all five submenus, kits, celebration and ultras UI passed '+viewport.width+'x'+viewport.height);
+   if(viewport.width===1440){
+    await page.locator('.v36-home-tabs [data-page="play"]').click();
+    await page.evaluate(()=>{const orig=window.LegacyMatch.prototype.renderPlayer;window.LegacyMatch.prototype.renderPlayer=function(...args){if(this.players&&this.opts?.visualKits)window.__fixtureVisual={ids:this.opts.visualKits.map(x=>x.name),celebrations:this.opts.visualCelebrations,time:this.seconds};return orig.apply(this,args);};});
+    await page.locator('[data-match="training"]').first().click();await page.locator('#c436-kit-selection').waitFor();assert.equal(await page.locator('[data-c436-model]').count(),2);await page.locator('[data-c436-choose="ivory"]').click();await page.locator('#c436-kit-selection').waitFor({state:'detached',timeout:12000});
+    await page.waitForFunction(()=>window.__fixtureVisual?.time>0,{},{timeout:20000});assert.equal(await page.evaluate(()=>window.__fixtureVisual.ids[0]),'Ivory Classic');
+    page.once('dialog',d=>d.accept());await page.locator('#match-home-v37').click();await page.locator('.v36-home-tabs').waitFor();console.log('V43.6 real Chromium training match auto-start and selected rendered kit passed');
+   }
    console.log('V43.5 all seven leaderboard views, own rank, friends and period selection passed '+viewport.width+'x'+viewport.height);
    console.log('V43.3 competitive menus viewport passed '+viewport.width+'x'+viewport.height);
    await market(page);await action(page,'offline-home');await cards(page,20);
@@ -116,7 +131,7 @@ export async function testHotfixBrowser({base,seller,buyer,expectedPrice}){
    assert((await page.locator('.m42-info').innerText()).includes(Number(expectedPrice).toLocaleString('de-DE')));
    await action(page,'candidates');await cards(page,1);
    await action(page,'home');await action(page,'back');
-   await page.locator('.v36-totw[data-page="news"]').click();await page.locator('[data-news-open="V43.5"]').first().waitFor();await page.locator('[data-news-open="V43.4"]').first().waitFor();await page.locator('[data-news-open="V43.3.1"]').first().waitFor();await page.locator('[data-news-open="V43.3"]').first().waitFor();await page.locator('[data-news-open="V43.2"]').first().waitFor();await page.locator('[data-news-open="V43.1"]').first().waitFor();await page.locator('[data-news-open="V42"]').first().waitFor();
+   await page.locator('.v36-totw[data-page="news"]').click();await page.locator('[data-news-open="V43.6"]').first().waitFor();await page.locator('[data-news-open="V43.5"]').first().waitFor();await page.locator('[data-news-open="V43.4"]').first().waitFor();await page.locator('[data-news-open="V43.3.1"]').first().waitFor();await page.locator('[data-news-open="V43.3"]').first().waitFor();await page.locator('[data-news-open="V43.2"]').first().waitFor();await page.locator('[data-news-open="V43.1"]').first().waitFor();await page.locator('[data-news-open="V42"]').first().waitFor();
    await page.locator('[data-news-open="V43.1"]').first().click();assert((await page.locator('.v37-news-article').innerText()).includes('TRANSFER MARKET & UI HOTFIX'));
    await page.locator('.v37-news-body [data-page="home"]').click();await page.locator('.v36-home-foot [data-page="settings"]').click();await page.locator('[data-account-logout]').waitFor();
    await Promise.all([page.waitForResponse(r=>r.url().endsWith('/api/save')&&r.status()===200,{timeout:15000}),page.locator('[data-setting="volume"]').selectOption('false')]);

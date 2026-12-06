@@ -1,8 +1,9 @@
 // Visual-only adapter applied to the verified original HTML. Never modifies catalog or inventory.
 import {expandCatalog} from '../v451/catalog.mjs';
 import {expandTotwCatalog} from '../v461/totw.mjs';
+import {expandForgottenCatalog} from '../v46/catalog.mjs';
 export function decorateCards(html,{totw=false}={}){
- html=expandCatalog(html);if(totw)html=expandTotwCatalog(html);
+ html=expandCatalog(html);if(totw)html=expandForgottenCatalog(expandTotwCatalog(html));
  const replace=(a,b)=>{if(html.split(a).length!==2)throw Error('V43.4 card anchor mismatch: '+a.slice(0,90));html=html.replace(a,()=>b);};
  replace('</head>','<link rel="stylesheet" href="/v434/cards.css"></head>');
  replace(" px(2,2,24,26,'#09131d',.15); px(3,3,22,23,'#ffffff',.04);","");

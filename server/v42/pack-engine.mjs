@@ -4,7 +4,9 @@ import {PACKS,SCALE,RATING_THRESHOLDS,ICON_GROUPS,HERO_GROUPS,kind,availability}
 const weight=(rating,min)=>Math.pow(.55,rating-min);
 function bucket(players,min,max){
  const by=new Map();for(const p of players)if(p.ovr>=min&&p.ovr<=max){if(!by.has(p.ovr))by.set(p.ovr,[]);by.get(p.ovr).push(p);}
- const entries=[...by].sort((a,b)=>a[0]-b[0]).map(([rating,players])=>({rating,players,weight:weight(rating,min)}));const total=entries.reduce((s,e)=>s+e.weight,0);
+ const entries=[...by].sort((a,b)=>a[0]-b[0]).map(([rating,players])=>({rating,players,weight:weight(rating,min)}));// Preserve descending rating mass AND descending per-player odds even in uneven pools.
+ for(let i=1;i<entries.length;i++){const a=entries[i-1],b=entries[i];b.weight=Math.min(b.weight,a.weight*weight(b.rating,a.rating)*Math.min(1,b.players.length/a.players.length));}
+ const total=entries.reduce((s,e)=>s+e.weight,0);
  return entries.map(e=>({...e,p:e.weight/total}));
 }
 function pick(entries,u){let r=u();for(const e of entries){r-=e.p;if(r<0)return e;}return entries.at(-1);}
@@ -31,18 +33,20 @@ export function compilePackEngine(players,{now=Date.now(),specs=PACKS}={}){
    const reserve=(e,p,k)=>{const i=bandOf(e.rating);if(i<0){issues.push(k+' rating outside gold range');return;}free[i]-=p;events.push({p,entry:e,kind:k,band:i});};
    if(spec.icon){if(iconPlan.missing.length)issues.push('Icon-Ratinggruppen fehlen: '+iconPlan.missing.map(([lo,hi])=>lo+'–'+hi).join(', ')+'.');for(const e of iconPlan.entries)reserve(e,e.p*spec.icon/SCALE,'icon');}
    if(spec.hero){if(heroPlan.missing.length)issues.push('Hero-Ratinggruppen fehlen: '+heroPlan.missing.map(([lo,hi])=>lo+'–'+hi).join(', ')+'.');for(const e of heroPlan.entries)reserve(e,e.p*spec.hero/SCALE,'hero');}
-   if(spec.totw){
-    const t=bucket(totw,75,99);if(!t.length)issues.push('Keine packbare TOTW-Karte im Katalog.');
-    let remaining=spec.totw/SCALE,eligible=t.filter(e=>free[bandOf(e.rating)]>1e-14);
+   // A future promo can reserve an explicit per-pack rate via the same allocator.
+   for(const [special,rate,candidates] of [['totw',spec.totw,totw],['promo',spec.promo||0,pool.filter(p=>kind(p)==='promo')]]){
+    if(!rate)continue;
+    const t=bucket(candidates,75,99);if(!t.length)issues.push('Keine packbare '+special.toUpperCase()+'-Karte im Katalog.');
+    let remaining=rate/SCALE,eligible=t.filter(e=>free[bandOf(e.rating)]>1e-14);
     while(remaining>1e-13&&eligible.length){
      const total=eligible.reduce((s,e)=>s+e.weight,0),byBand=new Map();
      for(const e of eligible){const i=bandOf(e.rating);byBand.set(i,(byBand.get(i)||0)+remaining*e.weight/total);}
      const capped=[...byBand].filter(([i,p])=>p>free[i]+1e-14).map(([i])=>i);
-     if(!capped.length){for(const e of eligible)reserve(e,remaining*e.weight/total,'totw');remaining=0;break;}
-     for(const i of capped){const es=eligible.filter(e=>bandOf(e.rating)===i),w=es.reduce((s,e)=>s+e.weight,0),mass=Math.max(0,free[i]);for(const e of es)reserve(e,mass*e.weight/w,'totw');remaining-=mass;}
+     if(!capped.length){for(const e of eligible)reserve(e,remaining*e.weight/total,special);remaining=0;break;}
+     for(const i of capped){const es=eligible.filter(e=>bandOf(e.rating)===i),w=es.reduce((s,e)=>s+e.weight,0),mass=Math.max(0,free[i]);for(const e of es)reserve(e,mass*e.weight/w,special);remaining-=mass;}
      eligible=eligible.filter(e=>!capped.includes(bandOf(e.rating)));
     }
-    if(remaining>1e-12&&t.length)issues.push('TOTW-Masse passt nicht in Ratinggrenzen.');
+    if(remaining>1e-12&&t.length)issues.push(special.toUpperCase()+'-Masse passt nicht in Ratinggrenzen.');
    }
    for(let i=0;i<bands.length;i++){
     const [lo,hi]=bands[i],b=bucket(standard,lo,hi);
@@ -55,7 +59,7 @@ export function compilePackEngine(players,{now=Date.now(),specs=PACKS}={}){
   }else if(normal.length){
    rows=normal.map(e=>({rating:e.rating,probability:(1-Math.pow(1-normal.filter(x=>x.rating>=e.rating).reduce((s,x)=>s+x.p,0),spec.count))*100}));
   }
-  plans.set(spec.id,{spec,normal,events,low:bucket(standard,75,79),issues,available:issues.length===0,rating:rows,types:{totw:issues.length?null:spec.totw/SCALE*100,icon:issues.length?null:spec.icon/SCALE*100,hero:issues.length?null:(spec.hero||0)/SCALE*100,promo:0},targets:{totw:spec.totw/SCALE*100,icon:spec.icon/SCALE*100,hero:spec.hero??null}});
+  plans.set(spec.id,{spec,normal,events,low:bucket(standard,75,79),issues,available:issues.length===0,rating:rows,types:{totw:issues.length?null:spec.totw/SCALE*100,icon:issues.length?null:spec.icon/SCALE*100,hero:spec.hero&&issues.length?null:(spec.hero||0)/SCALE*100,promo:spec.promo&&issues.length?null:(spec.promo||0)/SCALE*100},targets:{totw:spec.totw/SCALE*100,icon:spec.icon/SCALE*100,hero:spec.hero==null?null:spec.hero/SCALE*100,promo:(spec.promo||0)/SCALE*100}});
  }
  function open(id,u=cryptoUnit){
   const p=plans.get(id);if(!p)throw Error('Invalid economy action');if(!p.available)throw Error('Pack unavailable: catalog conflicts');

@@ -26,7 +26,7 @@ export function kind(p){
 }
 export function availability(p,now=Date.now()){
  const k=kind(p),label=[p?.id,p?.type,p?.rarity,p?.promo,p?.event].map(x=>String(x||'').toLowerCase()).join(' ');
- if(/forgotten[\s_-]*ballers/.test(label))return {channels:['season','objective','sbc'],tradeable:false,active:false};
+ if(/forgotten[\s_-]*ballers/.test(label)){const rule=AVAILABILITY[p?.id];return {channels:['season','objective','sbc'].filter(x=>!rule||rule.channels.includes(x)),tradeable:false,active:!!rule&&rule.released===true&&(!rule.from||now>=Date.parse(rule.from))&&(!rule.until||now<Date.parse(rule.until))};}
  if(p?.rarity==='pro')return {channels:[],tradeable:false,active:false};
  const rule=AVAILABILITY[p?.id]||(k==='standard'||k==='totw'||k==='icon'||k==='hero'?{channels:['pack','market'],tradeable:true}:{channels:[],tradeable:false});
  return {...rule,active:(!rule.from||now>=Date.parse(rule.from))&&(!rule.until||now<Date.parse(rule.until))};

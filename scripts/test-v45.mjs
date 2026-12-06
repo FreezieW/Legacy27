@@ -41,8 +41,9 @@ for(const id of ['gold','premium']){
 }
 for(const [name,groups] of [['icon',ICON_GROUPS],['hero',HERO_GROUPS]]){
  const candidates=fixture.filter(p=>kind(p)===name),a=conditional(candidates,groups),b=conditional([...candidates,mk('extra-same',candidates[0].ovr,name)],groups);
- assert.equal(a.missing.length,0);for(const [lo,hi,pct] of groups){const x=a.entries.filter(e=>e.rating>=lo&&e.rating<=hi),y=b.entries.filter(e=>e.rating>=lo&&e.rating<=hi);assert(Math.abs(x.reduce((s,e)=>s+e.p,0)-pct/100)<1e-12);assert.deepEqual(x.map(e=>e.p),y.map(e=>e.p));for(let i=1;i<x.length;i++)assert(x[i-1].p>x[i].p);}
+ assert.equal(a.missing.length,0);for(const [lo,hi,pct] of groups){const x=a.entries.filter(e=>e.rating>=lo&&e.rating<=hi),y=b.entries.filter(e=>e.rating>=lo&&e.rating<=hi);assert(Math.abs(x.reduce((s,e)=>s+e.p,0)-pct/100)<1e-12);assert(Math.abs(y.reduce((s,e)=>s+e.p,0)-pct/100)<1e-12);for(const entries of [x,y])for(let i=1;i<entries.length;i++){assert(entries[i-1].p>entries[i].p);assert(entries[i-1].p/entries[i-1].players.length>entries[i].p/entries[i].players.length);}}
 }
+const uneven=conditional([...Array.from({length:100},(_,i)=>mk('many'+i,85,'icon')),mk('few',86,'icon')],[[85,86,100]]).entries;assert(uneven[0].p/100>uneven[1].p);
 console.log('V45 mathematical cumulative rating/type/conditional group checks, prices, guarantees, disabled invalid packs, quicksell, match rewards passed');
 if(process.argv.includes('--simulate')){
  let seed=0x9e3779b9;const u=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296;};

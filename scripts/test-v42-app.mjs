@@ -14,13 +14,13 @@ if(deploy&&process.env.V42_ENABLED!=='1'){console.log('V42 app gate not enabled'
 if((!deploy&&process.env.V42_TEST_ISOLATED!=='1')||!process.env.DATABASE_URL)throw Error('Explicit isolated test mode required');
 const schema='legacy_v40_test_'+randomBytes(12).toString('hex'),connectionString=process.env.DATABASE_URL;
 const admin=new pg.Pool({connectionString,max:1,connectionTimeoutMillis:5000,query_timeout:10000});
-let pool,child,readiness,created=false,base;
+let pool,child,readiness,created=false,base,seasonNow=null;
 const secret=randomBytes(32).toString('hex'),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let stage='startup';const timer=setTimeout(()=>{console.error('V42 integration deadline at '+stage);child?.kill('SIGKILL');process.exit(1);},360000);
 const step=s=>{stage=s;console.log('V42 app: '+s);};
 async function start(){
  let port=0,dead=false,buffer='';
- child=spawn(process.execPath,['server/index.mjs'],{env:{...process.env,NODE_ENV:'test',PORT:'0',V40_ENABLED:'1',V40_PREFLIGHT:'0',V42_ENABLED:'1',V40_TEST_SCHEMA:schema,LEGACY_RELEASE_SECRET:secret,LEGACY_RELEASE_CODE:'fixture-only'},stdio:['ignore','pipe','pipe']});
+ child=spawn(process.execPath,['server/index.mjs'],{env:{...process.env,NODE_ENV:'test',PORT:'0',V40_ENABLED:'1',V40_PREFLIGHT:'0',V42_ENABLED:'1',V40_TEST_SCHEMA:schema,V46_TEST_NOW:seasonNow===null?'':String(seasonNow),LEGACY_RELEASE_SECRET:secret,LEGACY_RELEASE_CODE:'fixture-only'},stdio:['ignore','pipe','pipe']});
  child.on('exit',()=>dead=true);child.on('error',()=>dead=true);child.stderr.on('data',d=>{console.error('V42 test child stderr: '+(String(d).match(/\b(?:TypeError|SyntaxError|ReferenceError|RangeError|Error|EADDRINUSE|ERR_[A-Z_]+)\b/)?.[0]||'unknown'));});
  child.stdout.on('data',d=>{buffer+=d;let i;while((i=buffer.indexOf('\n'))>=0){const line=buffer.slice(0,i);buffer=buffer.slice(i+1);try{const e=JSON.parse(line);if(e.event==='server_listening')port=e.port;if(['migration_ready','migration_error','v40_ready','v42_market_ready'].includes(e.event))console.log('V42 child: '+e.event+' '+(e.code||''));}catch{}}});
  const until=Date.now()+25000;
@@ -141,6 +141,7 @@ try{
  const third=await reg('PendingFixture');const {testLeaderboards}=await import('./test-v435-integration.mjs');await testLeaderboards({pool,a,b,c:third,base,original,buyPrice,req,save});
  if(!deploy){const {testV45Rewards}=await import('./test-v45-integration.mjs');await testV45Rewards({pool,original,a,b,third,req});}
  step('V43.6 isolated customization and synchronized kit selection');const {testCustomization}=await import('./test-v436-integration.mjs');await testCustomization({base,a,b,pool,req,stop,start,getBase:()=>base});
+ if(!deploy){const {testSeason46}=await import('./test-v46-integration.mjs');await testSeason46({pool,req,reg,economy,startAt:async now=>{await stop();seasonNow=now;await start();}});}
  console.log('V42 actual HTTP/PostgreSQL app integration passed: migration, save guard, economy, auctions, verified full match, process restart, expiry');
 }finally{
  await stop();await pool?.end();if(created){await admin.query('DROP SCHEMA "'+schema+'" CASCADE');console.log('V42 isolated application test schema removed');}await admin.end();await readiness?.close();clearTimeout(timer);

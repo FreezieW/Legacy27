@@ -44,6 +44,7 @@ export function patchV437UI(html){
  const replace=(a,b)=>{if(!html.includes(a))throw Error('V43.7 UI anchor mismatch: '+a.slice(0,100));html=html.split(a).join(b);};
  replace("swipe=dx<-24?'left':'';","swipe=dx<-24?'left':dx>24?'right':'';");
  replace("(dx<0?'power':'')","(dx<0?'power':'lowDriven')");
+ replace("drag==='chip'?'LUPFER':power<.35?","drag==='chip'?'LUPFER':drag==='lowDriven'?'LOW DRIVEN · FLACHSCHUSS':power<.35?");
  replace('.act-shoot[data-drag="finesse"]{','.act-shoot[data-action="shoot"] .drag-right{position:absolute;right:-13px;top:calc(50% - 5px);width:0;height:0;border-top:5px solid transparent;border-bottom:5px solid transparent;border-left:8px solid #a7e8a1;pointer-events:none;filter:drop-shadow(0 1px 2px #001c29bb)}.act-shoot[data-drag="lowDriven"]{box-shadow:0 0 0 3px #a7e8a1,inset 0 0 20px #a7e8a166}\n.act-shoot[data-drag="finesse"]{');
  replace('<span class="drag-down" aria-hidden="true"></span>','<span class="drag-down" aria-hidden="true"></span><span class="drag-right" aria-hidden="true"></span>');
  return html;

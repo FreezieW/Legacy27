@@ -1,4 +1,14 @@
-# V43.1 – Transfer Market & UI Hotfix (release candidate)
+# V43.1 – Transfer Market & UI Hotfix: LIVE (06.12.2026, 11:38:22 MEZ)
+
+Production: https://legacy27.onrender.com — Render deploy `dep-dcajl2t9el5s739m1og0`, code commit `6904da1926caffe8961aa7cb1087d46822f51c81`, package 43.1.0. Main fast-forwarded without conflicts from `c87a604d7e50f902fdcfcce60ec36a0aed86e6da`. Deployment started 11:35:55 MEZ; Render confirmed live 11:38:22 MEZ. Final CI run https://github.com/FreezieW/Legacy27/actions/runs/47638977765 succeeded, including actual isolated Chromium UI tests at 390x844, 820x1180, 1440x900 and seller transfer list at 1280x800. Verified 20 original cards with nonzero dimensions, original rating/name/position/flag/portrait/stat markup and nation/club metadata, direct offline entry, no filters or manual refresh, countdown-triggered request, online filters/search, candidates, transfer list, news, settings, autosave, reload, logout/relogin. Countdown boundary tested with shortened displayed test deadline; real server cycle remains five minutes and deterministic next-cycle generation/reload stability tested independently. Real physical device and production account acceptance not performed.
+
+Render build npm test passed with 0 audited vulnerabilities; existing original archive SHA256 unchanged. Real PostgreSQL/WebSocket V40 preflight, read-only existing DB compatibility, V42 real HTTP/PostgreSQL app integration including market, save guards, verified full match and restart passed on Render. Isolated schemas removed. Production server_listening 11:38:20 MEZ, databaseConfigured=true, competitiveEnabled=true, releaseLocked=true; market and migration ready 11:38:20, competitive ready 11:38:21. Render configured /health check accepted, live 11:38:22. No independent external HTTP check claimed. Existing free hosting/database unchanged; no schema changes for V43.1, no destructive migration, no gameplay/economy/auction changes, no release code/secret changes. Release remains 07.12.2026 09:35 Europe/Berlin. No V44 work.
+
+The original card width collapse was corrected with scoped responsive CSS. Purchased offline offers remain sold until rotation rather than generating replacements. The account technical bar is not rendered; contextual error recovery, automatic retry, original save/backup/revision handling and account settings logout remain. No administrator role was invented; diagnostic panel not exposed to normal players or other accounts. Browser-local guest route remains separate. Current V43.1 news includes confirmed V40.1, V40.2, V40.2.1, V41, V42 and V43.1; no fictitious standalone V43 entry.
+
+---
+
+# V43.1 – Implementation history
 
 Previous confirmed production release: V42 (06.12.2026 11:06 MEZ). No independently published V43 is documented, so none is invented in the news archive. V43.1 adds confirmed V40.1, V40.2, V40.2.1, V41, V42 and current hotfix entries to the existing original news design.
 
@@ -8,7 +18,7 @@ Offline opens the current 20 server-selected offers directly, without search, fi
 
 Technical save bar no longer constructed. Normal settings include account logout; original flush, cache, revision checks, backup/export and explicit conflict recovery retained. Only meaningful save errors show contextual recovery notices. Unconfirmed actions keep their idempotency keys and retry automatically. No admin diagnosis panel exposed; no admin role invented. Registered-account UI only; browser-local guest route remains separate.
 
-Existing free Render service, PostgreSQL, original archive, gameplay, economy, schema, release gate and countdown unchanged. No V44 work. Release must pass tests and be confirmed live by Render. Browser acceptance uses disposable CI accounts and Chromium at phone/tablet/desktop sizes, not real devices; production startup remains the existing isolated V40/V42 checks. 
+Existing free Render service, PostgreSQL, original archive, gameplay, economy, schema, release gate and countdown unchanged. No V44 work. Release checks subsequently passed; see confirmed live status above. Browser acceptance uses disposable CI accounts and Chromium at phone/tablet/desktop sizes, not real devices; production startup remains the existing isolated V40/V42 checks. 
 
 ---
 

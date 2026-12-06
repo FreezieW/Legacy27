@@ -81,7 +81,7 @@ try{
  await pool.query("UPDATE legacy_v42_match_proofs SET started_at=clock_timestamp()-$2*interval '1 second' WHERE id=$1",[t.id,Math.ceil(trace.ticks/60)+3]);
  const prior=await req(b,'club'),receipt=await req(b,'match-finish',{id:t.id,trace,score:[999,0]});assert.deepEqual(receipt.score,local.score);
  const [x,y]=local.score,expected=(x>y?380:x===y?220:130)+x*65;assert.equal(receipt.coinsAward,expected);assert.equal((await req(b,'club')).state.coins,prior.state.coins+expected);
- assert.deepEqual(await req(b,'match-finish',{id:t.id,trace}),receipt);
+ const repeat=await req(b,'match-finish',{id:t.id,trace});assert.deepEqual({...repeat,serverNow:0},{...receipt,serverNow:0});assert.equal((await req(b,'club')).state.coins,prior.state.coins+expected);
  step('actual app restart, expiry and persistence');
  const c=(await req(a,'inventory')).cards[0];assert(c);const pending=await req(a,'list',{cardId:c.id,start:c.priceLimits.min,buy:Math.min(c.priceLimits.max,c.priceLimits.min+500),hours:1});
  await stop();await pool.query("UPDATE legacy_v42_auctions SET ends_at=clock_timestamp()-interval '1 second' WHERE id=$1",[pending.id]);await start();

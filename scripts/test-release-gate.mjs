@@ -20,8 +20,8 @@ try{
  assert.equal((await fetch(base+'/login',{method:'POST',body:'name=x'})).status,423);
  assert.equal(await (await get('/health')).text(),'GAME');
  const status=await (await get('/release/status')).json();assert.deepEqual(status,{now:time,releaseAt:RELEASE_AT,allowed:false});
- assert.equal((await post('incorrect')).status,401);
- assert.equal((await post(code,{Origin:'https://foreign.example'})).status,403);
+ const wrong=await post('incorrect');assert.equal(wrong.status,401);assert((await wrong.text()).includes('Zugangscode ungültig.'));
+ const rejected=await post(code,{Origin:'https://foreign.example'});assert.equal(rejected.status,403);assert((await rejected.text()).includes('THE GAME FELL.'));assert.equal(rejected.headers.get('set-cookie'),null);
  assert.equal((await get('/?time=2099-01-01',{Cookie:'legacy27-release=forged','X-Client-Time':'9999999999999'})).status,200);
  assert.equal((await (await get('/release/status',{'X-Client-Time':'9999999999999'})).json()).allowed,false);
  const unlocked=await post(code);assert.equal(unlocked.status,303);const setCookie=unlocked.headers.get('set-cookie');assert(setCookie.includes('HttpOnly')&&setCookie.includes('SameSite=Strict')&&!/Max-Age|Expires/i.test(setCookie));const cookie=setCookie.split(';')[0];
@@ -34,6 +34,27 @@ try{
  assert.equal(await (await get('/game',{Cookie:cookie})).text(),'GAME');
  assert.equal((await get('/api/save')).status,423);
  const secureGate=createReleaseGate({clock:()=>time,code,secret,secure:true});assert(!secureGate.authorized({headers:{cookie}}));
+ // Reproduce navigation POST with Origin:null and reverse-proxy Host mismatch.
+ const official='https://legacy27.onrender.com',proxyHost='internal-render:10000';
+ gate=createReleaseGate({clock:()=>time,code,secret,secure:true,publicOrigin:official});
+ const proxyPost=(value,headers={})=>post(value,{Host:proxyHost,...headers});
+ const landing=await get('/');assert.equal(landing.headers.get('referrer-policy'),'same-origin');
+ const nullOrigin=await proxyPost(code,{Origin:'null','Sec-Fetch-Site':'same-origin'});
+ assert.equal(nullOrigin.status,403);assert((await nullOrigin.text()).includes('THE GAME FELL.'));assert.equal(nullOrigin.headers.get('set-cookie'),null);
+ for(const origin of ['https://foreign.example','http://legacy27.onrender.com','https://legacy27.onrender.com.attacker.example','https://internal-render:10000','https://legacy27.onrender.com/']){
+  const denied=await proxyPost(code,{Origin:origin,'X-Forwarded-Host':'legacy27.onrender.com','X-Forwarded-Proto':'https'});
+  assert.equal(denied.status,403);assert.equal(denied.headers.get('set-cookie'),null);
+ }
+ const cross=await proxyPost(code,{Origin:official,'Sec-Fetch-Site':'cross-site'});assert.equal(cross.status,403);
+ assert.equal((await proxyPost(code)).status,403);
+ const bad=await proxyPost('wrong',{Origin:official,'Sec-Fetch-Site':'same-origin'});assert.equal(bad.status,401);assert((await bad.text()).includes('Zugangscode ungültig.'));
+ const ok=await proxyPost(code,{Origin:official,'Sec-Fetch-Site':'same-origin','X-Forwarded-Proto':'http'});assert.equal(ok.status,303);assert.equal(ok.headers.get('location'),'/');
+ const releaseCookie=ok.headers.get('set-cookie');assert(releaseCookie.startsWith('__Host-legacy27-release=')&&releaseCookie.includes('; Secure')&&releaseCookie.includes('HttpOnly')&&releaseCookie.includes('SameSite=Strict'));
+ assert.equal(await (await get('/game',{Cookie:releaseCookie.split(';')[0]})).text(),'GAME');
+ const fallback=await proxyPost(code,{Referer:official+'/'});assert.equal(fallback.status,303);
+ const unsupported=await fetch(base+'/release/unlock',{method:'POST',headers:{Origin:official,'Content-Type':'text/plain'},body:'bad',redirect:'manual'});
+ assert.equal(unsupported.status,415);assert((await unsupported.text()).includes('THE GAME FELL.'));
+ console.log('V40.2.1 proxy and CSRF regression: public origin accepted independently of proxy Host; null, forged and cross-site origins rejected; HTML errors and secure session cookie verified');
  // The actual deadline is fixed; only the injected test clock advances.
  time=RELEASE_AT-1;assert.equal((await get('/api/save')).status,423);
  time=RELEASE_AT;assert.equal(await (await get('/game')).text(),'GAME');assert.equal((await (await get('/release/status')).json()).allowed,true);

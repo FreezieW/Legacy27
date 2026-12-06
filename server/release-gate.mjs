@@ -15,7 +15,7 @@ footer{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;
 @media(max-width:780px){main{gap:28px}.hero{grid-template-columns:1fr;gap:32px}.slogan{border-left:0;padding-left:0}.digits{font-size:clamp(38px,11vw,76px)}h1{font-size:clamp(36px,8.5vw,64px)}.date{margin-top:16px}.edition{font-size:9px}}
 @media(max-height:500px) and (min-width:781px){body{padding:18px 32px}main{padding:18px 0;gap:16px}h1{font-size:38px}.digits{font-size:48px}.date{margin-top:12px}}
 </style></head><body>
-<header><div class="logo">LEGACY <b>27</b></div><div class="edition">THE COMEBACK<br>V40.2</div></header>
+<header><div class="logo">LEGACY <b>27</b></div><div class="edition">THE COMEBACK<br>V40.2.1</div></header>
 <main><div class="eyebrow">THE RETURN IS COMING</div><div class="hero"><section class="clock" aria-label="Countdown bis zur Veröffentlichung" role="timer">
 <div class="unit"><span class="digits" id="days">--</span><small>TAGE</small></div><div class="unit"><span class="digits" id="hours">--</span><small>STUNDEN</small></div><div class="unit"><span class="digits" id="minutes">--</span><small>MINUTEN</small></div><div class="unit"><span class="digits" id="seconds">--</span><small>SEKUNDEN</small></div>
 </section><section class="slogan"><h1>THE GAME FELL.<span>THE LEGACY NEVER DIED.</span></h1><p class="date">THE COMEBACK – DECEMBER 7, 2026</p><p class="zone">09:35 Uhr · Europe/Berlin</p></section></div><div class="rule"></div></main>
@@ -28,7 +28,7 @@ async function sync(){if(pending||done||performance.now()-lastTry<750)return;pen
 render();setInterval(()=>{const t=render();if(t===0||performance.now()-last>=10000)void sync();},250);document.addEventListener('visibilitychange',()=>{if(!document.hidden)void sync();});void sync();
 })();
 </script></body></html>`;
-export function createReleaseGate({clock=Date.now,code='',secret='',secure=true,disabled=false}={}){
+export function createReleaseGate({clock=Date.now,code='',secret='',secure=true,disabled=false,publicOrigin=null}={}){
  const name=secure?'__Host-legacy27-release':'legacy27-release';
  const configured=typeof code==='string'&&code.length>0&&typeof secret==='string'&&/^[a-f0-9]{64}$/i.test(secret);
  const mac=v=>createHmac('sha256',Buffer.from(secret,'hex')).update('legacy27-release-v1:'+v).digest('hex');
@@ -47,20 +47,30 @@ export function createReleaseGate({clock=Date.now,code='',secret='',secure=true,
   const count=attempts.get(ip)||0;if(count>=5||total>=60)return false;attempts.set(ip,count+1);total++;return true;
  }
  function screen(res,status=200,error=''){const html=page.replace('__SERVER_NOW__',String(clock())).replace('__RELEASE_AT__',String(RELEASE_AT)).replace('__ERROR__',error);
-  res.writeHead(status,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"});res.end(html);}
+  res.writeHead(status,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'same-origin','Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"});res.end(html);}
  function json(res,status,data){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));}
  function redirect(res,token){res.writeHead(303,{'Location':'/','Cache-Control':'no-store, private',...(token?{'Set-Cookie':token}:{})});res.end();}
- function originOK(req){if(req.headers['sec-fetch-site']==='cross-site')return false;if(!req.headers.origin)return true;try{const u=new URL(req.headers.origin);return u.host===req.headers.host&&u.protocol===(secure?'https:':'http:');}catch{return false;}}
+ // Production origin is a fixed, trusted external URL, not a client-controlled proxy header.
+ function originOK(req){
+  const site=req.headers['sec-fetch-site'],origin=req.headers.origin;
+  if(site==='cross-site')return false;
+  const expected=publicOrigin||((secure?'https:':'http:')+'//'+req.headers.host);
+  if(origin!==undefined)return typeof origin==='string'&&origin===expected;
+  // Older same-origin browsers may omit Origin. Require corroboration in production.
+  if(!publicOrigin)return true;
+  if(site==='same-origin')return true;
+  try{return typeof req.headers.referer==='string'&&new URL(req.headers.referer).origin===expected;}catch{return false;}
+ }
  async function handle(req,res,path){
   const method=req.method;
   if(method==='GET'&&(path==='/health'||path==='/health/live'))return false;
   if(path==='/release/status'&&method==='GET'){json(res,200,{now:clock(),releaseAt:RELEASE_AT,allowed:authorized(req)});return true;}
   if(path==='/release/unlock'&&method==='POST'){
-   if(!originOK(req)){json(res,403,{error:'Fremde Herkunft'});return true;}
+   if(!originOK(req)){screen(res,403,'Anfrage konnte nicht bestätigt werden. Bitte versuche es erneut oder lade die Website neu.');return true;}
    if(authorized(req)){redirect(res);return true;}
    if(!rate(req)){screen(res,429,'Zu viele Versuche. Bitte später erneut versuchen.');return true;}
-   if(!String(req.headers['content-type']||'').startsWith('application/x-www-form-urlencoded')){json(res,415,{error:'Ungültige Anfrage'});return true;}
-   let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>1024){json(res,413,{error:'Anfrage zu groß'});return true;}chunks.push(chunk);}
+   if(!String(req.headers['content-type']||'').startsWith('application/x-www-form-urlencoded')){screen(res,415,'Ungültige Anfrage. Bitte versuche es erneut.');return true;}
+   let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>1024){screen(res,413,'Eingabe zu lang. Bitte versuche es erneut.');return true;}chunks.push(chunk);}
    const supplied=new URLSearchParams(Buffer.concat(chunks).toString('utf8')).get('code')||'';
    if(clock()>=RELEASE_AT){redirect(res);return true;}
    if(configured&&supplied.length<=64&&equals(code,supplied.trim())){redirect(res,issue());return true;}

@@ -665,9 +665,7 @@ export const forgottenCards=[
 ];
 export function expandForgottenCatalog(source){
  if(source.includes('/* V46_FB_OVERLAY */'))return source;
- const anchor='/* V451_SPECIAL_OVERLAY */const players=';
- if(source.split(anchor).length!==2)throw Error('Missing V45.1 catalog anchor');
- const a=source.indexOf(anchor),b=source.indexOf('].map(makePlayer)',a);
- if(b<0)throw Error('Missing Season catalog anchor');
- return source.slice(0,a)+'/* V46_FB_OVERLAY */'+source.slice(a,b)+',...'+JSON.stringify(forgottenCards).replace(/</g,'\\u003c')+source.slice(b);
+ const marker='const FORMATIONS=';const a=source.indexOf(marker,source.indexOf('/* V461_TOTW_OVERLAY */'));if(a<0)throw Error('Missing Season catalog anchor');
+ const payload=JSON.stringify(forgottenCards).replace(/</g,'\\u003c');
+ return source.slice(0,a)+'/* V46_FB_OVERLAY */players.push(...'+payload+'.map(makePlayer));\n'+source.slice(a);
 }

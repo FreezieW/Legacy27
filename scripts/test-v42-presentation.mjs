@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {repairMatchStart} from '../server/match-start-fix.mjs';
+import {decorateV40,decorateParity} from '../server/v40/presentation.mjs';
+import {gameplayV41Html} from '../server/v41/gameplay.mjs';
+import {decorateV42} from '../server/v42/presentation.mjs';
+const source=readFileSync(new URL('../public/index.html',import.meta.url),'utf8'),html=decorateV42(gameplayV41Html(decorateParity(decorateV40(repairMatchStart(source)))));
+assert(html.includes('/v42/host-client.mjs'));assert(html.includes('v42-market-root'));assert(html.includes('inventoryPage42*40'));assert(html.includes('window.LegacyV42Host'));
+const scripts=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]);
+for(const s of scripts)if(s.includes('function startMatch(mode,forcedClub=null,online=null,marketTicket=null)')||s.includes('const v42Random='))new Function(s);
+console.log('V42 account presentation syntax and original engine/menu adapters passed');

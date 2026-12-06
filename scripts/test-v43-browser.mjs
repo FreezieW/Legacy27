@@ -171,8 +171,8 @@ export async function testHotfixBrowser({base,seller,buyer,expectedPrice}){
    await market(page);await action(page,'offline-home');await cards(page,20);
    await action(page,'home');await action(page,'online-home');await action(page,'filters');assert.equal(await page.locator('[data-filter42]').count(),13);await action(page,'search');await cards(page,1);
    assert((await page.locator('.m42-info').innerText()).includes(Number(expectedPrice).toLocaleString('de-DE')));
-   await action(page,'candidates');await cards(page,1);
-   await action(page,'home');await action(page,'back');
+   await action(page,'candidates');await page.getByRole('heading',{name:'KANDIDATENLISTE',exact:true}).waitFor();await cards(page,1);
+   await action(page,'home');await page.getByRole('heading',{name:'TRANSFERMARKT',exact:true}).waitFor();await action(page,'back');
    await page.locator('.v36-totw[data-page="news"]').click();await page.locator('[data-news-open="V44.0"]').first().waitFor();await page.locator('[data-news-open="V43.9"]').first().waitFor();await page.locator('[data-news-open="V43.8"]').first().waitFor();await page.locator('[data-news-open="V43.7"]').first().waitFor();await page.locator('[data-news-open="V43.6"]').first().waitFor();await page.locator('[data-news-open="V43.5"]').first().waitFor();await page.locator('[data-news-open="V43.4"]').first().waitFor();await page.locator('[data-news-open="V43.3.1"]').first().waitFor();await page.locator('[data-news-open="V43.3"]').first().waitFor();await page.locator('[data-news-open="V43.2"]').first().waitFor();await page.locator('[data-news-open="V43.1"]').first().waitFor();await page.locator('[data-news-open="V42"]').first().waitFor();
    await page.locator('[data-news-open="V43.1"]').first().click();assert((await page.locator('.v37-news-article').innerText()).includes('TRANSFER MARKET & UI HOTFIX'));
    await page.locator('.v37-news-body [data-page="home"]').click();await page.locator('.v36-home-foot [data-page="settings"]').click();await page.locator('[data-account-logout]').waitFor();

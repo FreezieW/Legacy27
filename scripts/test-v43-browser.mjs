@@ -203,8 +203,8 @@ export async function testHotfixBrowser({base,seller,buyer,expectedPrice}){
    await preview.page.locator('#modal-root .v461-detail .player-card').waitFor();
    await preview.context.close();console.log('V46.1 isolated TOTW presentation passed '+viewport.width+'x'+viewport.height);
    const season=await pageFor(buyer,viewport),fixture=freshSeason();fixture.xp=5000;
-   await season.page.route('**/api/v42/season?*',async route=>{await route.fulfill({json:viewSeason(fixture,seasonStart)});});
-   await season.page.locator('.v36-season-chip').click();await season.page.locator('.s46-levels').waitFor();
+   await season.page.route('**/api/v42/season**',async route=>{await route.fulfill({json:viewSeason(fixture,seasonStart)});});
+   await season.page.evaluate(()=>window.__legacyV46.refresh(true));await season.page.locator('.v36-season-chip').click();await season.page.locator('.s46-levels').waitFor();
    assert.equal(await season.page.locator('.s46-level').count(),5);
    await season.page.locator('[data-s46-level="5"]').click();await season.page.locator('.s46-preview [data-card-art="forgotten"]').waitFor();await season.page.locator('[data-s46-model]').waitFor();
    for(let i=0;i<5;i++){await season.page.locator('[data-s46-page="1"]').click();assert.equal(await season.page.locator('.s46-level').count(),5);}

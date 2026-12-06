@@ -5,6 +5,7 @@ import {compileLegacyEconomy,persistEconomyDelta,identifyEarnedPacks} from './ec
 import {initializeInventory,assertEconomySnapshot} from './ownership.mjs';
 import {MAX_EVENTS,MAX_TICKS} from './trace.mjs';
 import {matchReward} from './economy-config.mjs';
+import {seasonAction,seasonView,recordSeasonMatch} from '../v46/store.mjs';
 import {friendlyEligible,noReward} from './friendly-rewards.mjs';
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const fail=m=>{throw Error(m);};
@@ -50,9 +51,11 @@ export class MarketHost extends MarketStore{
   return this.tx(async c=>{await this.lock(c);const row=(await c.query('SELECT state,revision FROM legacy_clubs WHERE user_id=$1 FOR UPDATE',[user])).rows[0];return {state:row.state,revision:Number(row.revision),locked:[...await this.locked(c,user)]};});
  }
  async saveMetadata(c,user,before,requested){return metadataSave(before,requested,await this.locked(c,user),this.catalog);}
+ async seasonView(user){return seasonView(this,user);}
  async economyAction(user,op,action,args={}){
   return this.operation(user,op,['economy',action,args],async c=>{
    const clubs=await this.clubs(c,[user]),before=clubs.get(user),locked=await this.locked(c,user);
+   if(action==='season46-claim'||action==='season46-sbc')return seasonAction(this,c,user,action,args,clubs,before,locked);
    const result=this.economy.command(before,action,args,locked);
    await persistEconomyDelta(c,user,before,result.state,locked);
    clubs.set(user,result.state);await this.persist(c,clubs);
@@ -103,7 +106,8 @@ export class MarketHost extends MarketStore{
    // Original match games increments must not modify a newly listed card.
    for(const card of r.state.cards)if(locked.has(card.id)){const old=before.cards.find(x=>x.id===card.id);Object.assign(card,old);}
    await persistEconomyDelta(c,user,before,r.state,locked);clubs.set(user,r.state);await this.persist(c,clubs);
-   const receipt={score:proof.result.score,reward,coinsAward:r.coinsAward,xpAward:r.xpAward,matchAward:r.matchAward};
+   const [a,b]=proof.result.score,season=await recordSeasonMatch(c,user,{id,mode:row.mode,regular:true,result:a>b?'win':a===b?'draw':'loss',goals:a,against:b,stats:proof.seasonStats?.[0]});
+   const receipt={score:proof.result.score,reward,coinsAward:r.coinsAward,xpAward:r.xpAward,matchAward:r.matchAward,season};
    await c.query("UPDATE legacy_v42_match_proofs SET status='finished',receipt=$2::jsonb WHERE id=$1",[id,JSON.stringify(receipt)]);return receipt;
   });
  }

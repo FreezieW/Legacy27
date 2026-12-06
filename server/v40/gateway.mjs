@@ -38,7 +38,7 @@ export class CompetitiveGateway{
   if(this.clients.get(c.id)!==c)return;c.friends=friends;c.invites=invites;
   this.send(c,{type:'social',friends:friends.map(f=>({...f,live:f.state==='accepted'?this.registry.status(f.id):undefined})),invites,recent});
  }
- async dashboard(c){const data=await this.store.dashboard(c.id);this.send(c,{type:'dashboard',data});return data;}
+ async dashboard(c){const data=await this.store.dashboard(c.id);this.send(c,{type:'dashboard',data,serverNow:this.clock()});return data;}
  receive(c,raw){
   if(this.clients.get(c.id)!==c||this.closed)return;
   let m;try{const s=typeof raw==='string'?raw:String(raw);if(s.length>16384)throw Error('Message too large');m=JSON.parse(s);if(!m||typeof m!=='object'||Array.isArray(m)||typeof m.type!=='string')throw Error('Invalid message');}catch(e){this.fail(c,e);return;}

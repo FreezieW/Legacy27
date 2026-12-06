@@ -5,14 +5,14 @@
  const fmt=v=>Number(v||0).toLocaleString('de-DE');
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  const modeName=m=>({rivals:'Division Rivals',playoffs:'Champions Play-offs',finals:'Champions Finals',friendly:'Online-Freundschaftsspiel',squad:'Squad Battles',training:'Trainingsarena',offlineFriendly:'Offline-Freundschaftsspiel'}[m]||'Match');
- const S={ws:null,connected:false,id:null,name:'',config:null,dash:null,friends:[],invites:[],recent:[],search:[],query:'',tab:'rivals',socialTab:'friends',open:false,queue:false,preparing:false,match:null,notice:'',reconnect:1000,retry:null,claiming:false};
- const root=document.createElement('div');root.id='v40-ui';root.innerHTML=`<button id="v40-connect" aria-label="LEGACY CONNECT"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="7" r="3.2"/><path d="M3 20v-3a7 7 0 0 1 14 0v3M17 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5"/></svg><b id="v40-count">0</b><span id="v40-badge"></span></button><button id="v40-alert" hidden></button><div id="v40-backdrop" hidden><section id="v40-panel" role="dialog" aria-modal="true"><div class="v40-head"><div><small>LEGACY 27 · V40.1</small><h2>THE COMPETITIVE ERA</h2></div><button data-v40-close aria-label="Schließen">×</button></div><nav id="v40-tabs"></nav><div id="v40-message"></div><main id="v40-content"></main></section></div>`;
+ const S={ws:null,connected:false,id:null,name:'',config:null,dash:null,friends:[],invites:[],recent:[],search:[],query:'',tab:'rivals',socialTab:'friends',open:false,queue:false,preparing:false,match:null,notice:'',reconnect:1000,retry:null,claiming:false,serverOffset:null};
+ const root=document.createElement('div');root.id='v40-ui';root.innerHTML=`<button id="v40-connect" aria-label="LEGACY CONNECT"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="7" r="3.2"/><path d="M3 20v-3a7 7 0 0 1 14 0v3M17 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5"/></svg><b id="v40-count">0</b><span id="v40-badge"></span></button><button id="v40-alert" hidden></button><div id="v40-backdrop" hidden><section id="v40-panel" role="dialog" aria-modal="true"><div class="v40-head"><div><small>LEGACY 27 · V43.3</small><h2 id="v433-title">DIVISION RIVALS</h2></div><button data-v40-close aria-label="Schließen">×</button></div><nav id="v40-tabs"></nav><div id="v40-message"></div><main id="v40-content"></main></section></div>`;
  document.body.append(root);
  function send(data){if(!S.connected||S.ws?.readyState!==1){notice('Online-Verbindung wird hergestellt.');return false;}S.ws.send(JSON.stringify(data));return true;}
  function notice(s){S.notice=String(s||'');if($('v40-message'))$('v40-message').textContent=S.notice;}
  function open(tab='rivals',socialTab){
   if(S.match)return;
-  S.tab=tab;if(socialTab)S.socialTab=socialTab;S.open=true;$('v40-backdrop').hidden=false;render();
+  if(!['rivals','champions','connect'].includes(tab)||S.queue||S.preparing||S.claiming)return;S.tab=tab;if(socialTab)S.socialTab=socialTab;S.open=true;$('v40-backdrop').hidden=false;render();
   if(S.connected)send({type:tab==='connect'?'social':'dashboard'});
  }
  function close(){if(S.queue||S.preparing||S.claiming)return;S.open=false;$('v40-backdrop').hidden=true;}
@@ -28,7 +28,7 @@
   const incoming=S.friends.filter(f=>f.state==='pending'&&f.requester!==S.id).length+S.invites.filter(i=>i.recipient===S.id).length;
   $('v40-badge').textContent=incoming?String(incoming):'';
   const invite=S.invites.find(i=>i.recipient===S.id);
-  $('v40-alert').hidden=!invite||!!S.match||!!window.LegacyV40Local?.inMatch();
+  $('v40-alert').hidden=true;$('v40-connect').title=invite?'Spieleinladung von '+invite.sender_name:'LEGACY CONNECT';
   $('v40-alert').textContent=invite?'Spieleinladung von '+invite.sender_name+' – öffnen':'';
   for(const node of root.querySelectorAll('[data-v40-live]')){const f=S.friends.find(x=>x.id===node.dataset.v40Live);node.className='v40-live '+statusClass(f?.live);node.textContent=showStatus(f?.live);}
  }
@@ -43,7 +43,7 @@
  function handle(m){
   switch(m.type){
    case 'hello':S.connected=true;S.reconnect=1000;S.id=m.id;S.name=m.name;S.config=m.config;send({type:'parity'});notice('');if(S.match&&!m.resume){stopMatch();open('rivals');notice('Das vorherige Match ist beendet. Prüfe deinen Fortschritt.');}send({type:'dashboard'});if(S.open)render();break;
-   case 'dashboard':S.dash=m.data;if(S.open&&!S.claiming)render();break;
+   case 'dashboard':if(Number.isFinite(m.serverNow))S.serverOffset=m.serverNow-Date.now();S.dash=m.data;if(S.open&&!S.claiming)render();break;
    case 'social':S.friends=m.friends||[];S.invites=m.invites||[];S.recent=m.recent||[];refreshPresence();if(S.open&&S.tab==='connect')render();break;
    case 'presence':for(const p of m.friends||[]){const f=S.friends.find(x=>x.id===p.id);if(f)f.live=p.live;}refreshPresence();break;
    case 'search':S.search=m.results||[];if(S.open&&S.tab==='connect')render();break;
@@ -57,21 +57,41 @@
  }
  const btn=(label,action,attrs='',cls='')=>`<button class="v40-btn ${cls}" data-v40-action="${action}" ${attrs}>${esc(label)}</button>`;
  const deadline=(time)=>`<span class="v40-countdown" data-deadline="${Number(time)}">—</span>`;
- function grants(){const list=S.dash?.rewards||[];return `<section class="v40-card"><h3>BELOHNUNGEN ABHOLEN</h3>${list.length?list.map(r=>`<div class="v40-row"><span>${esc(modeName(r.kind))} · ${esc(r.period)} · ${fmt(r.coins)} Coins</span>${btn('Abholen','claim',`data-kind="${esc(r.kind)}" data-period="${esc(r.period)}"`)}</div>`).join(''):'<p>Keine ausstehenden Belohnungen.</p>'}</section>`;}
+ function grants(){const list=(S.dash?.rewards||[]).filter(r=>S.tab==='rivals'?r.kind==='rivals':r.kind==='playoffs'||r.kind==='finals');return `<section class="v40-card"><h3>BELOHNUNGEN ABHOLEN</h3>${list.length?list.map(r=>`<div class="v40-row"><span>${esc(modeName(r.kind))} · ${esc(r.period)} · ${fmt(r.coins)} Coins</span>${btn('Abholen','claim',`data-kind="${esc(r.kind)}" data-period="${esc(r.period)}"`)}</div>`).join(''):'<p>Keine ausstehenden Belohnungen.</p>'}</section>`;}
+ function shield(label,division=0,kind='rivals'){
+ const colors=['#212737','#671e2e','#722b35','#7b3b33','#784c29','#5f4531','#4a5667','#35545c','#414c65','#4f4641','#51453c'];
+ const fill=kind==='champions'?'#6c222e':colors[division]||colors[0],rim=division>6&&kind==='rivals'?'#cfbd9d':'#efd18a';
+ return `<svg class="v433-shield" viewBox="0 0 100 116" role="img" aria-label="${esc(label)}"><path d="M50 4 91 19 88 68 Q83 94 50 112 17 94 12 68L9 19Z" fill="#141619" stroke="${rim}" stroke-width="4"/><path d="M50 12 83 25 80 67 Q75 88 50 103 25 88 20 67L17 25Z" fill="${fill}" stroke="${rim}" stroke-width="1.5"/><path d="M23 32 77 32M30 80 70 80" stroke="${rim}" stroke-width="1.4" opacity=".8"/><path d="M50 16 54 23 62 24 56 29 57 34 50 30 43 34 44 29 38 24 46 23Z" fill="${rim}"/><text x="50" y="69" fill="#fff3d3" text-anchor="middle" font-family="Arial Narrow, sans-serif" font-size="${String(label).length>3?19:31}" font-weight="900">${esc(label)}</text><path d="M38 85 50 93 62 85" fill="none" stroke="${rim}" stroke-width="2"/></svg>`;
+}
+ function coinReward(coins,label){
+ return `<div class="v433-reward"><div class="v433-coin-art" aria-hidden="true"><span>27</span><i></i><b>27</b></div><div><small>${esc(label)}</small><strong>${fmt(coins)} <em>COINS</em></strong></div></div>`;
+}
+ function track(nodes,value,max){
+ const pct=clamp(value/Math.max(1,max)*100,0,100);
+ return `<div class="v433-track" style="--progress:${pct}%"><div class="v433-rail"><i></i><b class="v433-current" style="left:${pct}%" aria-label="Aktueller Fortschritt"></b>${nodes.map(x=>`<div class="v433-stop ${x.at<=value?'reached':''}" style="left:${clamp(x.at/Math.max(1,max)*100,0,100)}%"><span>${x.badge||''}</span><small>${esc(x.label)}</small></div>`).join('')}</div></div>`;
+}
  function rivals(){
-  const d=S.dash,c=S.config?.rivals;if(!d||!c)return '<p>Serverfortschritt wird geladen.</p>';
-  const p=d.profile,w=d.week,elite=p.division===0,i=10-p.division,n=elite?0:c.stages[i];
-  const track=elite?`<div class="v40-rating">${fmt(p.rating)} <small>SKILL RATING</small></div>`:`<div class="v40-track">${Array.from({length:n+1},(_,x)=>`<span class="${x<=p.stage?'done':''} ${x% c.checkpointEvery===0?'checkpoint':''} ${x===p.stage?'current':''}">${x===n?'↑':x%c.checkpointEvery===0?'◆':'•'}</span>`).join('')}</div><small>Etappe ${p.stage}/${n} · Checkpoint ${p.checkpoint} · ${p.streak} Siege in Folge</small>`;
-  const rewards=c.weeklyCoins[10-w.bestDivision];
-  return `<section class="v40-hero rivals"><small>RIVALS · WÖCHENTLICHER WETTBEWERB</small><h1>${elite?'ELITE DIVISION':'DIVISION '+p.division}</h1>${track}<div class="v40-hero-footer">${btn('Gegner suchen','queue','data-mode="rivals"','primary')}<span>Champions-Punkte <b>${fmt(p.qualification)} / ${fmt(S.config.champions.entryPoints)}</b></span></div></section><div class="v40-grid"><section class="v40-card"><h3>WOCHENSIEGE</h3><div class="v40-big">${w.wins}<small>/ 7</small></div><div class="v40-progress"><i style="width:${clamp(w.wins/7*100,0,100)}%"></i></div><p>3 Siege: ${fmt(rewards[0])} Coins · 7 Siege: ${fmt(rewards[1])} Coins</p><p>${d.weeklyPreview?'Erreichte Stufe: '+esc(d.weeklyPreview.tier==='upgrade'?'Verbessert':'Basis'):'Noch keine Wochenbelohnung'}</p></section><section class="v40-card"><h3>NÄCHSTER RESET</h3>${deadline(d.period.nextReset)}<p>Donnerstag · Wochenfortschritt</p><p>Checkpoint-Schutz verhindert Rückschritte unter den letzten sicheren Punkt.</p></section></div>${grants()}`;
- }
+ const d=S.dash,c=S.config?.rivals;if(!d||!c)return '<p>Serverfortschritt wird geladen.</p>';
+ const p=d.profile,w=d.week,elite=p.division===0,n=elite?0:c.stages[10-p.division],wins=c.weeklyWins,rewards=c.weeklyCoins[10-w.bestDivision],tier=w.wins>=wins[1]?1:w.wins>=wins[0]?0:-1,target=tier===-1?wins[0]:wins[1],reward=rewards[tier===-1?0:1];
+ const season=window.LegacyV42Host?.season?.();
+ const seasonBlock=season?`<div class="v433-season"><h3>SEASON BETA</h3><small>Vereins-Season · Level ${fmt(season.level)}/20</small><strong>${fmt(season.xp)} XP</strong>${shield('★',4)}<small>Season endet in ${deadline(season.endsAt)}</small></div>`:'<div class="v433-season"><h3>RIVALS-WOCHE</h3><small>Wochenreset in ${deadline(d.period.nextReset)}</small></div>';
+ const nodes=elite?[]:Array.from({length:n+1},(_,x)=>({at:x,label:x===n?'AUFSTIEG':x===0?'START':x%c.checkpointEvery===0?'CHECKPOINT':'',badge:x===0?shield(p.division,p.division):x===n?shield(p.division===1?'ELITE':p.division-1,p.division-1):x%c.checkpointEvery===0?'<i class="v433-check">◆</i>':'<i class="v433-dot"></i>'}));
+ return `<div class="v433-layout rivals"><aside class="v433-left">${btn('PLAY RIVALS','queue','data-mode="rivals"','v433-play')}${shield(elite?'ELITE':p.division,p.division)}${seasonBlock}</aside><section class="v433-stage"><div class="v433-watermark" aria-hidden="true">L27</div><h1>${elite?'ELITE DIVISION':'DIVISION '+p.division} PROGRESS</h1><div class="v433-main">${coinReward(reward,tier===1?'WOCHENBELOHNUNG ERREICHT':tier===0?'NÄCHSTE WOCHENBELOHNUNG':'WOCHENBELOHNUNG')}<div class="v433-stats"><h2>${tier===1?'UPGRADE':tier===0?'BASIS':'DIVISION '+(elite?'ELITE':p.division)}</h2><p>WÖCHENTLICHE BELOHNUNG</p><div class="v433-winrow"><div class="v433-ring" style="--ring:${clamp(w.wins/target*100,0,100)}%"><small>SIEGE</small><b>${w.wins}/${target}</b></div><div><strong>${tier===1?'Maximale Wochenstufe erreicht':'Noch '+Math.max(0,target-w.wins)+' Siege bis zur Belohnung'}</strong><p>Auszahlung in ${deadline(d.period.nextReset)}</p></div></div><small>Basis: ${fmt(rewards[0])} · Upgrade: ${fmt(rewards[1])} Coins</small></div></div><div class="v433-progress-caption"><span>${elite?'SKILL RATING '+fmt(p.rating):'ETAPPE '+p.stage+'/'+n+' · CHECKPOINT '+p.checkpoint}</span><span>${p.streak} SIEGE IN FOLGE${p.streak>=c.streakMultiplierFrom?' · 2× FORTSCHRITT':''}</span></div>${elite?`<div class="v433-elite">${shield('ELITE',0)} <strong>${fmt(p.rating)}</strong><small>SKILL RATING</small></div>`:track(nodes,p.stage,n)}<small class="v433-footnote">${fmt(p.qualification)} / ${fmt(S.config.champions.entryPoints)} Champions-Qualifikationspunkte</small></section></div>${grants()}`;
+}
  function champions(){
-  const d=S.dash,c=S.config?.champions;if(!d||!c)return '<p>Serverfortschritt wird geladen.</p>';
-  const e=d.entry,p=e.playoffs,f=e.finals,qualified=e.entered&&p.finished&&p.points>=c.playoffs.qualificationScore,period=d.period;
-  const next=[...c.finals.ranks].reverse().find(x=>x.points>f.points);
-  const rank=d.rank, canFinal=qualified&&period.finalsOpen&&!f.finished;
-  return `<section class="v40-hero champions"><small>LEGACY CHAMPIONS · WEEKEND LEAGUE</small><h1>${qualified?'FINALS QUALIFIZIERT':e.entered?'CHAMPIONS PLAY-OFFS':'DER WEG ZU DEN FINALS'}</h1><p>${fmt(d.profile.qualification)} / ${fmt(c.entryPoints)} Qualifikationspunkte</p><div class="v40-progress"><i style="width:${clamp(d.profile.qualification/c.entryPoints*100,0,100)}%"></i></div>${!e.entered?btn('Für Play-offs anmelden','enter',d.profile.qualification<c.entryPoints?'disabled':'','primary'):''}<div class="v40-hero-footer"><span>${period.finalsOpen?'FINALS ENDEN IN':'FINALS BEGINNEN IN'} ${deadline(period.finalsOpen?period.finalsEnd:period.finalsStart)}</span></div></section><div class="v40-grid"><section class="v40-card"><h3>PLAY-OFFS</h3><div class="v40-big">${p.points}<small> / ${c.playoffs.qualificationScore} Punkte</small></div><p>${p.wins} S · ${p.losses} N · ${c.playoffs.games-p.games} Spiele übrig</p><p>4 Punkte pro Sieg, 1 pro Niederlage. ${p.finished?(qualified?'Qualifiziert':'Nicht qualifiziert'):'20 Punkte für die Finals.'}</p>${e.entered&&!p.finished?btn('Play-off Gegner suchen','queue','data-mode="playoffs"'):''}${e.entered&&!p.finished&&p.points>=c.playoffs.qualificationScore?btn('Play-offs abschließen','finishPlayoffs'):''}<p>Belohnung: ${c.playoffs.rewardCoins.map(fmt).join(' / ')} Coins</p></section><section class="v40-card"><h3>FINALS</h3><div class="v40-big">${rank?'RANG '+esc(rank.name):'—'}<small> · ${f.points} Punkte</small></div><p>${f.wins} S · ${f.losses} N · ${c.finals.games-f.games} Spiele übrig</p><p>${next?'Nächster Rang '+esc(next.name)+' bei '+next.points+' Punkten':'Höchster Rang erreicht'}</p>${next?`<div class="v40-progress"><i style="width:${clamp(f.points/next.points*100,0,100)}%"></i></div>`:''}${btn('Finals Gegner suchen','queue',`data-mode="finals" ${canFinal?'':'disabled'}`,'primary')}</section></div><section class="v40-card"><h3>RÄNGE UND BELOHNUNGEN</h3><div class="v40-rank-grid">${c.finals.ranks.map(r=>`<div class="${rank?.name===r.name?'selected':''}"><b>RANG ${esc(r.name)}</b><span>${r.points} P · ${fmt(r.coins)} Coins</span></div>`).join('')}</div></section>${grants()}`;
- }
+ const d=S.dash,c=S.config?.champions;if(!d||!c)return '<p>Serverfortschritt wird geladen.</p>';
+ const e=d.entry,p=e.playoffs,f=e.finals,period=d.period,qualified=e.entered&&p.finished&&p.points>=c.playoffs.qualificationScore;
+ const phase=!e.entered?'qualification':qualified?'finals':'playoffs',final=phase==='finals',qual=phase==='qualification',cfg=final?c.finals:c.playoffs;
+ const value=qual?d.profile.qualification:final?f.points:p.points;
+ const nodes=qual?[{at:0,label:'START',badge:shield('Q',0,'champions')},{at:c.entryPoints,label:'PLAY-OFFS',badge:shield('✓',0,'champions')}]:final?[{at:0,label:'START',badge:'<i class="v433-dot"></i>'},...[...c.finals.ranks].reverse().map(r=>({at:r.points,label:r.points+' P',badge:shield(r.name,0,'champions'),coins:r.coins,name:r.name}))]:[{at:0,label:'START',badge:shield('III',0,'champions'),coins:c.playoffs.rewardCoins[0]},{at:12,label:'12 P',badge:shield('II',0,'champions'),coins:c.playoffs.rewardCoins[1]},{at:c.playoffs.qualificationScore,label:c.playoffs.qualificationScore+' P',badge:shield('I',0,'champions'),coins:c.playoffs.rewardCoins[2]}];
+ const next=nodes.find(x=>x.at>value),current=[...nodes].reverse().find(x=>x.at<=value),max=nodes.at(-1).at;
+ const remaining=qual?null:Math.max(0,cfg.games-(final?f.games:p.games));
+ const label=qual?'CHAMPIONS QUALIFICATION':final?'CHAMPIONS FINALS':'CHAMPIONS PLAY-OFFS';
+ const canFinal=qualified&&period.finalsOpen&&!f.finished&&remaining>0;
+ const play=qual?btn('PLAY LEGACY CHAMPIONS','enter',value<c.entryPoints?'disabled':'','v433-play'):btn('PLAY LEGACY CHAMPIONS','queue',`data-mode="${final?'finals':'playoffs'}" ${(final?!canFinal:p.finished||!remaining)?'disabled':''}`,'v433-play');
+ const earned=qual?null:final?d.rank?.coins:current?.coins;
+ return `<div class="v433-layout champions"><aside class="v433-left">${play}${shield(final?d.rank?.name||'—':qual?'Q':p.points>=c.playoffs.qualificationScore?'I':p.points>=12?'II':'III',0,'champions')}<div class="v433-season"><h3>${qual?'QUALIFIKATION':qualified?'FINALS QUALIFIZIERT':p.finished?'NICHT QUALIFIZIERT':'PLAY-OFFS'}</h3>${remaining===null?`<strong>${fmt(value)}/${fmt(c.entryPoints)}</strong><small>Qualifikationspunkte</small>`:`<strong>${remaining}</strong><small>Spiele verbleibend</small>`}<small>${period.finalsOpen?'Wettbewerbsende':'Finals beginnen'} in ${deadline(period.finalsOpen?period.finalsEnd:period.finalsStart)}</small></div></aside><section class="v433-stage"><div class="v433-watermark" aria-hidden="true">L27</div><div class="v433-heading"><h1>${label}</h1><small>${period.finalsOpen?'FINALS ENDEN':'FINALS BEGINNEN'} · ${deadline(period.finalsOpen?period.finalsEnd:period.finalsStart)}</small></div><p class="v433-intro">${qual?'Sammle Qualifikationspunkte in Division Rivals.':final?'Spiele um höhere Ränge und die tatsächlichen Coin-Belohnungen.':'Sammle Punkte für höhere Belohnungen und einen Platz in den Finals.'}</p><div class="v433-main"><div class="v433-champ-score">${shield(final?d.rank?.name||'—':qual?'Q':p.points>=c.playoffs.qualificationScore?'I':p.points>=12?'II':'III',0,'champions')}<div><strong>${fmt(value)}${next?'/'+fmt(next.at):''}</strong><small>${next?fmt(Math.max(0,next.at-value))+' Punkte bis zur nächsten Stufe':'Höchste Stufe erreicht'}</small>${qual?'':`<strong>${remaining}</strong><small>Spiele verbleibend · ${final?f.wins:p.wins} S / ${final?f.losses:p.losses} N</small>`}</div></div>${qual?'<div class="v433-stats"><h2>PLAY-OFFS</h2><p>Teilnahme nach Erreichen der Qualifikationspunkte.</p></div>':coinReward(next?.coins??earned??0,next?'NÄCHSTE BELOHNUNG':'ERREICHTE BELOHNUNG')}</div>${track(nodes,value,max)}<div class="v433-progress-caption"><span>${qual?'QUALIFIKATIONSFORTSCHRITT':final?'RANG '+(d.rank?.name||'—'):'PLAY-OFF-FORTSCHRITT'}</span><span>${earned!==null?'Aktuell '+fmt(earned??0)+' Coins':''}</span></div>${e.entered&&!p.finished&&p.points>=c.playoffs.qualificationScore?btn('Play-offs abschließen','finishPlayoffs'):''}</section></div>${grants()}`;
+}
  function person(f,actions){return `<div class="v40-person"><div class="v40-avatar">${esc(f.name?.slice(0,1).toUpperCase()||'?')}</div><div class="v40-person-text"><b>${esc(f.name)}</b>${f.state==='accepted'?`<small data-v40-live="${esc(f.id)}" class="v40-live ${statusClass(f.live)}">${esc(showStatus(f.live))}</small>`:''}</div><div class="v40-actions">${actions}</div></div>`;}
  function social(){
   const tabs=[['friends','Freunde'],['requests','Anfragen'],['search','Spielersuche'],['invites','Einladungen'],['recent','Kürzlich getroffen']];
@@ -85,13 +105,13 @@
   return `<section class="v40-hero connect"><small>DEIN NETZWERK · LIVE</small><h1>LEGACY CONNECT</h1><p>${S.friends.filter(f=>f.state==='accepted').length} Freunde · ${$('v40-count').textContent} online</p></section><nav class="v40-social-tabs">${tabs.map(([k,label])=>btn(label,'socialTab',`data-tab="${k}"`,S.socialTab===k?'primary':'')).join('')}</nav><section class="v40-card">${content}</section>`;
  }
  function render(){
-  $('v40-tabs').innerHTML=[['rivals','DIVISION RIVALS'],['champions','LEGACY CHAMPIONS'],['connect','LEGACY CONNECT']].map(([k,label])=>btn(label,'tab',`data-tab="${k}"`,S.tab===k?'primary':'')).join('');
+  $('v40-panel').dataset.mode=S.tab;$('v433-title').textContent=S.tab==='rivals'?'DIVISION RIVALS':S.tab==='champions'?'LEGACY CHAMPIONS':'LEGACY CONNECT';$('v40-tabs').hidden=true;$('v40-tabs').replaceChildren();
   if(!S.connected){$('v40-content').innerHTML='<section class="v40-card"><h3>ONLINE-VERBINDUNG</h3><p>Der Server ist noch nicht verbunden. Verbindung wird automatisch wiederhergestellt.</p></section>';notice(S.notice);return;}
   if(S.queue||S.preparing){$('v40-content').innerHTML=`<section class="v40-searching"><div class="v40-spinner"></div><h1>${S.preparing?'SPIELSTAND WIRD GESPEICHERT':'GEGNER WIRD GESUCHT'}</h1><p>Nur echte Spieler – keine künstlichen Gegner.</p>${btn('Suche abbrechen','cancel')}</section>`;}
   else $('v40-content').innerHTML=S.tab==='rivals'?rivals():S.tab==='champions'?champions():social();
   notice(S.notice);updateCountdowns();
  }
- function updateCountdowns(){for(const el of root.querySelectorAll('[data-deadline]')){const left=Math.max(0,Math.floor((Number(el.dataset.deadline)-Date.now())/1000));const d=Math.floor(left/86400),h=Math.floor(left/3600)%24,m=Math.floor(left/60)%60,s=left%60;el.textContent=(d?d+' T ':'')+String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');}}
+ function updateCountdowns(){for(const el of root.querySelectorAll('[data-deadline]')){const left=Math.max(0,Math.floor((Number(el.dataset.deadline)-(Date.now()+(S.serverOffset??0)))/1000));const d=Math.floor(left/86400),h=Math.floor(left/3600)%24,m=Math.floor(left/60)%60,s=left%60;el.textContent=(d?d+' T ':'')+String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');}}
  let preparation=0;
  async function prepare(action){
   if(window.LegacyV40Local?.inMatch())return notice('Beende zuerst dein Offline-Match.');
@@ -103,12 +123,12 @@
  root.addEventListener('input',e=>{if(e.target.id==='v40-search')S.query=e.target.value;});
  root.addEventListener('submit',e=>{if(e.target.id==='v40-search-form'){e.preventDefault();S.query=$('v40-search').value;send({type:'search',name:S.query});}});
  root.addEventListener('click',e=>{
-  if(e.target.closest('#v40-connect'))return open('connect','friends');
-  if(e.target.closest('#v40-alert'))return open('connect','invites');
+  if(e.target.closest('#v40-connect'))return open('connect',S.invites.some(i=>i.recipient===S.id)?'invites':'friends');
+  if(e.target.closest('#v40-alert'))return;
   if(e.target.closest('[data-v40-close]')||e.target.id==='v40-backdrop')return close();
   const b=e.target.closest('[data-v40-action]');if(!b||b.disabled)return;
   const a=b.dataset.v40Action;notice('');
-  if(a==='tab'){if(!S.queue&&!S.preparing&&!S.claiming){S.tab=b.dataset.tab;render();send({type:S.tab==='connect'?'social':'dashboard'});}return;}
+  if(a==='tab')return;
   if(a==='socialTab'){S.socialTab=b.dataset.tab;render();return;}
   if(a==='cancel'){preparation++;S.preparing=false;S.queue=false;send({type:'cancel'});render();return;}
   if(a==='queue'){void prepare(()=>{S.queue=send({type:'queue',mode:b.dataset.mode});render();});return;}
@@ -121,7 +141,7 @@
   }
   if(a==='claim'){void prepare(revision=>{S.claiming=send({type:'claim',kind:b.dataset.kind,period:b.dataset.period,revision});notice('Belohnung wird auf dem Server verbucht …');render();});}
  });
- document.addEventListener('click',e=>{const b=e.target.closest?.('[data-v40-open],[data-match="v40-rivals"],[data-match="v40-champions"],[data-page="online"]');if(!b)return;e.preventDefault();e.stopImmediatePropagation();open(b.dataset.match==='v40-champions'?'champions':b.dataset.v40Open||'rivals');},true);
+ document.addEventListener('click',e=>{const b=e.target.closest?.('[data-match="v40-rivals"],[data-match="v40-champions"]');if(!b)return;e.preventDefault();e.stopImmediatePropagation();open(b.dataset.match==='v40-champions'?'champions':'rivals');},true);
  function resetInputs(){S.match?.replica?.reset();}
  function startMatch(room){
   if(S.match?.room.id===room.id){S.match.room=room;S.match.replica?.connection(true);return;}
@@ -142,6 +162,6 @@
  window.LegacyV40={open,busy:()=>!!S.match||S.queue||S.preparing||S.claiming||S.invites.some(i=>i.sender===S.id)};
  setInterval(()=>{if(S.connected){const activity=window.LegacyV40Local?.activity();if(activity){send({type:'activity',activity:{...activity,mode:activity.mode==='friendly'?'offlineFriendly':activity.mode}});}else send({type:'activity',activity:null});}},3000);
  setInterval(()=>{if(S.match&&!S.match.ended)S.match.replica?.poll();},35);
- setInterval(()=>{updateCountdowns();const prev=S.invites.length;S.invites=S.invites.filter(i=>Date.parse(i.expires_at)>Date.now());if(prev!==S.invites.length){refreshPresence();if(S.open&&S.tab==='connect'&&!S.queue&&!S.preparing)render();}const offline=window.LegacyV40Local?.inMatch();$('v40-connect').hidden=!!S.match||!!offline;if(S.open&&S.dash&&!S.queue&&!S.preparing&&!S.claiming&&Date.now()>=S.dash.period.nextReset){send({type:'dashboard'});S.dash=null;}},1000);
+ setInterval(()=>{updateCountdowns();const prev=S.invites.length;S.invites=S.invites.filter(i=>Date.parse(i.expires_at)>Date.now());if(prev!==S.invites.length){refreshPresence();if(S.open&&S.tab==='connect'&&!S.queue&&!S.preparing)render();}const offline=window.LegacyV40Local?.inMatch();$('v40-connect').hidden=!!S.match||!!offline||S.open||(window.LegacyV42Host?.view?.()&&window.LegacyV42Host.view()!=='home');if(S.open&&S.dash&&!S.queue&&!S.preparing&&!S.claiming&&Date.now()+(S.serverOffset??0)>=Math.min(S.dash.period.nextReset,S.dash.period.finalsOpen?S.dash.period.finalsEnd:S.dash.period.finalsStart)){send({type:'dashboard'});S.dash=null;}},1000);
  connect();
 })();

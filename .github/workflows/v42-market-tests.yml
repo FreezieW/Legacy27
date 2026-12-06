@@ -36,3 +36,4 @@ jobs:
       - run: node scripts/test-v42-rules.mjs
       - run: node scripts/test-v42-integration.mjs
       - run: node scripts/test-v42-routes.mjs
+      - run: node scripts/test-v42-ui.mjs

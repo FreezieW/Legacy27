@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {filtersMarkup,cardsMarkup,createMarketApi} from '../server/v42/client.mjs';
+const catalog=[{id:'p',first:'Test',last:'Player',pos:'ST',nation:'Germany',league:'League',club:'Club'}];
+const online=filtersMarkup('online',{quality:'gold'},catalog),offline=filtersMarkup('offline',{},catalog);
+for(const k of ['name','quality','type','position','nation','league','club','minRating','maxRating','minBid','maxBid','minBuy','maxBuy'])assert(online.includes('data-filter42="'+k+'"'));
+assert(!offline.includes('data-filter42="minBid"'));assert(!offline.includes('data-filter42="maxBid"'));assert(online.includes('value="gold" selected'));
+const strip=cardsMarkup([{player_id:'p',buy_price:100},{player_id:'p',buy_price:200}],1,()=>'<div class="player-card">Original card fixture</div>',()=>catalog[0]);
+assert.equal((strip.match(/role="option"/g)||[]).length,2);assert.equal((strip.match(/aria-selected="true"/g)||[]).length,1);assert(strip.includes('Original card fixture'));
+assert.throws(()=>createMarketApi({}));let flush=0,refresh=0;
+const api=createMarketApi({flush:async()=>flush++,refreshClub:async()=>refresh++,fetcher:async(url,o)=>{if(o.method==='POST'){assert(flush);assert(JSON.parse(o.body).op);assert.equal(o.credentials,'same-origin');}return {ok:true,json:async()=>({rows:[]})};}});
+await api.get('search',{quality:'gold'});assert.equal(flush,0);await api.post('watch',{id:'fixture'});assert.equal(flush,1);assert.equal(refresh,1);
+console.log('V42 UI module tests passed: filters, offline restrictions, card strip, selection and synchronization contract');

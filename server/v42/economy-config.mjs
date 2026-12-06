@@ -11,7 +11,7 @@ export const PACKS=Object.freeze([
 ]);
 export const RATING_THRESHOLDS=Object.freeze([75,80,83,85,87,90]);
 export const ICON_GROUPS=Object.freeze([[85,87,60],[88,89,25],[90,91,10],[92,93,4],[94,99,1]]);
-export const HERO_GROUPS=Object.freeze([[85,86,55],[87,88,30],[89,90,12],[91,99,3]]);
+export const HERO_GROUPS=Object.freeze([[85,85,35],[86,86,30],[87,87,20],[88,88,10],[89,89,5]]);
 export const FRIENDLY_LIMIT=5; 
 export const FRIENDLY_PAIR_LIMIT=1;
 export const AVAILABILITY=Object.freeze({

@@ -24,7 +24,7 @@ export function compilePackEngine(players,{now=Date.now(),specs=PACKS}={}){
  const unique=[...new Map(players.map(p=>[p.id,p])).values()];
  const pool=unique.filter(p=>availability(p,now).active&&availability(p,now).channels.includes('pack'));
  const standard=pool.filter(p=>kind(p)==='standard'),icons=pool.filter(p=>kind(p)==='icon'),heroes=pool.filter(p=>kind(p)==='hero'),totw=pool.filter(p=>kind(p)==='totw');
- const iconPlan=conditional(icons,ICON_GROUPS),heroPlan=conditional(heroes,HERO_GROUPS),plans=new Map();
+ const iconPlan=conditional(icons,ICON_GROUPS),heroPlan=conditional(heroes.filter(p=>p.ovr<=89),HERO_GROUPS),plans=new Map();
  for(const spec of specs){
   const issues=[],normal=bucket(standard,spec.min,spec.max);let rows=[],events=[];
   if(!normal.length)issues.push('Keine Standardkarten in der Qualitätsstufe.');
@@ -77,7 +77,7 @@ export function compilePackEngine(players,{now=Date.now(),specs=PACKS}={}){
   if(!b.length)throw Error('Pack unavailable: catalog conflicts');
   return Array.from({length:spec.count},(_,i)=>({player:choose(b,u),type:i===0?'rare':'common'}));
  }
- const publicOdds=()=>({version:'V45',packs:[...plans.values()].map(({spec,available,issues,rating,types,targets})=>({...spec,available,issues,ratingOdds:rating,types,targets})),
+ const publicOdds=()=>({version:'V45.1',packs:[...plans.values()].map(({spec,available,issues,rating,types,targets})=>({...spec,available,issues,ratingOdds:rating,types,targets})),
  icon:{groups:ICON_GROUPS,missing:iconPlan.missing,available:iconPlan.missing.length===0},hero:{groups:HERO_GROUPS,missing:heroPlan.missing,available:heroPlan.missing.length===0,general:null,reason:'Keine kompatible bisherige Packwahrscheinlichkeit; Standardpacks enthalten derzeit keine Heroes.'}});
  return {plans,open,earned,publicOdds,iconPlan,heroPlan,pool};
 }

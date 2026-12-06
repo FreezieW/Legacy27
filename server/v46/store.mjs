@@ -20,7 +20,7 @@ export async function seasonView(host,user,now=Date.now()){
 function rewardInto(state,reward,catalog){
  if(reward.coins)state.coins+=reward.coins;
  if(reward.player){const p=catalog.byId.get(reward.player);if(!p||!p.id.startsWith('V46FB_'))fail();const id=randomUUID();state.cards.push({id,instanceId:id,playerId:p.id,type:p.type,tradeable:false,games:0,goals:0,assists:0});}
- if(reward.pack){const p=reward.pack;const name=p.standard==='gold'?'GOLD PACK':p.standard==='premium'?'PREMIUM GOLD PACK':p.count===1?p.min+'+ SPIELER':p.count+' '+(p.rare===p.count?'SELTENE ':'')+'GOLDSPIELER-PACK';state.unopened.push({instanceId:randomUUID(),id:'season1-reward',type:p.standard||'season1-reward',name,rarity:'gold',count:p.count,min:p.min,rare:p.rare,seasonReward:true,standardPack:p.standard,tradeable:false});}
+ if(reward.pack){const p=reward.pack;const name=p.standard==='gold'?'GOLD PACK':p.standard==='premium'?'PREMIUM GOLD PACK':p.count===1?p.min+'+ SPIELER':p.count+' '+(p.rare===p.count?'SELTENE ':'')+'GOLDSPIELER-PACK';state.unopened.push({instanceId:randomUUID(),id:'season1-reward',type:p.standard||'season1-reward',name,desc:p.count+' Spieler · untauschbar',rarity:'gold',count:p.count,min:p.min,rare:p.rare,seasonReward:true,standardPack:p.standard,tradeable:false});}
 }
 export async function seasonAction(host,c,user,action,args,clubs,before,locked,now=Date.now()){
  if(now<start)fail();const s=await load(c,user),next=structuredClone(before);let reward=null;

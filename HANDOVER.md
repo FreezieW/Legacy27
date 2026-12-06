@@ -1,3 +1,16 @@
+# Aktueller Produktionsstand — V40 / 06.12.2026
+
+**V40 (The Competitive Era, 40.0.0) ist live.** Dieser Stand ersetzt frühere Staging- und Freigabehinweise weiter unten.
+
+- Live-Commit: `17d27bf94ad9a77b98bd538d94b19c90ab092c34`. Render-Deploy: `dep-dcaajnou01pc73cfoh7g`, Status live seit 01:19:15 MEZ. URL: https://legacy27.onrender.com
+- Render-Logs bestätigen databaseConfigured:true, competitiveEnabled:true, migration_ready und v40_ready (maxMatches:4). /health verlangt DB- und V40-Bereitschaft. Beide bestehenden Ressourcen sind unverändert Free/Frankfurt. DATABASE_URL bleibt intern. V40_ENABLED=1; V40_PREFLIGHT=0 nach bestandenem Preflight. Keine neuen Dienste und keine destruktiven Migrationen.
+- Auf Render zweimal echte isolierte PostgreSQL-/WebSocket-Integrationstests bestanden. Letzter Testdeploy: `dep-dcaaj2flk1mc739jmkdg`; Testabschluss 01:18:08 MEZ, isoliertes Schema anschließend entfernt. Vier temporäre registrierte Konten, API-Save, Cookie-Authentifizierung, Origin/unauth rejection, Freundschaft, Einladung, Live-Präsenz, zwei gleichzeitige Räume, identische Snapshots, Wiederverbindung, gefälschtes Ergebnis abgelehnt, Forfeit und Aufräumen, vollständiges verkürztes Online-Match mit Halbzeit/Abpfiff. PostgreSQL-Transaktionen für Rivals-Aufstieg/Checkpoint, Wochenreset, einmalige Belohnung, Champions-Qualifikation, 10 Play-offs und 20 Finals, Rang II mit 74 Punkten, persistierte Ergebnisse, konkurrierende doppelte Ergebnis-/Reward-Claims. Champions-Ergebnisse im DB-Test sind kontrollierte Fixtures, keine 30 real ausgespielten Matches.
+- Finaler Produktionsbuild: npm test inklusive V39 Blackscreen-Regression, V40 Rules/Authority/Store/Roster-Shootout/Gateway/Presentation und npm audit erfolgreich, 0 bekannte npm-Schwachstellen. ws auf 8.23.1 aktualisiert. Original-SHA-256 unverändert bd8bef011952cdfc348526d386e64a931fefbc6ef48ade444f72706bfdcf4e. Offline-Route exakt dieselbe korrigierte V39-HTML im Integrationstest.
+- Offene Abnahme: interaktiver Browser-/Grafik-/Touchtest auf der öffentlichen Website durch Eigentümer; keine echten Browser- oder Langzeit-Lasttests behaupten. Vier parallele Matches konfiguriert, zwei real gleichzeitig getestet. Alte V39-Inventar-/Coin-Save-API ist weiterhin client-trusted, nicht vollständig manipulationssicher. Keine vollständige Economy-Anti-Cheat-Garantie. Bei Reconnect/Render-Restart können laufende Matches abgebrochen werden; keine doppelte kompetitive Ergebnis-/Reward-Verarbeitung. Browserlokale Vereine unter /offline, keine automatische Kontomigration. Datenbankablauf 04.01.2027, 23:31 MEZ; vor Ablauf Backup/Migration planen. Keine Testkonten oder Fixture-Ergebnisse in öffentlichen Nutzertabellen.
+- Nächste Schritte: Eigentümer testet zwei echte Browserkonten, Offline-Match, visuelle Engine/Steuerung, Friends-Overlay, News und Wiederverbindung. Bei Fehler nur gezielt patchen, Tests und Live-Status erneut überprüfen, HANDOVER aktualisieren. Keine neue Engine oder eigenmächtige Gameplay-/Ökonomieänderung.
+
+---
+
 # LEGACY 27 – HANDOVER
 
 Stand: 5. Dezember 2026 (MEZ). Lies zuerst [README.md](README.md) und [FOUNDATION.md](FOUNDATION.md). Verbindlich sind die dortigen Arbeitsregeln und der aktuelle GitHub-/Render-Stand.

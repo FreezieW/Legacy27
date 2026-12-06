@@ -5,7 +5,7 @@ import {CompetitiveGateway} from './gateway.mjs';
 import {compileOnlineEngine} from './authority.mjs';
 import {originalCatalog} from './roster.mjs';
 
-export function installCompetitive({server,pool,tx,ready,authenticate,sameOrigin,original,log,minutes=2}){
+export function installCompetitive({server,pool,tx,ready,authenticate,sameOrigin,original,log,minutes=2,releaseAllowed=()=>true}){
  const config=JSON.parse(readFileSync(new URL('./config.json',import.meta.url),'utf8'));
  const store=new CompetitiveStore({pool,tx,config}),catalog=originalCatalog(original),make=compileOnlineEngine(original);
  const gateway=new CompetitiveGateway({store,make,catalog,config,log,minutes});
@@ -17,6 +17,7 @@ export function installCompetitive({server,pool,tx,ready,authenticate,sameOrigin
   socket.on('error',()=>socket.destroy());
   void (async()=>{
    if(new URL(req.url,'http://localhost').pathname!=='/v40/ws')return reject(socket,'404 Not Found');
+   if(!releaseAllowed(req))return reject(socket,'423 Locked');
    if(!req.headers.origin)return reject(socket,'403 Forbidden');
    try{sameOrigin(req);}catch{return reject(socket,'403 Forbidden');}
    if(!await initialize())return reject(socket,'503 Service Unavailable');

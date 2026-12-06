@@ -1,3 +1,17 @@
+# V43.1 – Transfer Market & UI Hotfix (release candidate)
+
+Previous confirmed production release: V42 (06.12.2026 11:06 MEZ). No independently published V43 is documented, so none is invented in the news archive. V43.1 adds confirmed V40.1, V40.2, V40.2.1, V41, V42 and current hotfix entries to the existing original news design.
+
+Root cause of missing cards: original .player-card has aspect-ratio and absolutely positioned children but no intrinsic width in the new flex column. Scoped market CSS gives the original component explicit responsive dimensions; original renderer, portraits, rarity skins and attributes are preserved. Nation and club displayed directly below the card. The same renderer serves offline offers, online search, transfer list, candidates and listing inventory.
+
+Offline opens the current 20 server-selected offers directly, without search, filters, manual refresh or pagination. API ignores offline query filters and includes nextRotationAt from the existing PostgreSQL cycle. The countdown uses server time; refresh at boundary, on return to visible tab and on failure with backoff. Reload cannot change the deterministic five-minute offer set; already purchased cards remain marked sold until rotation. Prices, offer generation, purchase rules, online filters and auction mechanisms are unchanged.
+
+Technical save bar no longer constructed. Normal settings include account logout; original flush, cache, revision checks, backup/export and explicit conflict recovery retained. Only meaningful save errors show contextual recovery notices. Unconfirmed actions keep their idempotency keys and retry automatically. No admin diagnosis panel exposed; no admin role invented. Registered-account UI only; browser-local guest route remains separate.
+
+Existing free Render service, PostgreSQL, original archive, gameplay, economy, schema, release gate and countdown unchanged. No V44 work. Release must pass tests and be confirmed live by Render. Browser acceptance uses disposable CI accounts and Chromium at phone/tablet/desktop sizes, not real devices; production startup remains the existing isolated V40/V42 checks. 
+
+---
+
 # V42 – Transfer Market Overhaul: LIVE (06.12.2026, 11:06:10 MEZ)
 
 Production: https://legacy27.onrender.com — Render deploy `dep-dcaj5ut9el5s739kj4bg`, deployed code commit `9630fef1ddadfc6e70e78998ce978d2a0710497f`, package version 42.0.0. Main fast-forwarded from `defd206005b3989686453ad16a945cc3cc821f3d` without conflicts. Final CI run https://github.com/FreezieW/Legacy27/actions/runs/47636256258 successful. Render build npm test successful (0 audited vulnerabilities). Deployment started 11:03:39 MEZ, live 11:06:10 MEZ (151 seconds). Existing free web service and PostgreSQL 16 unchanged.

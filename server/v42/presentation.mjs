@@ -2,6 +2,7 @@ import {PACKS} from './economy-config.mjs';
 import {decorateV436} from '../v436/presentation.mjs';
 import {decorateCards} from '../v434/presentation.mjs';
 import {decorateTotwNews} from '../v461/presentation.mjs';
+import {decorateSeason} from '../v46/presentation.mjs';
 // Account-only adapters; immutable gameplay archive is unchanged.
 export function decorateV42(html){
  const replace=(a,b)=>{if(html.split(a).length!==2)throw Error('V42 presentation anchor mismatch: '+a.slice(0,100));html=html.replace(a,()=>b);};
@@ -67,7 +68,7 @@ export function decorateV42(html){
  replace("if(online)online.result(result);else finishMatch(result,mode);","if(online)online.result(result);else if(marketTicket){matchSummary=result;lastBattleAward=null;matchCoinsAward=0;window.__v45Reward=null;matchXPAward=0;showMatchHub('end');void window.LegacyV42.finishMatch(game,marketTicket,result);}else finishMatch(result,mode);");
  replace("byId('match-mode').textContent=online?online.label:","if(marketTicket)window.LegacyV42.attachTrace(game,marketTicket);byId('match-mode').textContent=online?online.label:");
  replace("function exitMatch(){root.classList.remove","function exitMatch(){window.__legacyV42Random=undefined;root.classList.remove");
- replace("window.LegacyCard=(id,size='tiny')=>{","document.addEventListener('click',e=>{const b=e.target.closest?.('[data-inventory42-page]');if(!b)return;e.preventDefault();e.stopPropagation();inventoryPage42=Math.max(0,inventoryPage42+(b.dataset.inventory42Page==='next'?1:-1));render();});window.LegacyV42Host={card:(id,size)=>cardHTML(pById(id),{size}),player:pById,catalog:()=>DATA.players,season:()=>state.seasonBeta?{level:betaLevel(),xp:state.seasonBeta.xp,endsAt:state.seasonBeta.startedAt+BETA_DURATION}:null,applyState:s=>{state=s;renderHeader();},render:()=>render(),back:()=>changePage('home'),toast,view:()=>view,inMatch:()=>!!game?.running&&!game.ended,finishUI:(g,result,receipt)=>{if(game!==g)return;matchSummary={...result,score:receipt.score};lastBattleAward=receipt.matchAward;matchCoinsAward=receipt.coinsAward;window.__v45Reward=receipt.reward;matchXPAward=receipt.xpAward;showMatchHub('end');}};window.LegacyCard=(id,size='tiny')=>{");
+ replace("window.LegacyCard=(id,size='tiny')=>{","document.addEventListener('click',e=>{const b=e.target.closest?.('[data-inventory42-page]');if(!b)return;e.preventDefault();e.stopPropagation();inventoryPage42=Math.max(0,inventoryPage42+(b.dataset.inventory42Page==='next'?1:-1));render();});window.LegacyV42Host={card:(id,size)=>cardHTML(pById(id),{size}),player:pById,catalog:()=>DATA.players,season:()=>state.seasonBeta?{level:betaLevel(),xp:state.seasonBeta.xp,endsAt:state.seasonBeta.startedAt+BETA_DURATION}:null,applyState:s=>{state=s;renderHeader();},render:()=>render(),back:()=>changePage('home'),toast,view:()=>view,inMatch:()=>!!game?.running&&!game.ended,finishUI:(g,result,receipt)=>{if(game!==g)return;matchSummary={...result,score:receipt.score};lastBattleAward=receipt.matchAward;matchCoinsAward=receipt.coinsAward;window.__v45Reward=receipt.reward;matchXPAward=receipt.season?.xp??0;showMatchHub('end');if(receipt.season?.completed?.length){const el=document.querySelector('.match-hub .mh-content');if(el){const p=document.createElement('p');p.textContent='Objectives: '+receipt.season.completed.join(' · ');el.appendChild(p);}}}};window.LegacyCard=(id,size='tiny')=>{");
  replace('</head>','<link rel="stylesheet" href="/v435/client.css"><script type="module" src="/v435/client.mjs"></script></head>');
  replace('<button type="button" data-page="inventory" class="builder-control-tab">VEREIN / SPIELER</button>','<button type="button" data-page="inventory" class="builder-control-tab">VEREIN / SPIELER</button><button type="button" data-page="leaderboards" class="builder-control-tab lb-tile">★ BESTENLISTEN</button>');
  replace('club:squadPage,inventory:inventoryPage','club:squadPage,leaderboards:()=>\'<div id="v435-root"></div>\',inventory:inventoryPage');
@@ -84,7 +85,7 @@ export function decorateV42(html){
  replace("window.LegacyV42Host={card:",installV45Odds.toString()+"\ninstallV45Odds();window.LegacyV42Host={card:");
  replace('number(matchCoinsAward)} MÜNZEN · + ${matchXPAward} XP','number(matchCoinsAward)} MÜNZEN · + ${matchXPAward} XP${window.__v45Reward?\' · Grund: \'+number(window.__v45Reward.base)+\' · Tore: \'+number(window.__v45Reward.goalBonus)+(window.__v45Reward.reason?\' · \'+escapeHtml(window.__v45Reward.reason):\'\'):\'\'}');
  replace("<div class=\"pack-reveal\">${cardHTML(pById(c.playerId),{size:'small'})}</div>","<div class=\"pack-reveal\">${cardHTML(pById(c.playerId),{size:'small',variant:c.type})}<small>${c.type==='rare'?'SELTEN · ':''}Schnellverkauf ◉ ${number(window.LegacyV42?.quicksell(pById(c.playerId),c)??0)}</small></div>");
- return decorateTotwNews(decorateV436(decorateCards(html,{totw:true})));
+ return decorateSeason(decorateTotwNews(decorateV436(decorateCards(html,{totw:true}))));
 }
 
 

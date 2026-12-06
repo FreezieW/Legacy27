@@ -126,7 +126,7 @@ export class MarketStore{
    const offer=this.offlineOffers(user,cycle).find(x=>x.playerId===id);if(!offer)reject('Unknown offline offer');
    const clubs=await this.clubs(c,[user]),s=clubs.get(user),p=this.player(id),instanceId=randomUUID();
    await c.query('INSERT INTO legacy_v42_offline_purchases(user_id,cycle,player_id,instance_id,price) VALUES($1,$2,$3,$4,$5)',[user,cycle,id,instanceId,offer.buyPrice]);
-   coin(s,-offer.buyPrice);const card={id:instanceId,instanceId,playerId:id,type:p.type||'common',tradeable:true,games:0,goals:0,assists:0};await registerMint(c,user,card);s.cards.push(card);await this.persist(c,clubs);return {instanceId,price:offer.buyPrice};
+   coin(s,-offer.buyPrice);const card={id:instanceId,instanceId,playerId:id,type:p.type||'common',tradeable:true,games:0,goals:0,assists:0};await registerMint(c,user,card);s.cards.push(card);s.activity={...s.activity,marketBuys:Number(s.activity?.marketBuys||0)+1};await this.persist(c,clubs);return {instanceId,price:offer.buyPrice};
   });
  }
 }

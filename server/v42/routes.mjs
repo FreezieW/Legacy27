@@ -1,12 +1,12 @@
 // Market router adapter. Mount only after authoritative economy integration and release-gate checks.
 const idPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const errors=new Set(['Invalid operation','Operation ID reused','Club unavailable','Unknown card','Card unavailable, untradeable, in squad or already listed','Untradeable catalog card','Invalid offer price or duration','Invalid auction','Unknown auction','Auction unavailable','Invalid bid','Insufficient coins or invalid balance','Inventory integrity conflict','Cannot cancel','Cannot hide','Card unavailable','Offer expired','Unknown offline offer','Invalid page','Invalid filter','Invalid user','Listed card locked','Unverified card ownership']);
-async function readJson(req){
- let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>16384)throw Error('Invalid operation');chunks.push(chunk);}
+const errors=new Set(['Invalid operation','Operation ID reused','Club unavailable','Unknown card','Card unavailable, untradeable, in squad or already listed','Untradeable catalog card','Invalid offer price or duration','Invalid auction','Unknown auction','Auction unavailable','Invalid bid','Insufficient coins or invalid balance','Inventory integrity conflict','Cannot cancel','Cannot hide','Card unavailable','Offer expired','Unknown offline offer','Invalid page','Invalid filter','Invalid user','Listed card locked','Unverified card ownership','Invalid economy action','Internal economy action','Invalid match settings','Invalid match trace','Unknown match proof','Match proof expired or abandoned','Match verification busy; retry the saved trace','Match verification timed out; retry saved trace','Invalid match trace length or elapsed time','Match did not complete']);
+async function readJson(req,limit=16384){
+ let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>limit)throw Error('Invalid operation');chunks.push(chunk);}
  try{return JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{throw Error('Invalid operation');}
 }
 export function createMarketRouter({store,authenticate,publicOrigin,log=()=>{}}){
- if(!store||typeof authenticate!=='function'||typeof publicOrigin!=='string')throw Error('Missing market host');
+ if(!store||typeof authenticate!=='function'||!['string','function'].includes(typeof publicOrigin))throw Error('Missing market host');
  const budgets=new Map();
  function rate(user,write){
   const key=user+(write?':w':':r'),now=Date.now();
@@ -20,7 +20,7 @@ export function createMarketRouter({store,authenticate,publicOrigin,log=()=>{}})
   const action=url.pathname.slice('/api/v42/'.length),write=req.method==='POST';
   try{
    if(!write&&req.method!=='GET')return send(res,405,{error:'Method not allowed'});
-   if(write&&(req.headers.origin!==publicOrigin||req.headers['sec-fetch-site']==='cross-site'||!String(req.headers['content-type']||'').startsWith('application/json')))return send(res,403,{error:'Forbidden origin'});
+   if(write&&(req.headers.origin!==(typeof publicOrigin==='function'?publicOrigin(req):publicOrigin)||req.headers['sec-fetch-site']==='cross-site'||!String(req.headers['content-type']||'').startsWith('application/json')))return send(res,403,{error:'Forbidden origin'});
    const user=await authenticate(req);if(!idPattern.test(user||''))return send(res,401,{error:'Login required'});
    if(!rate(user,write))return send(res,429,{error:'Too many requests'});
    let result;
@@ -29,10 +29,11 @@ export function createMarketRouter({store,authenticate,publicOrigin,log=()=>{}})
     if(action==='search')result=await store.search(params,page,sort,user);
     else if(action==='offline')result=await store.offlineSearch(user,params,page,sort);
     else if(action==='inventory')result=await store.inventory(user);
+    else if(action==='club')result=await store.clubView(user);
     else if(action==='candidates'||action==='transfers'){const rows=action==='candidates'?await store.candidates(user,page):await store.transferList(user,page,params.category);result={rows,count:Number(rows[0]?.total||0),page};}
     else return send(res,404,{error:'Not found'});
    }else{
-    const b=await readJson(req);if(!b||typeof b!=='object'||Array.isArray(b)||!idPattern.test(b.op||''))throw Error('Invalid operation');
+    const b=await readJson(req,action==='match-finish'?3*1024*1024:16384);if(!b||typeof b!=='object'||Array.isArray(b)||!idPattern.test(b.op||''))throw Error('Invalid operation');
     if(action==='list')result=await store.list(user,b.op,b.cardId,b.start,b.buy,b.hours);
     else if(action==='bid')result=await store.bid(user,b.op,b.id,b.amount);
     else if(action==='buy')result=await store.buy(user,b.op,b.id);
@@ -41,6 +42,9 @@ export function createMarketRouter({store,authenticate,publicOrigin,log=()=>{}})
     else if(action==='hide')result=await store.hide(user,b.op,b.id);
     else if(action==='offline-buy')result=await store.offlineBuy(user,b.op,b.cycle,b.playerId);
     else if(action==='quicksell')result=await store.quicksell(user,b.op,b.id);
+    else if(action==='economy')result=await store.economyAction(user,b.op,b.action,b.args||{});
+    else if(action==='match-start')result=await store.matchStart(user,b.op,b.mode,b.club);
+    else if(action==='match-finish')result=await store.matchFinish(user,b.id,b.trace);
     else return send(res,404,{error:'Not found'});
    }
    return send(res,200,{...result,serverNow:Date.now()});

@@ -27,7 +27,7 @@ async function post(route,params={}){
   const fingerprint=JSON.stringify([route,params]);
   if(pending&&pending.fingerprint!==fingerprint){
    if(pending.receipt){await refresh();persistPending(null);}
-   else throw Error('Eine vorherige Aktion ist noch nicht bestätigt. Nutze „Aktion erneut prüfen“.');
+   else throw Error('Eine vorherige Aktion wird noch bestätigt. Bitte versuche es später erneut.');
   }
   if(!pending)persistPending({route,params,fingerprint,op:crypto.randomUUID()});
   let result=pending.receipt;
@@ -52,7 +52,7 @@ async function finishProof(game=null,result=null){
   if(game&&result){host.finishUI(game,result,r);if(r.score.join(':')!==result.score.join(':'))host.toast('Servergeprüftes Ergebnis: '+r.score.join(' : '));else host.toast('Matchbelohnung bestätigt.');}
   else host.toast('Ausstehende Matchbelohnung gutgeschrieben.');
   return r;
- }catch(e){host.toast('Matchnachweis gespeichert. Erneut prüfen: '+e.message);return null;}
+ }catch(e){host.toast('Matchbelohnung noch nicht bestätigt. Der Nachweis bleibt gespeichert: '+e.message);return null;}
  finally{working=false;}
 }
 const api={get:async(route,params)=>{await refresh();return read(route,params);},post};
@@ -75,14 +75,19 @@ window.LegacyV42={
   }catch(e){host.toast(e.message||'Matchnachweis nicht verfügbar');}
  }
 };
-function addRecoveryButtons(){
- const bar=document.getElementById('legacy-server-bar');if(!bar||bar.querySelector('[data-v42-recover]'))return;
- const b=document.createElement('button');b.type='button';b.dataset.v42Recover='1';b.textContent='Aktion erneut prüfen';b.className='button-dark';b.addEventListener('click',()=>{if(proof)void finishProof();else if(pending)void retryPending();else void refresh().then(()=>host.toast('Vereinsstand aktuell')).catch(e=>host.toast(e.message));});bar.append(b);
+// Pending operations keep their original idempotency key and retry automatically.
+let retryAfter=0;
+async function recoverPending(){
+ if(working||host.inMatch()||document.hidden||Date.now()<retryAfter||(!pending&&!proof))return;
+ retryAfter=Date.now()+30000;
+ if(proof)await finishProof();else if(pending)await retryPending();
 }
-addRecoveryButtons();document.addEventListener('DOMContentLoaded',addRecoveryButtons,{once:true});mount();
+mount();
 void refresh().catch(e=>host.toast(e.message));
-if(pending)host.toast('Eine Serveraktion wartet auf Bestätigung. Nutze „Aktion erneut prüfen“.');
-if(proof)host.toast('Eine Matchbelohnung wartet auf Bestätigung. Nutze „Aktion erneut prüfen“.');
+if(pending||proof)host.toast('Eine ausstehende Aktion wird automatisch erneut geprüft.');
+addEventListener('online',()=>{retryAfter=0;void recoverPending();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void recoverPending();});
+setInterval(()=>void recoverPending(),15000);
 setInterval(()=>{
  if(document.hidden||working||host.inMatch()||['transfers','communityMarket'].includes(host.view())||['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName))return;
  const before=lastRevision,locks=lastLocks;void refresh().then(d=>{if(before!==null&&(before!==d.revision||locks!==JSON.stringify(d.locked))&&!host.inMatch()&&['club','inventory','shop'].includes(host.view()))host.render();}).catch(()=>{});

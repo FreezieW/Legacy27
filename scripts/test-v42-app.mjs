@@ -26,7 +26,7 @@ async function start(){
  const until=Date.now()+25000;
  while(!port&&Date.now()<until&&!dead)await sleep(50);assert(port&&!dead,'isolated app port');
  base='http://127.0.0.1:'+port;
- while(Date.now()<until&&!dead){try{const r=await fetch(base+'/health',{signal:AbortSignal.timeout(2000)});if(r.ok){const h=await r.json();assert.equal(h.version,'V42');assert.equal(h.database,true);return;}}catch(e){if(e.name==='AssertionError')throw e;}await sleep(100);}
+ while(Date.now()<until&&!dead){try{const r=await fetch(base+'/health',{signal:AbortSignal.timeout(2000)});if(r.ok){const h=await r.json();assert.equal(h.version,'V43.1');assert.equal(h.database,true);return;}}catch(e){if(e.name==='AssertionError')throw e;}await sleep(100);}
  throw Error('V42 app health did not become ready');
 }
 async function stop(){if(!child)return;const p=child;child=null;if(p.exitCode!==null||p.signalCode!==null)return;p.kill('SIGTERM');await Promise.race([once(p,'exit'),sleep(5000)]);if(p.exitCode===null&&p.signalCode===null){p.kill('SIGKILL');await Promise.race([once(p,'exit'),sleep(1000)]);}}
@@ -54,7 +54,7 @@ try{
  const buyer=economy.prepare(null);buyer.coins=20000000;
  await pool.query('UPDATE legacy_clubs SET state=$2::jsonb WHERE user_id=$1',[a.id,JSON.stringify(old)]);
  await pool.query('UPDATE legacy_clubs SET state=$2::jsonb WHERE user_id=$1',[b.id,JSON.stringify(buyer)]);
- step('actual delivered V42 HTML and assets');const page=await fetch(base+'/game',{headers:{Cookie:a.cookie}});assert.equal(page.status,200);const pageHtml=await page.text();assert(pageHtml.includes('LEGACY 27 V42 — ULTIMATE CLUB'));assert(pageHtml.includes('/v42/host-client.mjs'));for(const name of ['client.mjs','host-client.mjs','client.css','trace.mjs','rules.mjs','config.json'])assert.equal((await fetch(base+'/v42/'+name)).status,200);
+ step('actual delivered V42 HTML and assets');const page=await fetch(base+'/game',{headers:{Cookie:a.cookie}});assert.equal(page.status,200);const pageHtml=await page.text();assert(pageHtml.includes('LEGACY 27 V43.1 — ULTIMATE CLUB'));assert(pageHtml.includes('/v42/host-client.mjs'));for(const name of ['client.mjs','host-client.mjs','client.css','trace.mjs','rules.mjs','config.json'])assert.equal((await fetch(base+'/v42/'+name)).status,200);
  step('legacy migration and metadata save protection');
  let av=await req(a,'club'),bv=await req(b,'club');assert.equal(av.state.cards.length,old.cards.length);assert.deepEqual(av.state.squad,old.squad);assert.equal(av.state.coins,old.coins);assert.equal(av.state.cards.find(c=>c.id==='old-high-rated').goals,4);
  assert.equal(new Set([...av.state.cards,...bv.state.cards].map(c=>c.instanceId)).size,av.state.cards.length+bv.state.cards.length);
@@ -63,7 +63,7 @@ try{
  step('server pack rules and shared offline market');
  const beforePack=av.state.coins,packOp=randomUUID(),pack=await req(a,'economy',{action:'pack',args:{packId:'bronze'},op:packOp});assert.equal(pack.draw.cards.length,3);assert.deepEqual((await req(a,'economy',{action:'pack',args:{packId:'bronze'},op:packOp})).draw,pack.draw);
  av=await req(a,'club');assert.equal(av.state.coins,beforePack-250);
- const offline=await req(b,'offline');assert.equal(offline.count,20);const item=offline.rows[0];await req(b,'offline-buy',{cycle:offline.cycle,playerId:item.playerId});await req(b,'offline-buy',{cycle:offline.cycle,playerId:item.playerId},409);
+ const offline=await req(b,'offline');assert.equal(offline.count,20);assert.equal(offline.nextRotationAt,(offline.cycle+1)*300000);const repeated=await req(b,'offline?name=unlikely-no-match&page=9');assert.equal(repeated.count,20);if(repeated.cycle===offline.cycle)assert.deepEqual(repeated.rows,offline.rows);const item=offline.rows[0];await req(b,'offline-buy',{cycle:offline.cycle,playerId:item.playerId});await req(b,'offline-buy',{cycle:offline.cycle,playerId:item.playerId},409);
  step('real HTTP listing, locking, bid and concurrent buy');
  const inv=await req(a,'inventory'),card=inv.cards.find(c=>c.id==='old-high-rated');assert(card);const startPrice=card.priceLimits.min,buyPrice=Math.min(card.priceLimits.max,startPrice+500);
  const listing=await req(a,'list',{cardId:card.id,start:startPrice,buy:buyPrice,hours:1});

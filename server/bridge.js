@@ -13,7 +13,19 @@ if(cached&&typeof cached==='object'){
  else if(cached.pending){pending=cached.pending;revision=cached.revision;current=JSON.stringify(pending);if(revision!==boot.revision){conflict=true;status='Speicherkonflikt – bitte exportieren';}else status='Ausstehende Speicherung';}
 }
 function persist(){try{if(pending||inflight)set.call(localStorage,cacheKey,JSON.stringify({revision,pending,inflight}));else remove.call(localStorage,cacheKey);cacheFailed=false;}catch{cacheFailed=true;}paint();}
-function paint(){const el=document.getElementById('legacy-server-status');if(el)el.textContent=status+(cacheFailed?' · lokaler Puffer voll':'');}
+function paint(){
+ if(!document.body)return;
+ const existing=document.getElementById('legacy-save-notice');
+ const problem=conflict||cacheFailed||status.startsWith('Server offline');
+ if(!problem){existing?.remove();return;}
+ const message=conflict?'Dein Spielstand konnte nicht synchronisiert werden. Deine lokalen Änderungen werden gesichert.':cacheFailed?'Deine Änderungen konnten noch nicht lokal gesichert werden. Bitte lasse das Spiel geöffnet.':'Verbindung unterbrochen. Deine Änderungen werden erneut gespeichert.';
+ const notice=existing||document.createElement('aside');notice.id='legacy-save-notice';notice.setAttribute('role','status');
+ Object.assign(notice.style,{position:'fixed',bottom:'12px',left:'12px',zIndex:'90',maxWidth:'min(440px,calc(100vw - 24px))',padding:'12px',border:'1px solid #53697a',borderRadius:'6px',background:'#102532',color:'#f4f9fb',font:'14px system-ui',boxSizing:'border-box'});
+ if(notice.dataset.message!==message){notice.dataset.message=message;notice.textContent=message;
+  if(conflict&&boot.market){const b=document.createElement('button');b.type='button';b.className='button-dark';b.textContent='Spielstand wiederherstellen';b.style.marginTop='8px';b.addEventListener('click',()=>void recoverServerState());notice.append(document.createElement('br'),b);}
+ }
+ if(!existing)document.body.append(notice);
+}
 function schedule(ms=delay){if(timer!==null||busy||conflict||stopping)return;timer=setTimeout(()=>{timer=null;void flush();},ms);}
 async function flush(){
  if(busy||conflict||stopping||(!pending&&!inflight))return false;
@@ -72,11 +84,7 @@ async function logout(){
 addEventListener('online',()=>{delay=750;schedule(0);});
 addEventListener('beforeunload',event=>{if(pending||inflight){event.preventDefault();event.returnValue='';}});
 addEventListener('DOMContentLoaded',()=>{
- const bar=document.createElement('div');bar.id='legacy-server-bar';Object.assign(bar.style,{position:'fixed',bottom:'8px',right:'8px',zIndex:'35',display:'flex',gap:'8px',alignItems:'center',padding:'8px',background:'#071723ed',border:'1px solid #456479',color:'#f4f9fb',font:'12px system-ui',maxWidth:'95vw',flexWrap:'wrap'});
- const statusEl=document.createElement('span');statusEl.id='legacy-server-status';bar.append(statusEl);
- for(const [label,action] of [['Speichern',()=>{if(timer!==null){clearTimeout(timer);timer=null;}void flush();}],['Export',exportState],...(boot.market?[['Konflikt lösen',()=>void recoverServerState()]]:[]),['Abmelden',()=>void logout()]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.className='button-dark';b.style.padding='5px 8px';b.style.fontSize='12px';b.addEventListener('click',action);bar.append(b);}
- document.body.append(bar);paint();
- const match=document.getElementById('match-root');const update=()=>{bar.style.display=match&&!match.classList.contains('hidden')?'none':'flex';};if(match)new MutationObserver(update).observe(match,{attributes:true,attributeFilter:['class']});update();
- if(pending||inflight)schedule(0);
+ document.addEventListener('click',event=>{const b=event.target.closest?.('[data-account-logout]');if(!b)return;event.preventDefault();event.stopPropagation();void logout();});
+ paint();if(pending||inflight)schedule(0);
 });
 })();

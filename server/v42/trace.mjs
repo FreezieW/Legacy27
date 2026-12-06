@@ -24,6 +24,7 @@ export function attachTraceRecorder(game){
  const push=e=>{if(events.length>=MAX_EVENTS){broken=true;return;}events.push(e);};
  const tick=game.tick.bind(game),action=game.action.bind(game),half=game.continueHalf.bind(game),skip=game.skipGoalReplay.bind(game);
  game.tick=dt=>{
+  if(game.ended)return tick(dt);
   if(Math.abs(dt-1/60)>1e-10||++ticks>MAX_TICKS)broken=true;
   const c=controlsOf(game),last=events.at(-1);
   if(last?.[0]==='t'&&JSON.stringify(last[2])===JSON.stringify(c))last[1]++;else push(['t',1,c]);
@@ -35,5 +36,5 @@ export function attachTraceRecorder(game){
  };
  game.continueHalf=()=>{if(!inside&&game.onHalf&&!game.ended)push(['h']);return half();};
  game.skipGoalReplay=()=>{if(!inside&&game.goalFlow?.phase==='replay')push(['r']);return skip();};
- return {substitution:(slot,id)=>push(['s',slot,id]),finish:()=>{if(broken||!game.ended)throw Error('Incomplete or oversized match trace');return {events,ticks};}};
+ return {substitution:(slot,id)=>push(['s',slot,id]),finish:()=>{if(broken||!game.ended)throw Error('Incomplete or oversized match trace');return {events:structuredClone(events),ticks};}};
 }

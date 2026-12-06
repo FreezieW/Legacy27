@@ -20,7 +20,7 @@ export function compileReplayEngine(original){
 }
 export function verifyTrace(make,opts,seed,trace,bench=new Map(),elapsedMs=Infinity){
  if(!trace||!Array.isArray(trace.events)||trace.events.length>MAX_EVENTS||!Number.isInteger(trace.ticks)||trace.ticks<1||trace.ticks>MAX_TICKS||trace.ticks*1000/60>elapsedMs+2000)throw Error('Invalid match trace length or elapsed time');
- let game,result=null,ticks=0,subs=0;const used=new Set(),scorers=[];
+ let game,result=null,ticks=0,subs=0,halfExtra=0;const used=new Set(),scorers=[];
  game=make(opts,seed,{onFoul:()=>resetControls(game),onHalf:()=>resetControls(game),onEnd:r=>{resetControls(game);result=r;},onGoal:(team,score,scorer)=>{if(team===0&&scorer>=0&&scorer<11)scorers.push(game.players[scorer].info.id);}});
  game.paused=false;
  for(const e of trace.events){
@@ -28,8 +28,8 @@ export function verifyTrace(make,opts,seed,trace,bench=new Map(),elapsedMs=Infin
   if(e[0]==='t'){
    if(e.length!==3||!Number.isInteger(e[1])||e[1]<1||ticks+e[1]>trace.ticks)throw Error('Invalid tick batch');
    for(let i=0;i<e[1];i++){
-    if(game.ended||game.onHalf)throw Error('Unexpected paused or finished simulation');
-    applyControls(game,e[2]);game.paused=false;game.tick(1/60);ticks++;
+    if(game.ended||game.onHalf&&++halfExtra>4)throw Error('Unexpected paused or finished simulation');
+    applyControls(game,e[2]);if(!game.onHalf)game.paused=false;game.tick(1/60);ticks++;
    }
   }else if(e[0]==='a'){
    if(e.length!==5||game.onHalf)throw Error('Invalid action phase');assertAction(e[1],e[2],e[3]);applyControls(game,e[4]);game.paused=false;game.action(e[1],e[2],e[3]);

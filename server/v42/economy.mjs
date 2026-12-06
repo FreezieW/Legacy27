@@ -31,7 +31,7 @@ export function compileLegacyEconomy(source){
   'const pById=id=>DATA.byId.get(id)||null,cardById=id=>state.cards.find(c=>c.id===id),pForCard=id=>pById(cardById(id)?.playerId),squadPlayers=()=>state.squad.map(pForCard).filter(Boolean),makeOwned=(p,type=p.type||"common")=>mint(p,type);',
   ...chunks,
   'const invalid=()=>{throw Error("Invalid economy action")};',
-  'if(action==="prepare")return {state};',
+  'if(action==="prepare"){if(!state.settings.cameraUpdate3){if(Number(state.settings.zoom)<=1.85)state.settings.zoom=2.05;state.settings.cameraUpdate3=true;}return {state};}',
   'if(action==="pack"){const earned=args.earnedIndex;if(earned===null||earned===undefined){const spec=packs.find(p=>p.id===args.packId);if(!spec)invalid();openPack(spec);}else{if(!Number.isSafeInteger(earned)||earned<0||earned>=state.unopened.length)invalid();const p=state.unopened[earned];if(!p||!Number.isInteger(p.count)||p.count<1||p.count>3||!Number.isInteger(p.min)||p.min<60||p.min>99)invalid();openPack({...p,id:p.type,rarity:p.rarity||"gold"},earned);}}',
   'else if(action==="objective"){if(typeof args.id!=="string")invalid();claim(args.id);}',
   'else if(action==="season-goal"){if(typeof args.id!=="string")invalid();seasonClaimGoal(args.id);}',

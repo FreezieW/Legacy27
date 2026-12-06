@@ -2,6 +2,7 @@
 'use strict';
 const boot=window.__legacyBoot;delete window.__legacyBoot;
 if(!boot)return;
+if(boot.market){window.__legacyV42Enabled=true;window.__legacyV42User=boot.id;window.__legacyV42Locked=new Set(boot.locked||[]);}
 const KEY='legacy27-save-v1',cacheKey='legacy27-pending-v39:'+boot.id;
 const get=Storage.prototype.getItem,set=Storage.prototype.setItem,remove=Storage.prototype.removeItem;
 let revision=boot.revision,current=boot.state===null?null:JSON.stringify(boot.state),pending=null,inflight=null,conflict=false,busy=false,timer=null,delay=750,cacheFailed=false,status='Server-Spielstand geladen',stopping=false,logoutPending=false;
@@ -27,7 +28,7 @@ async function flush(){
   if(!res.ok)throw new Error('Temporary server error');
   const data=await res.json();
   if(!Number.isSafeInteger(data.revision)||data.revision!==inflight.revision+1||data.revision<boot.revision){conflict=true;status='Speicherkonflikt – bitte exportieren';return false;}
-  revision=data.revision;inflight=null;delay=750;status=pending?'Weitere Änderungen ausstehend':'Auf Server gespeichert';return true;
+  revision=data.revision;inflight=null;delay=750;if(boot.market&&data.state&&!pending){current=JSON.stringify(data.state);window.LegacyV42Host?.applyState(data.state);}status=pending?'Weitere Änderungen ausstehend':'Auf Server gespeichert';return true;
  }catch{status='Server offline – Speicherung ausstehend';delay=Math.min(delay*2,30000);return false;}
  finally{busy=false;persist();if(!conflict&&(pending||inflight))schedule(delay);}
 }
@@ -35,6 +36,15 @@ Storage.prototype.getItem=function(key){if(this===localStorage&&String(key)===KE
 Storage.prototype.setItem=function(key,value){if(this!==localStorage||String(key)!==KEY)return set.call(this,key,value);const str=String(value);if(str===current)return;const next=JSON.parse(str);current=str;pending=next;status='Änderungen ausstehend';persist();schedule();};
 // V40 can claim a server grant only after flushing pending V39 state.
 window.__legacyV40Flush=async()=>{if(timer!==null){clearTimeout(timer);timer=null;}while(busy)await new Promise(r=>setTimeout(r,50));for(let i=0;i<8&&(pending||inflight)&&!conflict;i++){if(timer!==null){clearTimeout(timer);timer=null;}if(!await flush())break;}if(conflict||pending||inflight)throw Error('Spielstand ist noch nicht sicher gespeichert.');return revision;};
+// Market commands own their inventory and balance changes; never send a stale snapshot over a server transaction.
+window.__legacyV42Refresh=async()=>{
+ if(!boot.market)throw Error('Market account required');
+ await window.__legacyV40Flush();
+ const r=await fetch('/api/v42/club',{credentials:'same-origin',signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('Vereinsdaten nicht erreichbar');const d=await r.json();
+ if(!Number.isSafeInteger(d.revision)||d.revision<revision||!d.state||!Array.isArray(d.locked))throw Error('Ungültiger Vereinsstand');
+ if(busy||pending||inflight||conflict)throw Error('Neue lokale Änderungen bitte zuerst speichern.');
+ revision=d.revision;current=JSON.stringify(d.state);window.__legacyV42Locked=new Set(d.locked);status='Auf Server gespeichert';persist();window.LegacyV42Host?.applyState(d.state);return d;
+};
 function exportState(){if(!current)return;const url=URL.createObjectURL(new Blob([current],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='LEGACY27-V39-Spielstand.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 async function logout(){
  if(logoutPending)return;logoutPending=true;

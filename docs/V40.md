@@ -1,3 +1,15 @@
+# V40.1 – Gameplay Parity / 06.12.2026
+
+Release candidate `a0bb4278cd4d30b6a72e1f395d244a2accb604d8`, main and v40-1-gameplay-parity. Render deploy `dep-dcab17rm8hqs73ar9lcg` started 01:47 MEZ. Last confirmed status: update_in_progress; V40 `17d27bf94ad9a77b98bd538d94b19c90ab092c34` remains last confirmed live. Do not mark V40.1 live until Render confirms ready.
+
+- Removed separate match markup, controls, touch/key handlers and match CSS. Authenticated HTML now uses guarded decorateParity patch of original startMatch; same match-root, game-canvas, minimap, renderer, original input handlers and HUD. Original archive and /offline response unchanged. Original player metadata enriched from local catalog, server roster/chemistry authoritative.
+- parity.js is a network-only adapter; original game instance renders server snapshots, own team is blue for both perspectives, away coordinates/indices and inputs transformed. Original touch sensitivity, charging, keyboard movement, second defender, pass/shoot/skill swipes forwarded; original tick is disabled only for network replicas. No physics constants, competition settings, reward logic or schema changed. Per-side auto-switch preserved. Intro ready handshake with 15-second maximum; replay skipping requires both players. Online pause menu is local, server clock continues; full pause-menu highlights and substitutions remain unsupported online. Online fixed match duration/difficulty unchanged from V40.
+- Headless parity tests (actual original HUD/handler byte equality, actual button and swipe functions, original movement and action comparison with fixed RNG, replica event de-duplication, input forwarding and perspective, decorated inline JS syntax) passed in JS runtime and Render full Node build. V39 SHA and Blackscreen regression passed; all V40 suites and audit (0 vulnerabilities) passed.
+- Real isolated integration preflight reached the PostgreSQL progression stage at 01:48:15 MEZ after real account registration, authenticated assets, social, invites, new controls/intro handshake, reconnect, concurrent WebSocket matches and shortened match through normal final whistle. Final PostgreSQL checks and test-schema removal are NOT yet confirmed in logs. The gate must finish before release. V40_PREFLIGHT=1 on this candidate; do not bypass the gate. External SQL connector blocked by private database allowlist (correct, do not change). Check Render deploy/logs for completion or failure. After successful live verification set V40_PREFLIGHT=0 for subsequent normal startups, retaining V40_ENABLED=1.
+- No user data modified by fixture tests (isolated random schema). No new hosting or paid plan. No interactive browser/GPU or touch-device test; owner to compare all four modes visually after live. Free DB expiry unchanged.
+
+---
+
 # Aktueller Produktionsstand — V40 / 06.12.2026
 
 **V40 (The Competitive Era, 40.0.0) ist live.** Dieser Stand ersetzt frühere Staging- und Freigabehinweise weiter unten.

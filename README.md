@@ -1,3 +1,21 @@
+# Live-Stand V40.2 – The Comeback Countdown / 06.12.2026
+
+**V40.2 live seit 02:06:48 MEZ.** Render-Deploy `dep-dcab9m5hsj3c7389v800`, Commit `87a426e569ecfb139a75fb8443dfd119f20049dc`, https://legacy27.onrender.com. Dieser Stand ersetzt vorherige Staging-Hinweise. V40.1 Einzel-Deploy `dep-dcab17rm8hqs73ar9lcg` endete nach Timeout; der neue V40.2-Kandidat enthält V40.1 unverändert und hat dessen vollständigen realen PostgreSQL-/WebSocket-Preflight bestanden, einschließlich Progression und isolierter Schema-Bereinigung. Keine Tests übersprungen; keine zusätzlichen Hosting-Ressourcen.
+
+## Release-Sperre
+- Verbindlicher Termin: 07.12.2026 09:35 Europe/Berlin = 2026-12-07T08:35:00Z (fest in server/release-gate.mjs). Serverzeit entscheidet, kein manueller Release und kein Deployment am Montag notwendig. Der Browser verwendet monotone Zeit und synchronisiert mit /release/status, danach automatische Weiterleitung. Nach dem Termin ist die Sperre unabhängig vom Neustart dauerhaft inaktiv.
+- Geheimcode und eigener 256-Bit-Signaturschlüssel ausschließlich in bestehenden Render-Umgebungsvariablen LEGACY_RELEASE_CODE und LEGACY_RELEASE_SECRET. Niemals Werte in Quellcode, Logs, Screenshots oder Dokumentation aufnehmen. Signiertes HttpOnly/SameSite=Strict/Secure Sitzungs-Cookie ohne Max-Age; unabhängig vom Account-Cookie. Rate limits 5/client/minute und 60 global/minute; kurzer vorgegebener Code ist kein Hochsicherheits-Passwort. Bestehende Konten-Authentifizierung bleibt unverändert.
+- Alle Spielseiten, /offline, Account-Routen, Save-API, Bridge und Assets gesperrt; WebSocket-Upgrade prüft ebenfalls die Freigabe. Nur Health/Status/Freischaltung öffentlich. Schon lokal gespeicherter oder heruntergeladener Offline-Code lässt sich nicht rückwirkend sperren.
+- Serverstart-Log bestätigt releaseLocked:true, releaseBypassConfigured:true, databaseConfigured:true, competitiveEnabled:true, migration_ready, v40_ready. Live-Status durch Render bestätigt. V40_PREFLIGHT=0 für den nächsten Deploy gespeichert (kein weiteres Deployment ausgelöst), da vollständiger Preflight bereits bestanden. Kein Preis-/Planwechsel.
+
+## Tests und Grenzen
+- Render npm test: sämtliche V39/V40/V40.1-Suites und neuer echter HTTP-Release-Test mit zufälligem Testcode, echter HMAC, falschem/richtigem Code, Cookie-Reload/Restart, Zugriffsschutz, Gerätezeit-Manipulation, Rate-Limits, simuliertem Ablauf und unverändertem UTC-Termin bestanden. Audit 0 bekannte Schwachstellen. Original-SHA-256 unverändert.
+- Tatsächlich ausgeführter isolierter V40.1/V40.2 PostgreSQL-/WebSocket-Preflight bestanden: vier Testkonten, zwei parallele Spiele, vollständiges verkürztes Match, Reconnect, soziale Funktionen, Checkpoints, Claims, Champions; isoliertes Schema entfernt. Keine Produktionskonten für Tests verwendet.
+- Lokale Kopie der Release-Komponente per Git-Blob-SHA `0420186ec3206d56b82068587591ff6557a58c4d` verifiziert. Echter Node-HMAC-Test mit vom Eigentümer angegebenem Code und simuliertem HTTP-Transport bestanden. Headless Chromium hat die tatsächliche gerenderte HTML-Datei bei 320x568, 360x640, 390x844, 820x1180, 1180x820, 1366x768, 1920x1080 und 844x390 geprüft; kein horizontaler Overflow, keine JS-Ausführungsfehler, geringe vertikale Scrollbarkeit bei zwei kleinsten/kurzen Ansichten. Desktop und Mobil-Screenshots visuell geprüft. Interaktive Navigation gegen lokalen/live HTTP-Server durch Browser-Umgebung blockiert; kein echter iOS/Safari- oder Live-Browser-End-to-End-Test behaupten.
+- Nur Release-Komponente, HTTP-/Upgrade-Guard, Version und Tests/Dokumentation geändert. V40.1 Gameplay-/Renderer-/Input-Code, Wettbewerb, Ökonomie und Nutzer-Daten unverändert. Praktische Online-Parität bleibt Abnahmepunkt beim Eigentümer. Keine Änderung der kostenlosen DB-Laufzeit; Ablauf 04.01.2027.
+
+---
+
 # V40.1 – Gameplay Parity / 06.12.2026
 
 Release candidate `a0bb4278cd4d30b6a72e1f395d244a2accb604d8`, main and v40-1-gameplay-parity. Render deploy `dep-dcab17rm8hqs73ar9lcg` started 01:47 MEZ. Last confirmed status: update_in_progress; V40 `17d27bf94ad9a77b98bd538d94b19c90ab092c34` remains last confirmed live. Do not mark V40.1 live until Render confirms ready.

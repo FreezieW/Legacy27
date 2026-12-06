@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {TOTW_RELEASES,totwStatus} from '../server/v461/totw.mjs';
+import {freshSeason,viewSeason} from '../server/v46/progress.mjs';
+import {start as seasonStart} from '../server/v46/config.mjs';
 import {rendererSource,fixtures} from './test-v434-cards.mjs';
 export async function testHotfixBrowser({base,seller,buyer,expectedPrice}){
  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
@@ -200,6 +202,16 @@ export async function testHotfixBrowser({base,seller,buyer,expectedPrice}){
    await preview.page.locator('.v461-player').first().click();
    await preview.page.locator('#modal-root .v461-detail .player-card').waitFor();
    await preview.context.close();console.log('V46.1 isolated TOTW presentation passed '+viewport.width+'x'+viewport.height);
+   const season=await pageFor(buyer,viewport),fixture=freshSeason();fixture.xp=5000;
+   await season.page.route('**/api/v42/season?*',async route=>{await route.fulfill({json:viewSeason(fixture,seasonStart)});});
+   await season.page.locator('.v36-season-chip').click();await season.page.locator('.s46-levels').waitFor();
+   assert.equal(await season.page.locator('.s46-level').count(),5);
+   await season.page.locator('[data-s46-level="5"]').click();await season.page.locator('.s46-preview [data-card-art="forgotten"]').waitFor();await season.page.locator('[data-s46-model]').waitFor();
+   for(let i=0;i<5;i++){await season.page.locator('[data-s46-page="1"]').click();assert.equal(await season.page.locator('.s46-level').count(),5);}
+   assert(await season.page.locator('[data-s46-level="30"]').count()===1);
+   await season.page.locator('[data-s46-tab="objectives"]').click();await season.page.locator('.s46-task').first().waitFor();
+   assert.equal(await season.page.locator('[data-s46-group]').count(),4);
+   await season.context.close();console.log('V46 isolated five-level season pass, 3D preview, six pages and objectives passed '+viewport.width+'x'+viewport.height);
    console.log('V43.1 browser viewport passed '+viewport.width+'x'+viewport.height);
   }
   // A real committed write with a deliberately lost HTTP response must not be executed twice.

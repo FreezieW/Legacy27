@@ -26,7 +26,7 @@ async function start(){
  const until=Date.now()+25000;
  while(!port&&Date.now()<until&&!dead)await sleep(50);assert(port&&!dead,'isolated app port');
  base='http://127.0.0.1:'+port;
- while(Date.now()<until&&!dead){try{const r=await fetch(base+'/health',{signal:AbortSignal.timeout(2000)});if(r.ok){const h=await r.json();assert.equal(h.version,'V43.1');assert.equal(h.database,true);return;}}catch(e){if(e.name==='AssertionError')throw e;}await sleep(100);}
+ while(Date.now()<until&&!dead){try{const r=await fetch(base+'/health',{signal:AbortSignal.timeout(2000)});if(r.ok){const h=await r.json();assert.equal(h.version,'V43.2');assert.equal(h.database,true);return;}}catch(e){if(e.name==='AssertionError')throw e;}await sleep(100);}
  throw Error('V42 app health did not become ready');
 }
 async function stop(){if(!child)return;const p=child;child=null;if(p.exitCode!==null||p.signalCode!==null)return;p.kill('SIGTERM');await Promise.race([once(p,'exit'),sleep(5000)]);if(p.exitCode===null&&p.signalCode===null){p.kill('SIGKILL');await Promise.race([once(p,'exit'),sleep(1000)]);}}
@@ -55,7 +55,7 @@ try{
  const buyer=economy.prepare(null);buyer.coins=20000000;
  await pool.query('UPDATE legacy_clubs SET state=$2::jsonb WHERE user_id=$1',[a.id,JSON.stringify(old)]);
  await pool.query('UPDATE legacy_clubs SET state=$2::jsonb WHERE user_id=$1',[b.id,JSON.stringify(buyer)]);
- step('actual delivered V42 HTML and assets');const page=await fetch(base+'/game',{headers:{Cookie:a.cookie}});assert.equal(page.status,200);const pageHtml=await page.text();assert(pageHtml.includes('LEGACY 27 V43.1 — ULTIMATE CLUB'));assert(pageHtml.includes('/v42/host-client.mjs'));for(const name of ['client.mjs','host-client.mjs','client.css','trace.mjs','rules.mjs','config.json'])assert.equal((await fetch(base+'/v42/'+name)).status,200);
+ step('actual delivered V42 HTML and assets');const page=await fetch(base+'/game',{headers:{Cookie:a.cookie}});assert.equal(page.status,200);const pageHtml=await page.text();assert(pageHtml.includes('LEGACY 27 V43.2 — ULTIMATE CLUB'));assert(pageHtml.includes('/v42/host-client.mjs'));for(const name of ['client.mjs','host-client.mjs','client.css','trace.mjs','rules.mjs','config.json'])assert.equal((await fetch(base+'/v42/'+name)).status,200);
  step('legacy migration and metadata save protection');
  let av=await req(a,'club'),bv=await req(b,'club');assert.equal(av.state.cards.length,old.cards.length);assert.deepEqual(av.state.squad,old.squad);assert.equal(av.state.coins,old.coins);assert.equal(av.state.cards.find(c=>c.id==='old-high-rated').goals,4);
  assert.equal(new Set([...av.state.cards,...bv.state.cards].map(c=>c.instanceId)).size,av.state.cards.length+bv.state.cards.length);
@@ -76,6 +76,16 @@ try{
  if(!deploy&&process.env.V43_BROWSER_TEST==='1'){step('V43.1 real Chromium UI acceptance');const {testHotfixBrowser}=await import('./test-v43-browser.mjs');await testHotfixBrowser({base,seller:a,buyer:b,expectedPrice:buyPrice});}
  const bBefore=await req(b,'club'),sBefore=await req(a,'club');const [p,q]=await Promise.all([req(b,'buy',{id:listing.id}).then(x=>[200,x]).catch(()=>[409]),req(b,'buy',{id:listing.id}).then(x=>[200,x]).catch(()=>[409])]);assert.equal([p,q].filter(x=>x[0]===200).length,1);
  av=await req(a,'club');bv=await req(b,'club');assert.equal(av.state.coins,sBefore.state.coins+Math.floor(buyPrice*.95));assert.equal(bv.state.coins,bBefore.state.coins+startPrice-buyPrice);assert(bv.state.cards.some(c=>c.instanceId===card.instanceId));assert(!av.state.cards.some(c=>c.id===card.id));
+ step('V43.2 authenticated operation reconciliation and match tickets after market actions');
+ const closedOp=randomUUID(),closed=await req(b,'reconcile',{op:closedOp});assert.equal(closed.status,'cancelled');assert.equal((await req(b,'reconcile',{op:closedOp})).status,'cancelled');await req(b,'match-start',{op:closedOp,mode:'friendly'},409);
+ const committedOp=randomUUID(),setup=await req(b,'economy',{op:committedOp,action:'sb-setup'});const committed=await req(b,'reconcile',{op:committedOp});assert.equal(committed.status,'committed');assert.equal((await req(a,'reconcile',{op:committedOp})).status,'cancelled');
+ const sbClub=await req(b,'club'),opponent=sbClub.state.squadBattles.opponents[0];assert(opponent);
+ const squadTicket=await req(b,'match-start',{mode:'squad',club:opponent});assert.equal(squadTicket.battle.club,opponent);
+ const owned= (await req(b,'inventory')).cards.find(x=>x.id!==card.id&&x.tradeable);assert(owned);
+ const sellOp=randomUUID();const sold=await req(b,'quicksell',{op:sellOp,id:owned.id});assert.deepEqual((await req(b,'reconcile',{op:sellOp})).receipt,Object.fromEntries(Object.entries(sold).filter(([k])=>k!=='serverNow')));
+ const postSell=await req(b,'match-start',{mode:'friendly'});assert(postSell.id);
+ const raceOp=randomUUID();const [raceWrite,raceResolution]=await Promise.all([req(b,'match-start',{op:raceOp,mode:'friendly'}).catch(()=>null),req(b,'reconcile',{op:raceOp})]);assert(['committed','cancelled'].includes(raceResolution.status));if(raceWrite)assert.equal(raceResolution.status,'committed');else assert.equal(raceResolution.status,'cancelled');
+ console.log('V43.2 atomic committed/cancelled recovery, owner isolation, delayed request rejection, concurrent reconciliation, Squad Battles and post-sale match start passed');
  step('real match ticket and deterministic full match reward');
  const t=await req(b,'match-start',{mode:'friendly'}),make=compileReplayEngine(original);
  let g,local;g=make(t.options,t.seed,{onFoul:()=>resetControls(g),onHalf:()=>resetControls(g),onEnd:r=>{resetControls(g);local=r;}});

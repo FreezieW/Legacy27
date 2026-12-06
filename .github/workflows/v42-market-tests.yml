@@ -1,7 +1,7 @@
 name: V42 isolated market tests
 on:
   push:
-    branches: [v42-transfer-market-overhaul, v43-1-ui-hotfix]
+    branches: [v42-transfer-market-overhaul, v43-1-ui-hotfix, v43-2-action-match-fix]
   workflow_dispatch:
 permissions:
   contents: read

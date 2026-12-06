@@ -43,7 +43,7 @@ export async function testHotfixBrowser({base,seller,buyer,expectedPrice}){
    assert((await page.locator('.m42-info').innerText()).includes(Number(expectedPrice).toLocaleString('de-DE')));
    await action(page,'candidates');await cards(page,1);
    await action(page,'home');await action(page,'back');
-   await page.locator('.v36-totw[data-page="news"]').click();await page.locator('[data-news-open="V43.1"]').first().waitFor();await page.locator('[data-news-open="V42"]').first().waitFor();
+   await page.locator('.v36-totw[data-page="news"]').click();await page.locator('[data-news-open="V43.2"]').first().waitFor();await page.locator('[data-news-open="V43.1"]').first().waitFor();await page.locator('[data-news-open="V42"]').first().waitFor();
    await page.locator('[data-news-open="V43.1"]').first().click();assert((await page.locator('.v37-news-article').innerText()).includes('TRANSFER MARKET & UI HOTFIX'));
    await page.locator('.v37-news-body [data-page="home"]').click();await page.locator('.v36-home-foot [data-page="settings"]').click();await page.locator('[data-account-logout]').waitFor();
    await Promise.all([page.waitForResponse(r=>r.url().endsWith('/api/save')&&r.status()===200,{timeout:15000}),page.locator('[data-setting="volume"]').selectOption('false')]);
@@ -52,6 +52,25 @@ export async function testHotfixBrowser({base,seller,buyer,expectedPrice}){
    await Promise.all([page.waitForResponse(r=>r.url().endsWith('/api/save')&&r.status()===200,{timeout:15000}),page.locator('[data-setting="volume"]').selectOption('true')]);
    await context.close();console.log('V43.1 browser viewport passed '+viewport.width+'x'+viewport.height);
   }
+  // A real committed write with a deliberately lost HTTP response must not be executed twice.
+  const recovery=await pageFor(buyer,{width:1280,height:800}),rp=recovery.page;
+  const before=await rp.evaluate(()=>fetch('/api/v42/club').then(r=>r.json()));
+  const available=await rp.evaluate(()=>fetch('/api/v42/inventory').then(r=>r.json()));const victim=available.cards[0];assert(victim);
+  let interrupted=false;
+  await rp.route('**/api/v42/quicksell',async route=>{if(interrupted)return route.continue();interrupted=true;const res=await route.fetch();assert.equal(res.status(),200);await route.abort('failed');});
+  const result=await rp.evaluate(id=>window.LegacyV42.post('quicksell',{id}),victim.id);assert(interrupted);assert(result);
+  const after=await rp.evaluate(()=>fetch('/api/v42/club').then(r=>r.json()));assert.equal(after.state.cards.length,before.state.cards.length-1);assert(after.state.coins>before.state.coins);
+  await rp.unroute('**/api/v42/quicksell');
+  // Simulate an old V43.1 pending operation whose request never reached the server.
+  const old=await rp.evaluate(()=>{const op=crypto.randomUUID();sessionStorage.setItem('legacy27-v42-op:'+window.__legacyV42User,JSON.stringify({route:'economy',params:{action:'sb-setup',args:{}},fingerprint:JSON.stringify(['economy',{action:'sb-setup',args:{}}]),op}));return op;});
+  await rp.reload({waitUntil:'domcontentloaded'});await rp.waitForFunction(()=>!!window.LegacyV42);
+  await rp.waitForFunction(()=>!sessionStorage.getItem('legacy27-v42-op:'+window.__legacyV42User));
+  const setup=await rp.evaluate(()=>window.LegacyV42.economy('sb-setup',{}));assert(setup);
+  const state=await rp.evaluate(()=>fetch('/api/v42/club').then(r=>r.json()));const opponent=state.state.squadBattles.opponents[0];assert(opponent);
+  const tickets=await rp.evaluate(async club=>[await window.LegacyV42.startMatch('squad',club),await window.LegacyV42.startMatch('friendly',null),await window.LegacyV42.startMatch('friendly',null)],opponent);assert.equal(new Set(tickets.map(t=>t.id)).size,3);
+  assert.equal(await rp.evaluate(op=>fetch('/api/v42/reconcile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op})}).then(r=>r.json()).then(x=>x.status),old),'cancelled');
+  await recovery.context.close();
+  console.log('V43.2 Chromium lost response, stale pending reload, post-sale and repeated match tickets passed');
   const {page,context}=await pageFor(seller,{width:1280,height:800});await market(page);await action(page,'online-home');await action(page,'transfers');await cards(page,1);await context.close();
   assert.deepEqual(errors,[],'browser page errors');
   console.log('V43.1 Chromium browser acceptance passed: card geometry, market navigation, rotation refresh, news, auto-save, reload, logout, candidates and transfer list');

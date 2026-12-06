@@ -157,7 +157,7 @@ export class CompetitiveStore{
         }
       }
       const decisiveScore=shootout??score;const winner=abandon||decisiveScore[0]===decisiveScore[1]?null:ids[decisiveScore[0]>decisiveScore[1]?0:1];
-      await c.query('UPDATE legacy_v40_matches SET status=$2,score_home=$3,score_away=$4,winner=$5,shootout_home=$6,shootout_away=$7,finished_at=now() WHERE id=$1',[matchId,abandon?'abandoned':'finished',score[0],score[1],winner,shootout?.[0]??null,shootout?.[1]??null]);
+      await c.query('UPDATE legacy_v40_matches SET status=$2,score_home=$3,score_away=$4,winner=$5,shootout_home=$6,shootout_away=$7,finished_at=now(),completion_kind=$8 WHERE id=$1',[matchId,abandon?'abandoned':'finished',score[0],score[1],winner,shootout?.[0]??null,shootout?.[1]??null,abandon?'abandoned':forfeit?'forfeit':'regular']);
       await c.query('UPDATE legacy_v40_participants SET active=false WHERE match_id=$1',[matchId]);
       return {duplicate:false,score,shootout,winner,abandon};
     });

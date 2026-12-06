@@ -68,3 +68,5 @@ CREATE TABLE IF NOT EXISTS legacy_v42_audit (
  price bigint NOT NULL,
  created_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
+
+CREATE INDEX IF NOT EXISTS legacy_v435_sales ON legacy_v42_auctions(settled_at) WHERE status='sold';

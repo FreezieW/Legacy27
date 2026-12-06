@@ -3,6 +3,8 @@ export function patchV438Engine(source){
  const replace=(a,b)=>{if(source.split(a).length!==2)throw Error('V43.8 anchor mismatch: '+a.slice(0,100));source=source.replace(a,b);};
  // Only attacking support positions are adjusted, and only before a teammate releases the ball.
  replace('const dx=destX-p.x,dz=destZ-p.z,d=Math.hypot(dx,dz);let targetSpeed=','if(!isKeeper&&own===p.team&&b.owner!==null&&b.owner!==this.players.indexOf(p)){destX=this.v438SupportX(p,destX);}const dx=destX-p.x,dz=destZ-p.z,d=Math.hypot(dx,dz);let targetSpeed=');
+ // Record only the actual V43.7 sprint release, rather than scanning every dribble tick.
+ replace('if(footDistance<=1.05&&ahead>=-.16&&Math.abs(b.x+dx*1.35)<FIELD_X-.15&&Math.abs(b.z+dz*1.35)<FIELD_Z-.15){clear(b);','if(footDistance<=1.05&&ahead>=-.16&&Math.abs(b.x+dx*1.35)<FIELD_X-.15&&Math.abs(b.z+dz*1.35)<FIELD_Z-.15){this.v438RecordTouch(i);clear(b);');
  // Stop the remainder of a simulation tick after an offside call made by ball movement/contact.
  replace('this.moveBall(dt);this.resolveWallBlock(dt);','this.moveBall(dt);if(this.v438Replay)return;this.resolveWallBlock(dt);');
  replace('this.resolveKeepers(dt);this.checkPossession(dt);this.keeperRelease(dt);','this.resolveKeepers(dt);if(this.v438Replay)return;this.checkPossession(dt);if(this.v438Replay)return;this.keeperRelease(dt);');
@@ -18,7 +20,7 @@ export function patchV438Engine(source){
 const METHODS=String.raw`// Shared V43.8 Law 11 state (metres; simulation positions, not later receiver positions).
 {
  const proto=MatchGame.prototype,old={};
- for(const k of ['kickPass','v41Loft','releaseShot','v41Direct','moveBall','receiveBall','clearBallForTackle','keeperRelease','resolveKeepers','resolveWallBlock','beginRestart','startKickoff','takeRestart','placeWallAndGoalkeeper','action','tick','checkPossession','checkGoalAndOut','render','stop'])old[k]=proto[k];
+ for(const k of ['kickPass','v41Loft','releaseShot','v41Direct','receiveBall','clearBallForTackle','keeperRelease','resolveKeepers','resolveWallBlock','beginRestart','startKickoff','takeRestart','placeWallAndGoalkeeper','action','tick','checkPossession','checkGoalAndOut','render','stop'])old[k]=proto[k];
  const EPS=.05,exempt=new Set(['throwin','corner','goalkick']);
  const direction=(g,team)=>{const x=g.players[team*11]?.homeX;return Number.isFinite(x)&&Math.abs(x)>1?-Math.sign(x):team===0?1:-1;};
  const line=(g,team)=>{const side=direction(g,team),opponents=g.players.filter(p=>p.team!==team).map(p=>p.x*side).sort((a,b)=>b-a);return {side,limit:Math.max(0,g.ball.x*side,opponents[1]??FIELD_X)};};
@@ -36,7 +38,7 @@ const METHODS=String.raw`// Shared V43.8 Law 11 state (metres; simulation positi
  proto.releaseShot=function(i,...args){if(i==null||this.ball.owner!==i)return old.releaseShot.call(this,i,...args);if(this.v41OffsideTouch(i))return;const f=capture(this,i),r=old.releaseShot.call(this,i,...args);if(this.ball.owner===null&&!this.v438Replay){otherTouch(this,i);commit(this,f);}return r;};
  proto.v41Direct=function(p,...args){const i=this.players.indexOf(p);if(this.v41OffsideTouch(i))return true;const save=this.v438Phase?.team!==undefined&&this.v438Phase.team!==p.team&&this.v438GoalBound(p.team),f=save?null:capture(this,i),r=old.v41Direct.call(this,p,...args);if(r&&!this.v438Replay){otherTouch(this,i);if(!save)commit(this,f);}return r;};
  // A freely rolling sprint self-touch is also a teammate's touch; observe the release only, never alter ball control.
- proto.moveBall=function(...args){const i=this.ball.owner,f=i==null?null:capture(this,i),r=old.moveBall.apply(this,args);if(i!=null&&this.ball.owner===null&&this.ball.v41Loose?.index===i&&!this.v438Replay){otherTouch(this,i);commit(this,f);}return r;};
+ proto.v438RecordTouch=function(i){otherTouch(this,i);commit(this,capture(this,i));};
  proto.receiveBall=function(i){if(this.restart||this.v438Replay||this.v41OffsideTouch(i))return;const r=old.receiveBall.call(this,i);if(this.ball.owner===i){otherTouch(this,i);commit(this,null);}return r;};
  proto.keeperRelease=function(...args){const i=this.ball.owner,f=(i===0||i===11)?capture(this,i):null,r=old.keeperRelease.apply(this,args);if((i===0||i===11)&&this.ball.owner===null&&this.ball.from===i){otherTouch(this,i);commit(this,f);}return r;};
  // Tackles are deliberate when taking a controlled or readily playable ball.

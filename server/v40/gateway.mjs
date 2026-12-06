@@ -137,7 +137,7 @@ export class CompetitiveGateway{
  finish(room,options={}){
   if(room.finishing)return;room.finishing=true;
   const result=room.authority.result;
-  room.pending={score:result?.score??[...room.authority.game.score],options:{...options,shootout:result?.shootout??null}};
+  room.pending={score:result?.score??[...room.authority.game.score],options:{...options,shootout:result?.shootout??null,seasonStats:result?room.authority.seasonObserver?.snapshot():null}};
   void this.persistResult(room);
  }
  async persistResult(room){

@@ -79,3 +79,48 @@ for(const [dx,dy,want] of [[40,0,'right'],[12,0,''],[-40,0,'left'],[0,-40,'up'],
 }
 assert(html.includes('drag-right')&&html.includes('data-drag="lowDriven"'));
 console.log('V43.7: '+trials+' multi-speed/direction sprint trials, '+touches+' repeat touches; both authority sides, interception, standing tackle, action buffer, shot power/distance/angle/height parity, keeper contact and gestures passed');
+
+ // Full real engine tick with opponents isolated, over most of a pitch.
+ for(const online of [false,true])for(const side of online?[0,1]:[0]){
+  const g=create(online,95,85),{p,i,dir}=setup(g,side,-40,-10);g.updateAI=()=>{};
+  for(const q of g.players)if(q!==p){q.x=0;q.z=26+(q.index%3)*2;}
+  as(g,side,()=>{g.stick={x:dir,z:0};g.sprint=true;});
+  let contacts=0,loose=false;for(let t=0;t<660;t++){
+   g.tick(dt);assert(g.ball.owner===i||g.ball.v41Loose?.index===i,'long full-tick unforced loss at '+t);
+   if(g.ball.v41Loose&&!loose)contacts++;loose=!!g.ball.v41Loose;
+  }
+  assert(contacts>=10);assert(Math.abs(p.x-dir*(-40))>50,'long sprint crosses >50m');
+ }
+ // First touch and controlled sprint, normal dribble under pressure.
+ for(const online of [false,true]){
+  const g=create(online),{p,i,dir}=setup(g,0,4);
+  g.ball.owner=null;g.ball.x=p.x-.4;g.ball.z=p.z;g.ball.lock=0;g.receiveBall(i);
+  for(let n=0;n<100;n++)step(g,0,dir,0,true);
+  assert(g.ball.owner===i||g.ball.v41Loose?.index===i);
+  for(let n=0;n<30;n++)step(g,0,dir,0,false);assert.equal(g.ball.owner,i);
+  const q=g.players[15];q.x=p.x+.7;q.z=p.z+.5;q.vx=q.vz=0;
+  step(g,0,dir,0,false);assert.equal(g.ball.owner,i);
+  q.x=g.ball.x;q.z=g.ball.z+.4;assert(g.startStandingTackle(q,p));fixed(0,()=>g.updateStandingTackles(.12));assert.equal(g.ball.owner,15);
+ }
+ // Authoritative packet and mirrored client view carry the same physical ball.
+ for(const side of [0,1]){
+  const m=new AuthorityMatch(make,create(true).opts),g=m.game,{i,dir}=setup(g,side,-25);g.updateAI=()=>{};
+  m.input(side,{type:'controls',x:dir,z:0,keys:0,sprint:true,second:false,charge:0});
+  let loose;for(let t=0;t<120&&!loose;t++){m.tick();const s=m.snapshot();if(s.ball.v41Loose)loose=s;}
+  assert(loose);const mirror=globalThis.LegacyParity.project(loose,1);
+  assert.equal(loose.ball.owner,null);assert.equal(loose.ball.v41Loose.index,i);assert.equal(mirror.ball.v41Loose.index,(i+11)%22);
+  assert.equal(mirror.ball.x,-loose.ball.x);assert.equal(mirror.ball.v41Loose.dx,-loose.ball.v41Loose.dx);
+  let controlled;for(let t=0;t<60&&!controlled;t++){m.tick();const s=m.snapshot();if(s.ball.owner===i)controlled=s;}
+  assert(controlled);assert.equal(globalThis.LegacyParity.project(controlled,1).ball.owner,(i+11)%22);
+  m.input(side,{type:'action',action:'shoot',power:.65,swipe:'right'});
+  const shot=m.snapshot();assert.equal(shot.ball.owner,null);assert.equal(shot.players[i].v41Pose.kind,'lowDriven');assert(shot.ball.y<.3);
+ }
+ // Fixed RNG exposes the effect of shooting quality, pressure and poor orientation.
+ function qualityShot(sho,pressure,face,speed){
+  const g=create(false,85,80,sho),{p}=setup(g,0,42);
+  p.face=face;p.vx=speed;if(pressure){g.players[15].x=p.x+.5;g.players[15].z=p.z+.3;}
+  fixed(.99,()=>g.action('shoot',.7,'right'));return {speed:Math.hypot(g.ball.vx,g.ball.vz),target:g.ball.shotPhysics.targetZ};
+ }
+ const good=qualityShot(95,false,Math.PI/2,0),poor=qualityShot(45,false,Math.PI/2,0),press=qualityShot(95,true,-Math.PI/2,-5);
+ assert(good.speed>poor.speed);assert(press.speed<good.speed);assert(press.target>good.target);
+ console.log('V43.7 long full-tick sprints, receive-to-sprint, pressure/tackle, canonical input and mirrored snapshots, shot attributes/pressure/facing passed');

@@ -26,6 +26,7 @@ export function kind(p){
 }
 export function availability(p,now=Date.now()){
  const k=kind(p);if(k==='totw'&&p?.totwNumber){const from=Date.parse(p.packFrom),until=Date.parse(p.packUntil);const valid=Number.isFinite(from)&&Number.isFinite(until)&&from<until;const released=valid&&now>=from;return {channels:released?(now<until?['pack','market']:['market']):[],tradeable:released,active:released};}
+ if(p?.rarity==='founding-legends'||p?.type==='founding-legends')return {channels:['pick'],tradeable:false,active:false};
  const label=[p?.id,p?.type,p?.rarity,p?.promo,p?.event].map(x=>String(x||'').toLowerCase()).join(' ');
  if(/^V46FB_/.test(p?.id||'')&&['season','objective','sbc'].includes(p.rewardChannel)){return {channels:[p.rewardChannel],tradeable:false,active:now>=Date.parse(p.releaseAt)&&now<Date.parse(p.expiresAt)};}
  if(/forgotten[\s_-]*ballers/.test(label)){const rule=AVAILABILITY[p?.id];return {channels:['season','objective','sbc'].filter(x=>!rule||rule.channels.includes(x)),tradeable:false,active:!!rule&&rule.released===true&&(!rule.from||now>=Date.parse(rule.from))&&(!rule.until||now<Date.parse(rule.until))};}
@@ -42,7 +43,7 @@ export function matchReward(score,online=false,side=0,shootout=null){
 export function quickValue(p,c,card,legacyHero){
  if(card&&card.tradeable!==true)return 0;
  const k=kind(p),rare=(card?.type??p?.type)==='rare',r=p.ovr;
- if(p.rarity==='pro'||/forgotten[\s_-]*ballers/i.test([p.id,p.rarity,p.type,p.promo,p.event].join(' ')))return 0;
+ if(p.rarity==='founding-legends'||p.type==='founding-legends'||p.rarity==='pro'||/forgotten[\s_-]*ballers/i.test([p.id,p.rarity,p.type,p.promo,p.event].join(' ')))return 0;
  if(k==='icon')return 5000;if(k==='hero')return legacyHero(p,c);if(k==='totw'||k==='promo')return 2500;
  if(r<70)return rare?30:15;if(r<75)return rare?100:50;if(r<80)return rare?250:150;if(r<83)return rare?350:200;if(r<85)return rare?450:300;if(r<87)return rare?550:400;if(r<90)return rare?700:500;return rare?800:600;
 }

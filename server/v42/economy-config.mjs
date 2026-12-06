@@ -15,7 +15,7 @@ export const HERO_GROUPS=Object.freeze([[85,86,55],[87,88,30],[89,90,12],[91,99,
 export const FRIENDLY_LIMIT=5; 
 export const FRIENDLY_PAIR_LIMIT=1;
 export const AVAILABILITY=Object.freeze({
- SBCNEYMARFB:{channels:['sbc'],tradeable:true},SBCCOUTINHOHERO:{channels:['sbc'],tradeable:true}
+ SBCNEYMARFB:{channels:['sbc','market'],tradeable:true},SBCCOUTINHOHERO:{channels:['sbc','market'],tradeable:true}
 });
 export function kind(p){
  const key=String(p?.rarity||'').toLowerCase(),type=String(p?.type||'').toLowerCase();

@@ -90,7 +90,7 @@ function mount(){
  market?.dispose();marketRoot=root;market=mountMarket(root,{api,card:host.card,player:host.player,catalog:host.catalog(),onBack:host.back});
 }
 window.LegacyV42={
- mount,post,prepare:async()=>{if(recoveryTask)await recoveryTask;if(working)throw Error('Eine Serveraktion läuft gerade. Bitte versuche es erneut.');working=true;try{if(refreshing)await refreshing.catch(()=>{});await window.__legacyV40Flush();if(pending)await reconcilePending();}finally{working=false;}},economy:(action,args)=>post('economy',{action,args}),quicksell:(p,card)=>quicksellValue(p,config,card),packOdds:()=>api.get('pack-odds'),
+ mount,post,prepare:async()=>{if(recoveryTask)await recoveryTask;if(working)throw Error('Eine Serveraktion läuft gerade. Bitte versuche es erneut.');working=true;try{if(refreshing)await refreshing.catch(()=>{});await window.__legacyV40Flush();if(pending)await reconcilePending();}finally{working=false;}},economy:(action,args)=>post('economy',{action,args}),quicksell:(p,card)=>quicksellValue(p,config,card),packOdds:()=>read('pack-odds'),
  seed:seed=>{window.__legacyV42Random=seededRandom(seed);},
  startMatch:async(mode,club)=>{
   if(recoveryTask)await recoveryTask;

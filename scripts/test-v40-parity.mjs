@@ -29,7 +29,7 @@ new Function('byId',originalCode('function setDefenceButtons(','const joystick='
 assert.deepEqual(buttons.map(b=>b.dataset.action),['pass','through','shoot','sprint']);
 const actions=[],g={paused:false,sprint:true,secondDefender:true,action:(...a)=>actions.push(a)};
 const originalEnd=originalCode('function endAction(','\nfor(let type');
-for(const [a,dx,dy,want] of [['shoot',-50,0,'left'],['shoot',0,-50,'up'],['shoot',0,50,'down'],['shoot',50,0,''],['pass',0,-50,'up'],['through',0,-50,'up'],['sprint',50,0,'right']]){
+for(const [a,dx,dy,want] of [['shoot',-50,0,'left'],['shoot',0,-50,'up'],['shoot',0,50,'down'],['shoot',50,0,'right'],['pass',0,-50,'up'],['through',0,-50,'up'],['sprint',50,0,'right']]){
  const btn={classList:{remove(){}},dataset:{}},map=new Map([[1,{a,btn,x:0,y:0,t:0}]]);
  new Function('game','pointerActions','currentShoot','endCharge','performance','clamp','e',originalEnd+'\nendAction(e);')(g,map,null,()=>{},{now:()=>550},(x,a,b)=>Math.max(a,Math.min(b,x)),{pointerId:1,clientX:dx,clientY:dy,type:'pointerup'});
  assert.equal(actions.at(-1)[2],want);
@@ -59,7 +59,7 @@ for(const [x,z,sprint] of [[.25,.1,false],[1.5,.4,true],[-.8,.4,false]]){
  same([onlineGame.players[9].vx,onlineGame.players[9].vz,onlineGame.players[9].stamina],[ref.players[9].vx,ref.players[9].vz,ref.players[9].stamina],'movement parity');
 }
 const withRandom=fn=>{const old=Math.random;Math.random=()=>.43;try{return fn();}finally{Math.random=old;}};
-for(const [act,swipe] of [['pass',''],['pass','up'],['through',''],['through','up'],['shoot',''],['shoot','left'],['shoot','up'],['shoot','down'],['skill','right']]){
+for(const [act,swipe] of [['pass',''],['pass','up'],['through',''],['through','up'],['shoot',''],['shoot','left'],['shoot','up'],['shoot','down'],['shoot','right'],['skill','right']]){
  const a=new win.LegacyMatch(canvas,opts,{}),b=compileOnlineEngine(source)(opts,{});
  for(const q of [a,b]){q.restart=null;q.ball.owner=9;q.ball.x=q.players[9].x;q.ball.z=q.players[9].z;q.active=9;q.stick={x:.8,z:.5};}
  withRandom(()=>a.action(act,.62,swipe));withRandom(()=>b.withTeam(0,()=>b.action(act,.62,swipe)));

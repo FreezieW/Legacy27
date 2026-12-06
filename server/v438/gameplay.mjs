@@ -2,7 +2,7 @@
 export function patchV438Engine(source){
  const replace=(a,b)=>{if(source.split(a).length!==2)throw Error('V43.8 anchor mismatch: '+a.slice(0,100));source=source.replace(a,b);};
  // Only attacking support positions are adjusted, and only before a teammate releases the ball.
- replace('const dx=destX-p.x,dz=destZ-p.z,d=Math.hypot(dx,dz);let targetSpeed=','if(!isKeeper&&own===p.team&&b.owner!==this.players.indexOf(p)){destX=this.v438SupportX(p,destX);}const dx=destX-p.x,dz=destZ-p.z,d=Math.hypot(dx,dz);let targetSpeed=');
+ replace('const dx=destX-p.x,dz=destZ-p.z,d=Math.hypot(dx,dz);let targetSpeed=','if(!isKeeper&&own===p.team&&b.owner!==null&&b.owner!==this.players.indexOf(p)){destX=this.v438SupportX(p,destX);}const dx=destX-p.x,dz=destZ-p.z,d=Math.hypot(dx,dz);let targetSpeed=');
  // Stop the remainder of a simulation tick after an offside call made by ball movement/contact.
  replace('this.moveBall(dt);this.resolveWallBlock(dt);','this.moveBall(dt);if(this.v438Replay)return;this.resolveWallBlock(dt);');
  replace('this.resolveKeepers(dt);this.checkPossession(dt);this.keeperRelease(dt);','this.resolveKeepers(dt);if(this.v438Replay)return;this.checkPossession(dt);if(this.v438Replay)return;this.keeperRelease(dt);');

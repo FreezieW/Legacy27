@@ -44,6 +44,7 @@ async function save(a,view,state,expected){
 }
 try{
  if(deploy)readiness=await bindDeployReadiness(Number(process.env.PORT||3000),'0.0.0.0');
+ if(deploy){step('read-only existing database compatibility');await admin.query('SELECT user_id,state,revision FROM public.legacy_clubs LIMIT 0');const v=(await admin.query("SELECT current_setting('server_version_num') AS version")).rows[0];assert(Number(v.version)>=160000,'PostgreSQL 16 or newer required');console.log('V42 existing database: legacy club columns accessible; PostgreSQL compatible');}
  await admin.query('CREATE SCHEMA "'+schema+'"');created=true;pool=new pg.Pool({connectionString,options:'-c search_path='+schema,max:2,connectionTimeoutMillis:5000,query_timeout:10000});assert.equal((await pool.query('SELECT current_schema() AS name')).rows[0].name,schema);
  step('start real application with additive migrations');await start();
  const original=readFileSync(new URL('../public/index.html',import.meta.url),'utf8'),economy=compileLegacyEconomy(original);

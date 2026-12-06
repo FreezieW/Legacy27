@@ -15,7 +15,7 @@ export function decorateV42(html){
  replace("entry.id==='V39'?'AKTUELLE PRIVATE TESTVERSION':entry.id==='V38'?'VORHERIGE PRIVATE TESTVERSION':entry.id==='V37'?'ÄLTERE PRIVATE TESTVERSION':'VERSION AUS DEM ENTWICKLUNGSARCHIV'","entry.id==='V43.1'?'AKTUELLE VERSION · V43.1':'VERSION AUS DER ENTWICKLUNGSCHRONIK'");
  replace('NEUES UPDATE · PRIVATER TEST','NEUES UPDATE · V43.1');
  replace('V39 PATCHNOTES','V43.1 PATCHNOTES');
- replace('<div class="v36-totw-card">★ <strong>39</strong><small>BETA</small></div>','<div class="v36-totw-card">★ <strong>43.1</strong><small>HOTFIX</small></div>');
+ replace('<div class="v36-totw-card">★ <strong>40</strong><small>BETA</small></div>','<div class="v36-totw-card">★ <strong>43.1</strong><small>HOTFIX</small></div>');
  replace('LEGACY 27 · NEWSROOM','LEGACY 27 · NEWSROOM · V43.1');
  replace('Alle Optionen werden im Browser dauerhaft gespeichert. Für Touch-Geräte empfehlen wir das Querformat.','Deine Einstellungen werden automatisch mit deinem Konto gespeichert. Für Touch-Geräte empfehlen wir das Querformat.');
  replace('Dein Verein, die Münzen, Karten und Match-Ergebnisse werden lokal in diesem Browser gespeichert.','Dein Verein, die Münzen, Karten und Match-Ergebnisse werden automatisch auf dem Server gespeichert.');

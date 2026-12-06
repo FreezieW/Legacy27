@@ -14,19 +14,19 @@ if(deploy&&process.env.V42_ENABLED!=='1'){console.log('V42 app gate not enabled'
 if((!deploy&&process.env.V42_TEST_ISOLATED!=='1')||!process.env.DATABASE_URL)throw Error('Explicit isolated test mode required');
 const schema='legacy_v40_test_'+randomBytes(12).toString('hex'),connectionString=process.env.DATABASE_URL;
 const admin=new pg.Pool({connectionString,max:1,connectionTimeoutMillis:5000,query_timeout:10000});
-let pool,child,readiness,created=false,base,seasonNow=null;
+let pool,child,readiness,created=false,base,seasonNow=null,pickNow=null;
 const secret=randomBytes(32).toString('hex'),sleep=ms=>new Promise(r=>setTimeout(r,ms));
-let stage='startup';const timer=setTimeout(()=>{console.error('V42 integration deadline at '+stage);child?.kill('SIGKILL');process.exit(1);},360000);
+let stage='startup';const timer=setTimeout(()=>{console.error('V42 integration deadline at '+stage);child?.kill('SIGKILL');process.exit(1);},480000);
 const step=s=>{stage=s;console.log('V42 app: '+s);};
 async function start(){
  let port=0,dead=false,buffer='';
- child=spawn(process.execPath,['server/index.mjs'],{env:{...process.env,NODE_ENV:'test',PORT:'0',V40_ENABLED:'1',V40_PREFLIGHT:'0',V42_ENABLED:'1',V40_TEST_SCHEMA:schema,V46_TEST_NOW:seasonNow===null?'':String(seasonNow),LEGACY_RELEASE_SECRET:secret,LEGACY_RELEASE_CODE:'fixture-only'},stdio:['ignore','pipe','pipe']});
+ child=spawn(process.execPath,['server/index.mjs'],{env:{...process.env,NODE_ENV:'test',PORT:'0',V40_ENABLED:'1',V40_PREFLIGHT:'0',V42_ENABLED:'1',V40_TEST_SCHEMA:schema,V46_TEST_NOW:seasonNow===null?'':String(seasonNow),V462_TEST_NOW:pickNow===null?'':String(pickNow),LEGACY_RELEASE_SECRET:secret,LEGACY_RELEASE_CODE:'fixture-only'},stdio:['ignore','pipe','pipe']});
  child.on('exit',()=>dead=true);child.on('error',()=>dead=true);child.stderr.on('data',d=>{console.error('V42 test child stderr: '+(String(d).match(/\b(?:TypeError|SyntaxError|ReferenceError|RangeError|Error|EADDRINUSE|ERR_[A-Z_]+)\b/)?.[0]||'unknown'));});
  child.stdout.on('data',d=>{buffer+=d;let i;while((i=buffer.indexOf('\n'))>=0){const line=buffer.slice(0,i);buffer=buffer.slice(i+1);try{const e=JSON.parse(line);if(e.event==='server_listening')port=e.port;if(['migration_ready','migration_error','v40_ready','v42_market_ready'].includes(e.event))console.log('V42 child: '+e.event+' '+(e.code||''));}catch{}}});
  const until=Date.now()+25000;
  while(!port&&Date.now()<until&&!dead)await sleep(50);assert(port&&!dead,'isolated app port');
  base='http://127.0.0.1:'+port;
- while(Date.now()<until&&!dead){try{const r=await fetch(base+'/health',{signal:AbortSignal.timeout(2000)});if(r.ok){const h=await r.json();assert.equal(h.version,'V46.1');assert.equal(h.database,true);return;}}catch(e){if(e.name==='AssertionError')throw e;}await sleep(100);}
+ while(Date.now()<until&&!dead){try{const r=await fetch(base+'/health',{signal:AbortSignal.timeout(2000)});if(r.ok){const h=await r.json();assert.equal(h.version,'V46.2');assert.equal(h.database,true);return;}}catch(e){if(e.name==='AssertionError')throw e;}await sleep(100);}
  throw Error('V42 app health did not become ready');
 }
 async function stop(){if(!child)return;const p=child;child=null;if(p.exitCode!==null||p.signalCode!==null)return;p.kill('SIGTERM');await Promise.race([once(p,'exit'),sleep(5000)]);if(p.exitCode===null&&p.signalCode===null){p.kill('SIGKILL');await Promise.race([once(p,'exit'),sleep(1000)]);}}
@@ -55,7 +55,7 @@ try{
  const buyer=economy.prepare(null);buyer.coins=20000000;
  await pool.query('UPDATE legacy_clubs SET state=$2::jsonb WHERE user_id=$1',[a.id,JSON.stringify(old)]);
  await pool.query('UPDATE legacy_clubs SET state=$2::jsonb WHERE user_id=$1',[b.id,JSON.stringify(buyer)]);
- step('actual delivered V42 HTML and assets');const page=await fetch(base+'/game',{headers:{Cookie:a.cookie}});assert.equal(page.status,200);const pageHtml=await page.text();assert(pageHtml.includes('LEGACY 27 V46.1 — ULTIMATE CLUB'));assert(pageHtml.includes('/v42/host-client.mjs'));for(const name of ['client.mjs','host-client.mjs','client.css','trace.mjs','rules.mjs','config.json'])assert.equal((await fetch(base+'/v42/'+name)).status,200);
+ step('actual delivered V42 HTML and assets');const page=await fetch(base+'/game',{headers:{Cookie:a.cookie}});assert.equal(page.status,200);const pageHtml=await page.text();assert(pageHtml.includes('LEGACY 27 V46.2 — ULTIMATE CLUB'));assert(pageHtml.includes('/v42/host-client.mjs'));for(const name of ['client.mjs','host-client.mjs','client.css','trace.mjs','rules.mjs','config.json'])assert.equal((await fetch(base+'/v42/'+name)).status,200);
  step('legacy migration and metadata save protection');
  let av=await req(a,'club'),bv=await req(b,'club');assert.equal(av.state.cards.length,old.cards.length);assert.deepEqual(av.state.squad,old.squad);assert.equal(av.state.coins,old.coins);assert.equal(av.state.cards.find(c=>c.id==='old-high-rated').goals,4);
  assert.equal(new Set([...av.state.cards,...bv.state.cards].map(c=>c.instanceId)).size,av.state.cards.length+bv.state.cards.length);
@@ -142,6 +142,7 @@ try{
  if(!deploy){const {testV45Rewards}=await import('./test-v45-integration.mjs');await testV45Rewards({pool,original,a,b,third,req});}
  step('V43.6 isolated customization and synchronized kit selection');const {testCustomization}=await import('./test-v436-integration.mjs');await testCustomization({base,a,b,pool,req,stop,start,getBase:()=>base});
  if(!deploy){const {testSeason46}=await import('./test-v46-integration.mjs');await testSeason46({pool,req,reg,economy,startAt:async now=>{await stop();seasonNow=now;await start();}});}
+ if(!deploy){const {testPicks462}=await import('./test-v462-integration.mjs');await testPicks462({pool,req,reg,getBase:()=>base,startAt:async now=>{await stop();pickNow=now;await start();}});}
  console.log('V42 actual HTTP/PostgreSQL app integration passed: migration, save guard, economy, auctions, verified full match, process restart, expiry');
 }finally{
  await stop();await pool?.end();if(created){await admin.query('DROP SCHEMA "'+schema+'" CASCADE');console.log('V42 isolated application test schema removed');}await admin.end();await readiness?.close();clearTimeout(timer);

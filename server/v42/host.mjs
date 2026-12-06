@@ -33,9 +33,9 @@ export function metadataSave(before,requested,locked,catalog){
 const playerKeys=['id','first','last','pos','ovr','stats','skills','weakFoot','foot','height','weight','skin','hair','shirt','boot','model','nation','club','league','rarity','type','matchChemistry','matchChemistryFactor'];
 const compact=p=>Object.fromEntries(playerKeys.filter(k=>p[k]!==undefined).map(k=>[k,p[k]]));
 export class MarketHost extends MarketStore{
- constructor({pool,tx,source,config,secret,authority,log=()=>{},workerUrl=new URL('./replay-worker.mjs',import.meta.url)}){
+ constructor({pool,tx,source,config,secret,authority,log=()=>{},seasonClock=Date.now,workerUrl=new URL('./replay-worker.mjs',import.meta.url)}){
   const economy=compileLegacyEconomy(source);
-  super({pool,tx,catalog:economy.catalog,config,secret,authority});Object.assign(this,{economy,log,workerUrl});this.verifying=false;this.expiryTimer=null;this.expiryGeneration=0;this.closed=false;
+  super({pool,tx,catalog:economy.catalog,config,secret,authority});Object.assign(this,{economy,log,workerUrl,seasonClock});this.verifying=false;this.expiryTimer=null;this.expiryGeneration=0;this.closed=false;
  }
  async ensureClub(user){
   return this.tx(async c=>{
@@ -51,11 +51,11 @@ export class MarketHost extends MarketStore{
   return this.tx(async c=>{await this.lock(c);const row=(await c.query('SELECT state,revision FROM legacy_clubs WHERE user_id=$1 FOR UPDATE',[user])).rows[0];return {state:row.state,revision:Number(row.revision),locked:[...await this.locked(c,user)]};});
  }
  async saveMetadata(c,user,before,requested){return metadataSave(before,requested,await this.locked(c,user),this.catalog);}
- async seasonView(user){return seasonView(this,user);}
+ async seasonView(user){return seasonView(this,user,this.seasonClock());}
  async economyAction(user,op,action,args={}){
   return this.operation(user,op,['economy',action,args],async c=>{
    const clubs=await this.clubs(c,[user]),before=clubs.get(user),locked=await this.locked(c,user);
-   if(action==='season46-claim'||action==='season46-sbc')return seasonAction(this,c,user,action,args,clubs,before,locked);
+   if(action==='season46-claim'||action==='season46-sbc')return seasonAction(this,c,user,action,args,clubs,before,locked,this.seasonClock());
    const result=this.economy.command(before,action,args,locked);
    await persistEconomyDelta(c,user,before,result.state,locked);
    clubs.set(user,result.state);await this.persist(c,clubs);
@@ -106,7 +106,7 @@ export class MarketHost extends MarketStore{
    // Original match games increments must not modify a newly listed card.
    for(const card of r.state.cards)if(locked.has(card.id)){const old=before.cards.find(x=>x.id===card.id);Object.assign(card,old);}
    await persistEconomyDelta(c,user,before,r.state,locked);clubs.set(user,r.state);await this.persist(c,clubs);
-   const [a,b]=proof.result.score,season=await recordSeasonMatch(c,user,{id,mode:row.mode,regular:true,result:a>b?'win':a===b?'draw':'loss',goals:a,against:b,stats:proof.seasonStats?.[0],startedAt:new Date(row.started_at).getTime()});
+   const [a,b]=proof.result.score,season=await recordSeasonMatch(c,user,{id,mode:row.mode,regular:true,result:a>b?'win':a===b?'draw':'loss',goals:a,against:b,stats:proof.seasonStats?.[0],startedAt:new Date(row.started_at).getTime()},this.seasonClock());
    const receipt={score:proof.result.score,reward,coinsAward:r.coinsAward,xpAward:r.xpAward,matchAward:r.matchAward,season};
    await c.query("UPDATE legacy_v42_match_proofs SET status='finished',receipt=$2::jsonb WHERE id=$1",[id,JSON.stringify(receipt)]);return receipt;
   });

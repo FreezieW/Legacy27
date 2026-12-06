@@ -21,7 +21,7 @@ export function decorateV436(html){
  replace("if(view!=='club'||!cardById(cid)","if(view!=='squad'||!cardById(cid)");
  replace('data-page="club">MEIN TEAM ANSEHEN','data-page="squad">MEIN TEAM ANSEHEN');
  replace('data-page="club" class="button-dark">← AUFSTELLUNG','data-page="squad" class="button-dark">← AUFSTELLUNG');
- replace('function squadPage(){', clubHub436.toString()+'\nfunction squadPage(){');
+ replace('function squadPage(){\n const coords=squadCoords', clubHub436.toString()+'\nfunction squadPage(){\n const coords=squadCoords');
  replace('<div class="builder-controls"><span class="builder-control-tab active">● KADER</span>','<div class="builder-controls"><button data-page="club" class="builder-control-tab">‹ VEREIN</button><span class="builder-control-tab active">● KADER</span>');
  replace("else if(view==='leaderboards')window.LegacyLeaderboards?.mount();else window.LegacyOnline?.mount(view);}","else if(view==='leaderboards')window.LegacyLeaderboards?.mount();else if(view==='stadium'||view==='playerstats'||view==='club')window.LegacyCustomization?.mount();else window.LegacyOnline?.mount(view);}");
  replace("function startMatch(mode,forcedClub=null,online=null,marketTicket=null){","function startMatch(mode,forcedClub=null,online=null,marketTicket=null,kitChoice=null){if(!online&&!kitChoice&&window.LegacyCustomization?.busy())return;if(!online&&!kitChoice&&(mode!=='squad'||forcedClub)&&!window.LegacyCustomization){toast('Trikotmodul lädt noch.');return;}");

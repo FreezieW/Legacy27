@@ -106,7 +106,7 @@ export class MarketHost extends MarketStore{
    // Original match games increments must not modify a newly listed card.
    for(const card of r.state.cards)if(locked.has(card.id)){const old=before.cards.find(x=>x.id===card.id);Object.assign(card,old);}
    await persistEconomyDelta(c,user,before,r.state,locked);clubs.set(user,r.state);await this.persist(c,clubs);
-   const [a,b]=proof.result.score,season=await recordSeasonMatch(c,user,{id,mode:row.mode,regular:true,result:a>b?'win':a===b?'draw':'loss',goals:a,against:b,stats:proof.seasonStats?.[0]});
+   const [a,b]=proof.result.score,season=await recordSeasonMatch(c,user,{id,mode:row.mode,regular:true,result:a>b?'win':a===b?'draw':'loss',goals:a,against:b,stats:proof.seasonStats?.[0],startedAt:new Date(row.started_at).getTime()});
    const receipt={score:proof.result.score,reward,coinsAward:r.coinsAward,xpAward:r.xpAward,matchAward:r.matchAward,season};
    await c.query("UPDATE legacy_v42_match_proofs SET status='finished',receipt=$2::jsonb WHERE id=$1",[id,JSON.stringify(receipt)]);return receipt;
   });

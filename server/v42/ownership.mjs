@@ -51,17 +51,17 @@ export function assertEconomySnapshot(before,after,locked=new Set()){
  assertLockedSave(before,after,locked);
 }
 
-export async function assertRegistryOwnership(c,user,card){
+export async function assertRegistryOwnership(c,user,card,{allowUntradeable=false}={}){
  const row=(await c.query('SELECT owner_id,card_id,player_id,tradeable,retired_at FROM legacy_v42_instances WHERE instance_id=$1 FOR UPDATE',[card.instanceId])).rows[0];
- if(!row||row.owner_id!==user||row.card_id!==card.id||row.player_id!==card.playerId||!row.tradeable||row.retired_at)fail('Unverified card ownership');
+ if(!row||row.owner_id!==user||row.card_id!==card.id||row.player_id!==card.playerId||(!allowUntradeable&&!row.tradeable)||row.retired_at)fail('Unverified card ownership');
 }
 export async function transferRegistry(c,seller,buyer,card){
  await assertRegistryOwnership(c,seller,card);
  const r=await c.query('UPDATE legacy_v42_instances SET owner_id=$2,card_id=$1::text WHERE instance_id=$1 AND owner_id=$3 AND retired_at IS NULL RETURNING instance_id',[card.instanceId,buyer,seller]);
  if(r.rowCount!==1)fail('Card transfer conflict');
 }
-export async function retireRegistry(c,user,card){
- await assertRegistryOwnership(c,user,card);
+export async function retireRegistry(c,user,card,options){
+ await assertRegistryOwnership(c,user,card,options);
  const r=await c.query('UPDATE legacy_v42_instances SET retired_at=clock_timestamp() WHERE instance_id=$1 AND owner_id=$2 AND retired_at IS NULL RETURNING instance_id',[card.instanceId,user]);
  if(r.rowCount!==1)fail('Card retirement conflict');
 }

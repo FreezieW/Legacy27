@@ -1,0 +1,62 @@
+// Run only hash-verified original game rules with server-owned state and server-selected inputs.
+// No arbitrary code, pack specification, score or balance from the browser is accepted.
+import {randomUUID,randomInt,createHash} from 'node:crypto';
+import {originalCatalog} from '../v40/roster.mjs';
+import {assertRegistryOwnership,registerMint,retireRegistry} from './ownership.mjs';
+const ORIGINAL_SHA='bd8bef011952cdfc348526d386e64e4a931fefbc6ef48ade444f72706bfdcf4e';
+const fail=m=>{throw Error(m);};
+function section(source,a,b){const i=source.indexOf(a),j=source.indexOf(b,i+a.length);if(i<0||j<=i)fail('Missing original economy anchor: '+a);return source.slice(i,j);}
+const secureMath=Object.create(Math,{random:{value:()=>randomInt(0,2**48-1)/2**48}});
+export function compileLegacyEconomy(source){
+ if(createHash('sha256').update(source).digest('hex')!==ORIGINAL_SHA)fail('Original economy verification failed');
+ const catalog=originalCatalog(source),DATA=catalog.DATA;
+ const chunks=[
+  section(source,'function fresh(){','\nlet state;try'),
+  section(source,'state.settings={...fresh().settings,...state.settings};','\nlet seasonTab='),
+  section(source,'function betaExpired(){','\n// Old v1 saves'),
+  section(source,'const SB_WEEK=7*86400000;','function sbClock(){'),
+  section(source,'function sbRank(points){','function sbData(club){'),
+  section(source,'function sbData(club){','function sbRewardsHTML('),
+  section(source,'const SBC32={','function sbcProgressCount('),
+  section(source,'function sbc32Confirm(){','const packs=['),
+  section(source,'const packs=[','function packTheme('),
+  section(source,'function confirmSBC(){','\nfunction packResults('),
+  section(source,'function openPack(spec,earnedIndex=null){','function exportSave(){'),
+  section(source,'function pickOppositionEleven(home,forcedClub=null){','function startMatch(mode,forcedClub=null){'),
+  section(source,'function finishMatch(result,mode){','function exitMatch(){')
+ ];
+ const program=new Function('DATA','Math','Date','initial','action','args','locked','verifiedMatch','mint','chemistryDetails','effectiveMatchPlayer',[
+  'const state=initial||fresh(),number=n=>Number(n||0).toLocaleString("de-DE");let saves=0,message="",draw=null,sbcGroup="neymar",sbcSegment=0,sbcScreen="overview",sbcSelection=[],sbActiveBattle=null,lastBattleAward=null,matchSummary=null,matchCoinsAward=0,matchXPAward=0;',
+  'const save=()=>saves++,render=()=>{},toast=x=>message=String(x),modal=()=>{},closeModal=()=>{},cardHTML=()=>"",showMatchHub=()=>{},playPackCinema=(spec,cards)=>draw={spec,cards};',
+  'const pById=id=>DATA.byId.get(id)||null,cardById=id=>state.cards.find(c=>c.id===id),pForCard=id=>pById(cardById(id)?.playerId),squadPlayers=()=>state.squad.map(pForCard).filter(Boolean),makeOwned=(p,type=p.type||"common")=>mint(p,type);',
+  ...chunks,
+  'const invalid=()=>{throw Error("Invalid economy action")};',
+  'if(action==="prepare")return {state};',
+  'if(action==="pack"){const earned=args.earnedIndex;if(earned===null||earned===undefined){const spec=packs.find(p=>p.id===args.packId);if(!spec)invalid();openPack(spec);}else{if(!Number.isSafeInteger(earned)||earned<0||earned>=state.unopened.length)invalid();const p=state.unopened[earned];if(!p||!Number.isInteger(p.count)||p.count<1||p.count>3||!Number.isInteger(p.min)||p.min<60||p.min>99)invalid();openPack({...p,id:p.type,rarity:p.rarity||"gold"},earned);}}',
+  'else if(action==="objective"){if(typeof args.id!=="string")invalid();claim(args.id);}',
+  'else if(action==="season-goal"){if(typeof args.id!=="string")invalid();seasonClaimGoal(args.id);}',
+  'else if(action==="season-level"){if(!Number.isInteger(args.level))invalid();seasonClaimReward(args.level);}',
+  'else if(action==="sbc"){const g=args.group,i=args.segment;if(!Object.hasOwn(SBC32,g)||!Number.isInteger(i)||i<0||i>=SBC32[g].tasks.length)invalid();sbcGroup=g;sbcSegment=i;const draft=sbcDraft(g,i);if(draft.some(id=>locked.has(id)))invalid();sbc32Confirm();}',
+  'else if(action==="legacy-sbc"){const ids=args.ids;if(!Array.isArray(ids)||ids.length!==3||new Set(ids).size!==3||ids.some(id=>!cardById(id)||locked.has(id)||state.squad.includes(id)))invalid();const ps=ids.map(pForCard);if(ps.some(x=>!x)||ps.reduce((s,p)=>s+p.ovr,0)/3<70||!ps.some(p=>p.rarity==="gold"))invalid();sbcSelection=ids;confirmSBC();}',
+  'else if(action==="sb-setup"){sbSetup();save();}',
+  'else if(action==="sb-refresh"){sbRoundRefresh();}',
+  'else if(action==="sb-claim"){sbClaimRewards();}',
+  'else if(action==="match-options"){const mode=args.mode;if(!["squad","friendly"].includes(mode)||state.squad.some(id=>locked.has(id)))invalid();const baseHome=squadPlayers();if(baseHome.length!==11)invalid();const chemData=chemistryDetails(state.squad.map(pForCard),state.formation),home=baseHome.map((p,i)=>effectiveMatchPlayer(p,chemData.perPlayer[i]));const forced=mode==="squad"?args.club:null;if(mode==="squad"){const sb=sbSetup();if(!sb.opponents.includes(forced)||sb.played.includes(forced))invalid();sbActiveBattle=sbData(forced);}const away=pickOppositionEleven(baseHome,forced);if(away.length!==11)invalid();return {state,options:{...state.settings,home,away,formation:state.formation,chemistry:chemData.total,difficulty:sbActiveBattle?.difficulty??state.settings.difficulty,minutes:state.settings.minutes},battle:sbActiveBattle?{club:sbActiveBattle.club,overall:sbActiveBattle.overall,difficulty:sbActiveBattle.difficulty}:null};}',
+  'else if(action==="verified-match"){if(!verifiedMatch||!["friendly","squad"].includes(verifiedMatch.mode)||!Array.isArray(verifiedMatch.result?.score))invalid();sbActiveBattle=verifiedMatch.battle||null;finishMatch(verifiedMatch.result,verifiedMatch.mode);}',
+  'else invalid();',
+  'if(!saves)invalid();return {state,message,draw,matchAward:lastBattleAward,coinsAward:matchCoinsAward,xpAward:matchXPAward};'
+ ].join('\n'));
+ function run(initial,action,args={},locked=new Set(),verifiedMatch=null){
+  // The trusted original starter factory generates independent clubs. Existing data are cloned.
+  const data=initial?DATA:{...DATA,starter:DATA.makeStarter(DATA.players)};
+  const mint=(p,type)=>{if(!DATA.byId.has(p.id))fail('Unknown catalog mint');const id=randomUUID();return {id,instanceId:id,playerId:p.id,type,tradeable:p.rarity!=='pro',games:0,goals:0,assists:0};};
+  return program(data,secureMath,Date,initial?structuredClone(initial):null,action,args,locked,verifiedMatch,mint,catalog.chemistry.chemistryDetails,catalog.chemistry.effectiveMatchPlayer);
+ }
+ return {catalog:DATA,prepare:state=>run(state,'prepare').state,command:(state,action,args,locked)=>{if(action==='verified-match'||action==='match-options'||action==='prepare')fail('Internal economy action');return run(state,action,args,locked);},matchOptions:(state,args,locked)=>run(state,'match-options',args,locked),settleVerified:(state,verifiedMatch,locked)=>run(state,'verified-match',{},locked,verifiedMatch)};
+}
+export async function persistEconomyDelta(c,user,before,after,locked){
+ const old=new Map(before.cards.map(x=>[x.id,x])),next=new Map(after.cards.map(x=>[x.id,x]));
+ for(const [id,card] of old)if(!next.has(id)){if(locked.has(id))fail('Listed card locked');await retireRegistry(c,user,card,{allowUntradeable:true});}
+ for(const [id,card] of next)if(!old.has(id)){await registerMint(c,user,card);}
+ if(!Number.isSafeInteger(after.coins)||after.coins<0)fail('Invalid resulting balance');
+}

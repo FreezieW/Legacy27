@@ -6,16 +6,30 @@
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  const modeName=m=>({rivals:'Division Rivals',playoffs:'Champions Play-offs',finals:'Champions Finals',friendly:'Online-Freundschaftsspiel',squad:'Squad Battles',training:'Trainingsarena',offlineFriendly:'Offline-Freundschaftsspiel'}[m]||'Match');
  const S={ws:null,connected:false,id:null,name:'',config:null,dash:null,friends:[],invites:[],recent:[],search:[],query:'',tab:'rivals',socialTab:'friends',open:false,queue:false,preparing:false,match:null,notice:'',reconnect:1000,retry:null,claiming:false,serverOffset:null};
- const root=document.createElement('div');root.id='v40-ui';root.innerHTML=`<button id="v40-connect" aria-label="LEGACY CONNECT"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="7" r="3.2"/><path d="M3 20v-3a7 7 0 0 1 14 0v3M17 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5"/></svg><b id="v40-count">0</b><span id="v40-badge"></span></button><button id="v40-alert" hidden></button><div id="v40-backdrop" hidden><section id="v40-panel" role="dialog" aria-modal="true"><div class="v40-head"><div><small>LEGACY 27 · V43.3</small><h2 id="v433-title">DIVISION RIVALS</h2></div><button data-v40-close aria-label="Schließen">×</button></div><nav id="v40-tabs"></nav><div id="v40-message"></div><main id="v40-content"></main></section></div>`;
+ // Separate mounted surfaces; the shared socket is transport only.
+ const root=document.createElement('div');root.id='v40-ui';root.innerHTML=`<button id="v40-connect" aria-label="LEGACY CONNECT"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="7" r="3.2"/><path d="M3 20v-3a7 7 0 0 1 14 0v3M17 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5"/></svg><b id="v40-count">0</b><span id="v40-badge"></span></button><button id="v40-alert" hidden></button>`;
+ const titles={rivals:'DIVISION RIVALS',champions:'LEGACY CHAMPIONS',connect:'LEGACY CONNECT'};
+ const surfaces={};
+ for(const mode of Object.keys(titles)){
+  const backdrop=document.createElement('div');backdrop.id='v433-'+mode+'-screen';backdrop.className='v40-backdrop';backdrop.hidden=true;
+  const panel=document.createElement('section');panel.id='v433-'+mode+'-panel';panel.className='v40-panel';panel.dataset.mode=mode;panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-labelledby','v433-'+mode+'-title');
+  panel.innerHTML=`<div class="v40-head"><div><small>LEGACY 27 · V43.3.1</small><h2 id="v433-${mode}-title">${titles[mode]}</h2></div><button data-v40-close aria-label="Schließen">×</button></div><div class="v40-message" role="status"></div><main class="v40-content"></main>`;
+  backdrop.append(panel);root.append(backdrop);
+  surfaces[mode]={backdrop,panel,content:panel.querySelector('.v40-content'),message:panel.querySelector('.v40-message')};
+ }
  document.body.append(root);
+ const homeView=()=>!window.LegacyV42Host?.view||window.LegacyV42Host.view()==='home';
+ function syncFriendButton(){ $('v40-connect').hidden=!!S.match||!!window.LegacyV40Local?.inMatch()||S.open||!homeView(); }
+ function hideSurfaces(){for(const v of Object.values(surfaces)){v.backdrop.hidden=true;v.content.replaceChildren();v.message.textContent='';}syncFriendButton();}
+ function matchMenu(mode){return mode==='rivals'?'rivals':mode==='friendly'?'connect':'champions';}
  function send(data){if(!S.connected||S.ws?.readyState!==1){notice('Online-Verbindung wird hergestellt.');return false;}S.ws.send(JSON.stringify(data));return true;}
- function notice(s){S.notice=String(s||'');if($('v40-message'))$('v40-message').textContent=S.notice;}
+ function notice(s){S.notice=String(s||'');if(S.open)surfaces[S.tab].message.textContent=S.notice;}
  function open(tab='rivals',socialTab){
   if(S.match)return;
-  if(!['rivals','champions','connect'].includes(tab)||S.queue||S.preparing||S.claiming)return;S.tab=tab;if(socialTab)S.socialTab=socialTab;S.open=true;$('v40-backdrop').hidden=false;render();
+  if(!['rivals','champions','connect'].includes(tab)||S.queue||S.preparing||S.claiming)return;S.tab=tab;if(socialTab)S.socialTab=socialTab;S.open=true;hideSurfaces();surfaces[tab].backdrop.hidden=false;syncFriendButton();render();
   if(S.connected)send({type:tab==='connect'?'social':'dashboard'});
  }
- function close(){if(S.queue||S.preparing||S.claiming)return;S.open=false;$('v40-backdrop').hidden=true;}
+ function close(){if(S.queue||S.preparing||S.claiming)return;S.open=false;hideSurfaces();}
  function showStatus(live){
   if(!live||live.status==='offline')return 'OFFLINE';
   if(live.status==='playing')return 'IM SPIEL – '+modeName(live.mode)+' – '+(live.score||[0,0]).join(':')+' – '+Math.floor(live.minute||0)+'. Minute';
@@ -42,8 +56,8 @@
  }
  function handle(m){
   switch(m.type){
-   case 'hello':S.connected=true;S.reconnect=1000;S.id=m.id;S.name=m.name;S.config=m.config;send({type:'parity'});notice('');if(S.match&&!m.resume){stopMatch();open('rivals');notice('Das vorherige Match ist beendet. Prüfe deinen Fortschritt.');}send({type:'dashboard'});if(S.open)render();break;
-   case 'dashboard':if(Number.isFinite(m.serverNow))S.serverOffset=m.serverNow-Date.now();S.dash=m.data;if(S.open&&!S.claiming)render();break;
+   case 'hello':S.connected=true;S.reconnect=1000;S.id=m.id;S.name=m.name;S.config=m.config;send({type:'parity'});notice('');if(S.match&&!m.resume){const mode=matchMenu(S.match.room.mode);stopMatch();if(mode!=='connect')open(mode);else close();notice('Das vorherige Match ist beendet. Prüfe deinen Fortschritt.');}send({type:'dashboard'});if(S.open)render();break;
+   case 'dashboard':if(Number.isFinite(m.serverNow))S.serverOffset=m.serverNow-Date.now();S.dash=m.data;if(S.open&&S.tab!=='connect'&&!S.claiming)render();else updateCountdowns();break;
    case 'social':S.friends=m.friends||[];S.invites=m.invites||[];S.recent=m.recent||[];refreshPresence();if(S.open&&S.tab==='connect')render();break;
    case 'presence':for(const p of m.friends||[]){const f=S.friends.find(x=>x.id===p.id);if(f)f.live=p.live;}refreshPresence();break;
    case 'search':S.search=m.results||[];if(S.open&&S.tab==='connect')render();break;
@@ -105,10 +119,10 @@
   return `<section class="v40-hero connect"><small>DEIN NETZWERK · LIVE</small><h1>LEGACY CONNECT</h1><p>${S.friends.filter(f=>f.state==='accepted').length} Freunde · ${$('v40-count').textContent} online</p></section><nav class="v40-social-tabs">${tabs.map(([k,label])=>btn(label,'socialTab',`data-tab="${k}"`,S.socialTab===k?'primary':'')).join('')}</nav><section class="v40-card">${content}</section>`;
  }
  function render(){
-  $('v40-panel').dataset.mode=S.tab;$('v433-title').textContent=S.tab==='rivals'?'DIVISION RIVALS':S.tab==='champions'?'LEGACY CHAMPIONS':'LEGACY CONNECT';$('v40-tabs').hidden=true;$('v40-tabs').replaceChildren();
-  if(!S.connected){$('v40-content').innerHTML='<section class="v40-card"><h3>ONLINE-VERBINDUNG</h3><p>Der Server ist noch nicht verbunden. Verbindung wird automatisch wiederhergestellt.</p></section>';notice(S.notice);return;}
-  if(S.queue||S.preparing){$('v40-content').innerHTML=`<section class="v40-searching"><div class="v40-spinner"></div><h1>${S.preparing?'SPIELSTAND WIRD GESPEICHERT':'GEGNER WIRD GESUCHT'}</h1><p>Nur echte Spieler – keine künstlichen Gegner.</p>${btn('Suche abbrechen','cancel')}</section>`;}
-  else $('v40-content').innerHTML=S.tab==='rivals'?rivals():S.tab==='champions'?champions():social();
+  if(!S.open)return;const content=surfaces[S.tab].content;
+  if(!S.connected){content.innerHTML='<section class="v40-card"><h3>ONLINE-VERBINDUNG</h3><p>Der Server ist noch nicht verbunden. Verbindung wird automatisch wiederhergestellt.</p></section>';notice(S.notice);return;}
+  if(S.queue||S.preparing){content.innerHTML=`<section class="v40-searching"><div class="v40-spinner"></div><h1>${S.preparing?'SPIELSTAND WIRD GESPEICHERT':'GEGNER WIRD GESUCHT'}</h1><p>Nur echte Spieler – keine künstlichen Gegner.</p>${btn('Suche abbrechen','cancel')}</section>`;}
+  else content.innerHTML=S.tab==='rivals'?rivals():S.tab==='champions'?champions():social();
   notice(S.notice);updateCountdowns();
  }
  function updateCountdowns(){for(const el of root.querySelectorAll('[data-deadline]')){if(S.serverOffset===null){el.textContent='—';continue;}const left=Math.max(0,Math.floor((Number(el.dataset.deadline)-(Date.now()+S.serverOffset))/1000));const d=Math.floor(left/86400),h=Math.floor(left/3600)%24,m=Math.floor(left/60)%60,s=left%60;el.textContent=(d?d+' T ':'')+String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');}}
@@ -123,11 +137,12 @@
  root.addEventListener('input',e=>{if(e.target.id==='v40-search')S.query=e.target.value;});
  root.addEventListener('submit',e=>{if(e.target.id==='v40-search-form'){e.preventDefault();S.query=$('v40-search').value;send({type:'search',name:S.query});}});
  root.addEventListener('click',e=>{
-  if(e.target.closest('#v40-connect'))return open('connect',S.invites.some(i=>i.recipient===S.id)?'invites':'friends');
+  if(e.target.closest('#v40-connect')){if(!homeView()||S.open||S.match)return;return open('connect',S.invites.some(i=>i.recipient===S.id)?'invites':'friends');}
   if(e.target.closest('#v40-alert'))return;
-  if(e.target.closest('[data-v40-close]')||e.target.id==='v40-backdrop')return close();
+  if(e.target.closest('[data-v40-close]')||e.target.classList.contains('v40-backdrop'))return close();
   const b=e.target.closest('[data-v40-action]');if(!b||b.disabled)return;
-  const a=b.dataset.v40Action;notice('');
+  if(!S.open||!surfaces[S.tab].content.contains(b))return;
+  const a=b.dataset.v40Action;const socialAction=['socialTab','friend','invite','inviteResponse'].includes(a);const competitiveAction=['queue','enter','finishPlayoffs','claim'].includes(a);if((socialAction&&S.tab!=='connect')||(competitiveAction&&S.tab==='connect'))return;notice('');
   if(a==='tab')return;
   if(a==='socialTab'){S.socialTab=b.dataset.tab;render();return;}
   if(a==='cancel'){preparation++;S.preparing=false;S.queue=false;send({type:'cancel'});render();return;}
@@ -146,23 +161,23 @@
  function resetInputs(){S.match?.replica?.reset();}
  function startMatch(room){
   if(S.match?.room.id===room.id){S.match.room=room;S.match.replica?.connection(true);return;}
-  stopMatch();S.open=false;$('v40-backdrop').hidden=true;$('v40-connect').hidden=true;$('v40-alert').hidden=true;
+  stopMatch();S.open=false;hideSurfaces();$('v40-connect').hidden=true;$('v40-alert').hidden=true;
   const m={room,replica:null,ended:false};S.match=m;
   const own=room.squads[room.side],opponent=room.squads[1-room.side];
-  const returnMenu=()=>{stopMatch();open(room.mode==='rivals'?'rivals':room.mode==='friendly'?'connect':'champions');};
+  const returnMenu=()=>{stopMatch();const mode=matchMenu(room.mode);if(mode==='connect')close();else open(mode);};
   const online={home:own.players,away:opponent.players,formation:own.formation,minutes:room.minutes||2,waiting:!!room.waiting,opponentName:room.names[1-room.side],label:modeName(room.mode).toUpperCase(),
    attach(scene,ui){m.replica=window.LegacyParity.createReplica(scene,room,send,{...ui,returnMenu});},
    half(){m.replica?.half();},result(data){m.replica?.finish(data);}
   };
   try{const game=window.LegacyV40Local.start(online);if(!game||!m.replica)throw Error('Originales Match konnte nicht gestartet werden');}
-  catch(e){notice(e.message);console.error(e);m.replica?.dispose();window.LegacyV40Local?.stop();S.match=null;$('v40-connect').hidden=false;open('rivals');}
+  catch(e){notice(e.message);console.error(e);m.replica?.dispose();window.LegacyV40Local?.stop();S.match=null;const mode=matchMenu(room.mode);if(mode==='connect')close();else open(mode);syncFriendButton();}
  }
  function applySnapshot(s){S.match?.replica?.apply(s);}
  function showResult(data){if(!S.match||S.match.ended)return;S.match.ended=true;S.match.replica?.finish(data);}
- function stopMatch(){const m=S.match;S.match=null;if(m){m.replica?.dispose();window.LegacyV40Local?.stop();}$('v40-connect').hidden=false;refreshPresence();}
- window.LegacyV40={open,busy:()=>!!S.match||S.queue||S.preparing||S.claiming||S.invites.some(i=>i.sender===S.id)};
+ function stopMatch(){const m=S.match;S.match=null;if(m){m.replica?.dispose();window.LegacyV40Local?.stop();}syncFriendButton();refreshPresence();}
+ window.LegacyV40={open:mode=>{if(mode==='rivals'||mode==='champions')open(mode);},syncFriendButton,busy:()=>!!S.match||S.queue||S.preparing||S.claiming||S.invites.some(i=>i.sender===S.id)};
  setInterval(()=>{if(S.connected){const activity=window.LegacyV40Local?.activity();if(activity){send({type:'activity',activity:{...activity,mode:activity.mode==='friendly'?'offlineFriendly':activity.mode}});}else send({type:'activity',activity:null});}},3000);
  setInterval(()=>{if(S.match&&!S.match.ended)S.match.replica?.poll();},35);
- setInterval(()=>{updateCountdowns();const prev=S.invites.length;S.invites=S.invites.filter(i=>Date.parse(i.expires_at)>Date.now());if(prev!==S.invites.length){refreshPresence();if(S.open&&S.tab==='connect'&&!S.queue&&!S.preparing)render();}const offline=window.LegacyV40Local?.inMatch();$('v40-connect').hidden=!!S.match||!!offline||S.open||(window.LegacyV42Host?.view?.()&&window.LegacyV42Host.view()!=='home');if(S.open&&S.dash&&!S.queue&&!S.preparing&&!S.claiming&&Date.now()+(S.serverOffset??0)>=Math.min(S.dash.period.nextReset,S.dash.period.finalsOpen?S.dash.period.finalsEnd:S.dash.period.finalsStart)){send({type:'dashboard'});S.dash=null;}},1000);
+ setInterval(()=>{updateCountdowns();const prev=S.invites.length;S.invites=S.invites.filter(i=>Date.parse(i.expires_at)>Date.now());if(prev!==S.invites.length){refreshPresence();if(S.open&&S.tab==='connect'&&!S.queue&&!S.preparing)render();}syncFriendButton();if(S.open&&S.tab!=='connect'&&S.dash&&!S.queue&&!S.preparing&&!S.claiming&&Date.now()+(S.serverOffset??0)>=Math.min(S.dash.period.nextReset,S.dash.period.finalsOpen?S.dash.period.finalsEnd:S.dash.period.finalsStart)){send({type:'dashboard'});S.dash=null;}},1000);
  connect();
 })();

@@ -1,0 +1,46 @@
+// One public, server-owned configuration; no per-account probabilities.
+export const SCALE=1000000;
+const make=(id,name,cost,count,rare,rarity,min,max,rating=null,totw=0,icon=0)=>Object.freeze({id,name,cost,count,rare,rarity,min,max,rating,totw,icon,hero:null,desc:count+' Spieler · mindestens '+rare+' selten'});
+export const PACKS=Object.freeze([
+ make('bronze','BRONZE PACK',400,3,1,'bronze',1,69),
+ make('premium-bronze','PREMIUM BRONZE PACK',750,5,2,'bronze',1,69),
+ make('silver','SILVER PACK',2500,3,1,'silver',70,74),
+ make('premium-silver','PREMIUM SILVER PACK',3750,5,2,'silver',70,74),
+ make('gold','GOLD PACK',5000,3,1,'gold',75,99,[1000000,250000,50000,10000,3000,500],2000,100),
+ make('premium','PREMIUM GOLD PACK',7500,5,2,'gold',75,99,[1000000,400000,100000,30000,8000,1000],5000,300)
+]);
+export const RATING_THRESHOLDS=Object.freeze([75,80,83,85,87,90]);
+export const ICON_GROUPS=Object.freeze([[85,87,60],[88,89,25],[90,91,10],[92,93,4],[94,99,1]]);
+export const HERO_GROUPS=Object.freeze([[85,86,55],[87,88,30],[89,90,12],[91,99,3]]);
+export const FRIENDLY_LIMIT=5; 
+export const FRIENDLY_PAIR_LIMIT=1;
+export const AVAILABILITY=Object.freeze({
+ SBCNEYMARFB:{channels:['sbc'],tradeable:true},SBCCOUTINHOHERO:{channels:['sbc'],tradeable:true}
+});
+export function kind(p){
+ const key=String(p?.rarity||'').toLowerCase(),type=String(p?.type||'').toLowerCase();
+ if(key==='icon'||type==='icon')return 'icon';if(key==='hero'||type==='hero')return 'hero';
+ if([key,type].some(x=>['totw','inform','if'].includes(x)))return 'totw';
+ if(['bronze','silver','gold'].includes(key)&&['','common','rare','standard','bronze','silver','gold'].includes(type))return 'standard';
+ return 'promo';
+}
+export function availability(p,now=Date.now()){
+ const k=kind(p),label=[p?.id,p?.type,p?.rarity,p?.promo,p?.event].map(x=>String(x||'').toLowerCase()).join(' ');
+ if(/forgotten[\s_-]*ballers/.test(label))return {channels:['season','objective','sbc'],tradeable:false,active:false};
+ if(p?.rarity==='pro')return {channels:[],tradeable:false,active:false};
+ const rule=AVAILABILITY[p?.id]||(k==='standard'||k==='totw'||k==='icon'||k==='hero'?{channels:['pack','market'],tradeable:true}:{channels:[],tradeable:false});
+ return {...rule,active:(!rule.from||now>=Date.parse(rule.from))&&(!rule.until||now<Date.parse(rule.until))};
+}
+export function matchReward(score,online=false,side=0,shootout=null){
+ const a=score[side],b=score[1-side],result=shootout||score,x=result[side],y=result[1-side];
+ if(![a,b,x,y].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error('Invalid server score');
+ const base=online?(x>y?600:x===y?450:350):(x>y?450:x===y?350:250),goalBonus=Math.min(125,a*25);
+ return {base,goalBonus,total:base+goalBonus};
+}
+export function quickValue(p,c,card,legacyHero){
+ if(card&&card.tradeable!==true)return 0;
+ const k=kind(p),rare=(card?.type??p?.type)==='rare',r=p.ovr;
+ if(p.rarity==='pro'||/forgotten[\s_-]*ballers/i.test([p.id,p.rarity,p.type,p.promo,p.event].join(' ')))return 0;
+ if(k==='icon')return 5000;if(k==='hero')return legacyHero(p,c);if(k==='totw'||k==='promo')return 2500;
+ if(r<70)return rare?30:15;if(r<75)return rare?100:50;if(r<80)return rare?250:150;if(r<83)return rare?350:200;if(r<85)return rare?450:300;if(r<87)return rare?550:400;if(r<90)return rare?700:500;return rare?800:600;
+}

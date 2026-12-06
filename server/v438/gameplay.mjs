@@ -10,7 +10,7 @@ export function patchV438Engine(source){
  replace("const setpiece=this.restart&&['freekick','penalty'].includes(this.restart.type)?this.restart:this.setpieceFlightCam;","const offside=this.v438Replay;const setpiece=!offside&&!this.restart?.indirect?(this.restart&&['freekick','penalty'].includes(this.restart.type)?this.restart:this.setpieceFlightCam):null;");
  replace('const cam=setpiece?','const cam=offside?{x:(offside.lineX+offside.attackerX)/2,y:35*scale,z:offside.centerZ+27*scale}:setpiece?');
  replace('const target=setpiece?','const target=offside?{x:(offside.lineX+offside.attackerX)/2,y:.2,z:offside.centerZ}:setpiece?');
- replace('this.r.begin(cam,target);this.renderPitch();if(focus&&this.software){',"this.r.begin(cam,target);this.renderPitch();if(offside){this.r.draw('cube',offside.lineX,.042,0,.13,.035,FIELD_Z*2,color('#50ddff'));this.r.draw('cube',offside.attackerX,.052,0,.13,.035,FIELD_Z*2,color('#ff5369'));}if(focus&&this.software){");
+ replace('this.r.begin(cam,target);this.renderPitch();if(focus&&this.software){',"this.r.begin(cam,target);this.renderPitch();if(offside){for(let z=-FIELD_Z;z<FIELD_Z;z+=3){const len=Math.min(3,FIELD_Z-z);this.r.draw('cube',offside.lineX,.065,z+len/2,.13,.045,len,color('#50ddff'));this.r.draw('cube',offside.attackerX,.075,z+len/2,.13,.045,len,color('#ff5369'));}}if(focus&&this.software){");
  replace('this.drawMinimap();this.r.flush?.();}',"if(offside){const p=this.players[offside.index];if(p){this.r.draw('cyl',p.x,.075,p.z,1.9,.04,1.9,color('#ff5369'));this.r.draw('cube',p.x,3.35,p.z,.48,.20,.48,color('#ff5369'),PI/4);}}this.drawMinimap();this.r.flush?.();}");
  replace('window.LegacyMatch=MatchGame;',METHODS+'\nwindow.LegacyMatch=MatchGame;');
  return source;

@@ -62,3 +62,60 @@ const roster=Array.from({length:22},(_,i)=>({id:'v438-'+i,first:'Test',last:'Pla
 const m=new AuthorityMatch(make,{home:roster.slice(0,11),away:roster.slice(11),formation:'4-3-3',awayFormation:'4-3-3',minutes:2,difficulty:3});
 const c=scenario(true);m.game=c.g;pass(c,'pass');c.g.receiveBall(c.target);const s=m.snapshot();assert.equal(s.offside.lineX,30);assert.equal(s.players[c.target].x,32);assert(s.restart.indirect);const mirrored=globalThis.LegacyParity.project(s,1);assert.equal(mirrored.offside.lineX,-30);assert.equal(mirrored.offside.attackerX,-32);assert.equal(mirrored.offside.index,(c.target+11)%22);assert.equal(mirrored.restart.x,-s.restart.x);assert.deepEqual(mirrored.score,[0,0]);
 console.log('V43.8 offside: exact release, legal runs, tolerance, both teams, four passes, deflection, shot rebound, exemption, indirect restart, invalid goal, AI limit, half reset and mirrored authority snapshot passed');
+
+for(const online of [false,true])for(const team of [0,1]){
+ // Full engine kick/receive: a legal late runner and a marked early runner.
+ for(const early of [false,true]){
+  const c=scenario(online,team,early?32:29.5);pass(c,'pass');const g=c.g;
+  g.players[c.target].x=c.dir*35;Object.assign(g.ball,{x:c.dir*35-.6*c.dir,z:0,y:.23,lock:0});
+  g.moveBall(dt);assert.equal(!!g.v438Replay,early);if(!early)assert.equal(g.ball.owner,c.target);
+ }
+ // Passive position is not a violation, even when the pass or shot goes to someone else.
+ {const c=scenario(online,team);pass(c,'pass');const g=c.g;Object.assign(g.ball,{x:c.dir*20,z:-20,y:.23,lock:0});g.players[c.target].z=28;assert.equal(g.v438Interference(),false);assert.equal(g.restart,null);}
+ // Explicit challenge and a blocked opponent near a playable ball.
+ {const c=scenario(online,team);pass(c,'pass');const g=c.g,p=g.players[c.target],q=g.players[(1-team)*11+3];Object.assign(p,{x:c.dir*32,z:0,vx:c.dir*2,vz:0});Object.assign(q,{x:c.dir*32.5,z:.7,vx:0,vz:0});Object.assign(g.ball,{x:c.dir*33,z:.2,y:.4,lock:0});assert(g.v438Interference());assert(g.restart.indirect);}
+ // Deliberate defender tackle of a slow playable ball, not a save or a deflection.
+ {const c=scenario(online,team);pass(c,'pass');const g=c.g,q=g.players[(1-team)*11+3];Object.assign(g.ball,{owner:null,x:c.dir*20,z:18,y:.23,vx:c.dir*5,vz:0,vy:0});g.clearBallForTackle(q,-c.dir,0);assert(!g.v438Phase?.indices.includes(c.target));g.receiveBall(c.target);assert.equal(g.ball.owner,c.target);}
+ // Actual goalkeeper parry through the existing keeper algorithm, no mock save counter.
+ {const c=scenario(online,team);const g=c.g,keeper=(1-team)*11,k=g.players[keeper];
+  fixed(.5,()=>as(g,team,()=>g.releaseShot(c.i,.65,'normal')));Object.assign(k,{x:c.dir*55,z:0,diveTimer:0,face:-c.dir*Math.PI/2});g.players[c.target].z=18;
+  Object.assign(g.ball,{owner:null,x:c.dir*54.7,z:.25,y:.75,vx:c.dir*32,vz:0,vy:0,saveBlockedBy:-1,lock:0});
+  const saves=g.saves[1-team];fixed(0,()=>g.resolveKeepers(dt));assert.equal(g.saves[1-team],saves+1);assert.equal(g.ball.owner,null);assert(g.v438Phase?.indices.includes(c.target));whistle(c);}
+ // Goalkeeper line-of-sight obstruction vs an unrelated passive attacker.
+ for(const blocks of [false,true]){
+  const c=scenario(online,team);const g=c.g,k=g.players[(1-team)*11];fixed(.5,()=>as(g,team,()=>g.releaseShot(c.i,.65,'normal')));
+  Object.assign(k,{x:c.dir*58,z:0});Object.assign(g.players[c.target],{x:c.dir*55,z:blocks?0:8,vx:0,vz:0});
+  Object.assign(g.ball,{owner:null,x:c.dir*46,z:0,y:.8,vx:c.dir*25,vz:0,vy:0});assert.equal(g.v438Interference(),blocks);
+ }
+ // AI position correction without teleportation or changes to general speed.
+ {const c=scenario(online,team,38);const g=c.g,p=g.players[c.target];p.homeX=c.dir*32;p.x=c.dir*38;p.vx=p.vz=0;g.players[c.i].aiTimer=100;
+  if(g.controllers)g.controllers[team].active=c.i;else g.active=c.i;
+  fixed(.99,()=>g.updateAI(dt));assert(p.vx*c.dir<0);assert.equal(p.x,c.dir*38);}
+ // A new deliberate teammate touch resets the snapshot before a later pass.
+ {const c=scenario(online,team);pass(c,'pass');const g=c.g,other=team*11+7;g.receiveBall(other);g.players[c.target].x=c.dir*29;g.pickPassTarget=()=>g.players[c.target];fixed(.5,()=>as(g,team,()=>g.kickPass(false,.5,'')));g.players[c.target].x=c.dir*40;g.receiveBall(c.target);assert.equal(g.ball.owner,c.target);}
+}
+console.log('V43.8 actual receive path, passive/active challenge, goalkeeper sight, deliberate tackle, real keeper parry and offensive AI passed');
+// Test the authoritative action and real socket transport of two identical freeze/restart packets.
+{
+ const {WebSocketServer,WebSocket}=await import('ws'),{once}=await import('node:events');
+ const wsServer=new WebSocketServer({host:'127.0.0.1',port:0});await once(wsServer,'listening');
+ const clients=[],peers=new Map(),network=new AuthorityMatch(make,create(true).opts),c=scenario(true),g=network.game;
+ // Keep the actual authority callbacks attached; transplant only deterministic setup.
+ g.restart=null;g.goalFlow=null;g.paused=false;
+ for(let i=0;i<22;i++)Object.assign(g.players[i],{x:c.g.players[i].x,z:c.g.players[i].z,vx:0,vz:0});
+ Object.assign(g.ball,c.g.ball);g.lastTouchTeam=0;g.lastTouchPlayer=c.i;g.controllers[0].active=c.i;g.pickPassTarget=()=>g.players[c.target];g.updateAI=()=>{};
+ function packet(socket,match){return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{socket.off('message',on);reject(Error('V43.8 socket fixture timeout'));},4000);function on(raw){const m=JSON.parse(String(raw));if(match(m)){clearTimeout(timer);socket.off('message',on);resolve(m);}}socket.on('message',on);});}
+ wsServer.on('connection',(peer,req)=>{const side=Number(new URL(req.url,'http://fixture').searchParams.get('side'));peers.set(side,peer);peer.on('message',raw=>{const m=JSON.parse(String(raw));network.input(side,m.input);peer.send(JSON.stringify({ack:m.id}));});});
+ let id=0;
+ async function input(side,action){const n=++id,p=packet(clients[side],m=>m.ack===n);clients[side].send(JSON.stringify({id:n,input:action}));await p;}
+ async function publish(){const s=network.snapshot(),pending=clients.map(c=>packet(c,m=>m.seq===s.seq));for(const p of peers.values())p.send(JSON.stringify(s));const [a,b]=await Promise.all(pending);assert.deepEqual(a,b);return a;}
+ try{
+  for(const side of [0,1]){const socket=new WebSocket('ws://127.0.0.1:'+wsServer.address().port+'/?side='+side);clients.push(socket);await once(socket,'open');}
+  await input(0,{type:'action',action:'pass',power:.6,swipe:''});assert(g.v438Phase?.indices.includes(c.target));
+  Object.assign(g.ball,{owner:null,x:31.5,z:0,y:.23,lock:0});g.moveBall(dt);assert(g.v438Replay);
+  const a=await publish();assert(a.offside&&a.restart.indirect&&a.players[c.target].x===32);assert(a.events.some(e=>e.kind==='foul'&&e.data.type==='offside'));
+  const time=a.time;await input(1,{type:'action',action:'shoot',power:1,swipe:''});for(let i=0;i<149;i++)network.tick();const b=await publish();assert(b.offside&&b.time===time);
+  network.tick();const after=await publish();assert(!after.offside&&after.restart.indirect&&after.time===time);assert.deepEqual(after.score,[0,0]);assert.equal(after.restart.x,a.restart.x);
+ }finally{for(const socket of clients)socket.terminate();for(const peer of peers.values())peer.terminate();await new Promise(resolve=>wsServer.close(resolve));}
+}
+console.log('V43.8 real localhost two-client authoritative offside, whistle, frozen kick positions, time and indirect restart passed');

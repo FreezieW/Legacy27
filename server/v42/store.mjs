@@ -127,7 +127,7 @@ export class MarketStore{
  async cycle(c){return n((await c.query('SELECT floor(extract(epoch from clock_timestamp())*1000/$1)::bigint AS cycle',[this.config.cycleMs])).rows[0].cycle);}
  offlineOffers(user,cycle){
   const hash=id=>createHmac('sha256',this.secret).update(user+'|'+cycle+'|'+id).digest('hex');
-  return [...this.catalog.byId.values()].filter(p=>availability(p).active&&availability(p).channels.includes('market')).map(p=>({p,key:hash(p.id)})).sort((a,b)=>a.key.localeCompare(b.key)||a.p.id.localeCompare(b.p.id)).slice(0,this.config.offerCount).map(({p})=>({playerId:p.id,buyPrice:quote(p,this.config)}));
+  return [...this.catalog.byId.values()].filter(p=>!p.totwNumber&&availability(p).active&&availability(p).channels.includes('market')).map(p=>({p,key:hash(p.id)})).sort((a,b)=>a.key.localeCompare(b.key)||a.p.id.localeCompare(b.p.id)).slice(0,this.config.offerCount).map(({p})=>({playerId:p.id,buyPrice:quote(p,this.config)}));
  }
  async offlineSearch(user,f={},page=0,sort='price'){
   if(!Number.isSafeInteger(page)||page<0||page>10000)reject('Invalid page');

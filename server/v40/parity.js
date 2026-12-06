@@ -22,6 +22,7 @@ function spatial(obj,side){
 function project(s,side){
  const players=Array.from({length:22},(_,i)=>spatial(s.players[swapIndex(i,side)],side));
  return {...s,players,ball:spatial(s.ball,side),score:swapPair(s.score,side),active:swapIndex(s.active[side],side),
+  offside:s.offside?{...spatial(s.offside,side),lineX:side?-s.offside.lineX:s.offside.lineX,attackerX:side?-s.offside.attackerX:s.offside.attackerX,centerZ:side?-s.offside.centerZ:s.offside.centerZ}:null,
   restart:spatial(s.restart,side),goalFlow:spatial(s.goalFlow,side),lastGoalScorer:swapIndex(s.lastGoalScorer,side),lastGoalTeam:swapTeam(s.lastGoalTeam,side),
   cameraX:side?-s.cameraX:s.cameraX,cameraZ:side?-s.cameraZ:s.cameraZ,
   replay:s.replay?spatial(s.replay,side):null,goalNetTarget:spatial(s.goalNetTarget,side),setpieceFlightCam:spatial(s.setpieceFlightCam,side),
@@ -88,7 +89,7 @@ function createReplica(game,room,send,ui){
    game.seconds=v.time;game.halfSeconds=v.maxTime/2;game.half=v.half;game.score=v.score;game.onHalf=!!v.onHalf;
    Object.assign(game.ball,v.ball);
    for(let i=0;i<22;i++)Object.assign(game.players[i],v.players[i]);
-   game.active=v.active;game.restart=v.restart;game.goalFlow=v.goalFlow;game.celebrationTimer=v.celebrationTimer;game.lastGoalScorer=v.lastGoalScorer;game.lastGoalTeam=v.lastGoalTeam;game.goalStyle=v.goalStyle;game.replayData=v.replay;game.setpieceFlightCam=v.setpieceFlightCam;game.goalNetTarget=v.goalNetTarget;game.finesseTrail=v.finesseTrail;
+   game.active=v.active;game.restart=v.restart;game.v438Replay=v.offside;game.goalFlow=v.goalFlow;game.celebrationTimer=v.celebrationTimer;game.lastGoalScorer=v.lastGoalScorer;game.lastGoalTeam=v.lastGoalTeam;game.goalStyle=v.goalStyle;game.replayData=v.replay;game.setpieceFlightCam=v.setpieceFlightCam;game.goalNetTarget=v.goalNetTarget;game.finesseTrail=v.finesseTrail;
    if(Number.isFinite(v.cameraX))game.cameraX=v.cameraX;if(Number.isFinite(v.cameraZ))game.cameraZ=v.cameraZ;
    if(v.stats)for(const [k,value] of Object.entries(v.stats))game[k]=side&&Array.isArray(value)&&value.length===2?swapPair(value,side):value;
    // Snapshot transitions recover UI on reconnect without replaying duplicate events.
@@ -99,8 +100,8 @@ function createReplica(game,room,send,ui){
    if(newPhase==='replay'&&oldPhase!=='replay')ui.showGoalReplay(v.replay||v.goalFlow);
    if(newPhase==='replay')game.callbacks.onReplayProgress?.(clamp(v.goalFlow.elapsed/(v.replay?.duration||1),0,1));
    const restartKey=r=>r?r.type+':'+r.team+':'+r.index:'';
-   if(first||restartKey(v.restart)!==restartKey(old?.restart)){game.callbacks.onRestart?.(v.restart?.type??null,v.restart?.team??0);}
-   if(v.restart&&['freekick','penalty'].includes(v.restart.type))game.callbacks.onSetpieceAim?.(v.restart.aimZ||0);
+   if(first||!!v.offside!==!!old?.offside||restartKey(v.restart)!==restartKey(old?.restart)){game.callbacks.onRestart?.(v.offside?null:v.restart?.indirect?'indirect':v.restart?.type??null,v.restart?.team??0);}
+   if(v.restart&&!v.restart.indirect&&!v.offside&&['freekick','penalty'].includes(v.restart.type))game.callbacks.onSetpieceAim?.(v.restart.aimZ||0);
    if(v.onHalf&&!old?.onHalf)game.callbacks.onHalf?.(v.score);
    if(old?.onHalf&&!v.onHalf&&!localPause)hidePanel();
    for(const event of s.events||[]){
@@ -120,7 +121,7 @@ function createReplica(game,room,send,ui){
  game.__legacyOnline=api;
  // Original frame, renderer, HUD, joystick and action handlers remain in place. Never tick client physics.
  game.tick=()=>{};
- game.action=(act,power=.5,swipe='')=>{if(game.paused||finished||disconnected)return;if(act==='second')game.secondDefender=true;if(act==='sprint')game.sprint=true;pushInput(true);send({type:'action',action:act,power,swipe});};
+ game.action=(act,power=.5,swipe='')=>{if(game.paused||game.v438Replay||finished||disconnected)return;if(act==='second')game.secondDefender=true;if(act==='sprint')game.sprint=true;pushInput(true);send({type:'action',action:act,power,swipe});};
  game.pause=toggle=>api.pause(toggle);
  game.skipGoalReplay=()=>{if(game.goalFlow?.phase==='replay')send({type:'skipReplay'});};
  game.continueHalf=()=>{};

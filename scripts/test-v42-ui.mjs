@@ -3,7 +3,7 @@ import {filtersMarkup,cardsMarkup,createMarketApi} from '../server/v42/client.mj
 const catalog=[{id:'p',first:'Test',last:'Player',pos:'ST',nation:'Germany',league:'League',club:'Club'}];
 const online=filtersMarkup('online',{quality:'gold'},catalog),offline=filtersMarkup('offline',{},catalog);
 for(const k of ['name','quality','type','position','nation','league','club','minRating','maxRating','minBid','maxBid','minBuy','maxBuy'])assert(online.includes('data-filter42="'+k+'"'));
-assert(!offline.includes('data-filter42="minBid"'));assert(!offline.includes('data-filter42="maxBid"'));assert(online.includes('value="gold" selected'));
+assert.equal(offline,'');assert(online.includes('value="gold" selected'));
 const strip=cardsMarkup([{player_id:'p',buy_price:100},{player_id:'p',buy_price:200}],1,()=>'<div class="player-card">Original card fixture</div>',()=>catalog[0]);
 assert.equal((strip.match(/role="option"/g)||[]).length,2);assert.equal((strip.match(/aria-selected="true"/g)||[]).length,1);assert(strip.includes('Original card fixture'));
 assert.throws(()=>createMarketApi({}));let flush=0,refresh=0;

@@ -118,7 +118,7 @@ export class MarketStore{
  }
  async offlineSearch(user,f={},page=0,sort='price'){
   if(!Number.isSafeInteger(page)||page<0||page>10000)reject('Invalid page');
-  return this.tx(async c=>{await this.lock(c);const cycle=await this.cycle(c),bought=new Set((await c.query('SELECT player_id FROM legacy_v42_offline_purchases WHERE user_id=$1 AND cycle=$2',[user,cycle])).rows.map(x=>x.player_id));const rows=this.offlineOffers(user,cycle).filter(o=>(!f.playerId||o.playerId===f.playerId)&&matches(this.player(o.playerId),o,f)).map(o=>({...o,bought:bought.has(o.playerId)}));rows.sort((a,b)=>sort==='rating'?this.player(b.playerId).ovr-this.player(a.playerId).ovr:sort==='priceDesc'?b.buyPrice-a.buyPrice:a.buyPrice-b.buyPrice);return {cycle,rows:rows.slice(page*this.config.pageSize,(page+1)*this.config.pageSize),count:rows.length,page};});
+  return this.tx(async c=>{await this.lock(c);const cycle=await this.cycle(c),bought=new Set((await c.query('SELECT player_id FROM legacy_v42_offline_purchases WHERE user_id=$1 AND cycle=$2',[user,cycle])).rows.map(x=>x.player_id));const rows=this.offlineOffers(user,cycle).filter(o=>(!f.playerId||o.playerId===f.playerId)&&matches(this.player(o.playerId),o,f)).map(o=>({...o,bought:bought.has(o.playerId)}));rows.sort((a,b)=>sort==='rating'?this.player(b.playerId).ovr-this.player(a.playerId).ovr:sort==='priceDesc'?b.buyPrice-a.buyPrice:a.buyPrice-b.buyPrice);return {cycle,nextRotationAt:(cycle+1)*this.config.cycleMs,rows:rows.slice(page*this.config.pageSize,(page+1)*this.config.pageSize),count:rows.length,page};});
  }
  async offlineBuy(user,op,cycle,id){
   return this.operation(user,op,['offlineBuy',cycle,id],async c=>{

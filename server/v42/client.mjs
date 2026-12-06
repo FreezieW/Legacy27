@@ -8,6 +8,7 @@ const opt=(v,t,selected=false)=>'<option value="'+esc(v)+'"'+(selected?' selecte
 const btn=(a,t,attrs='')=>'<button type="button" data-action42="'+esc(a)+'" '+attrs+'>'+esc(t)+'</button>';
 const tile=(a,k,t,d)=>'<button type="button" class="m42-tile" data-action42="'+esc(a)+'"><small>'+esc(k)+'</small><strong>'+esc(t)+'</strong><span>'+esc(d)+'</span></button>';
 export function filtersMarkup(mode,f,catalog){
+ if(mode!=='online')return '';
  return '<div class="m42-filters">'+fields.filter(([k])=>mode==='online'||!['minBid','maxBid'].includes(k)).map(([k,t,type])=>{
   let input;
   if(type==='text'||type==='number')input='<input data-filter42="'+k+'" aria-label="'+esc(t)+'" type="'+type+'" '+(type==='number'?'min="0" step="1" inputmode="numeric"':'maxlength="120"')+' value="'+esc(f[k]||'')+'" placeholder="Alle">';
@@ -21,7 +22,7 @@ const info=(k,v)=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>';
 const remaining=(date,offset)=>{if(!date)return '–';const n=Math.max(0,Math.ceil((new Date(date).getTime()-Date.now()-offset)/1000));return (n>=3600?Math.floor(n/3600)+' h ':'')+String(Math.floor(n%3600/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');};
 export function cardsMarkup(rows,selected,card,player){
  return '<div class="m42-strip" role="listbox" aria-label="Spielerkarten" tabindex="0">'+rows.map((r,i)=>{
-  const p=player(pid(r));return '<button type="button" role="option" aria-selected="'+(i===selected)+'" aria-label="'+esc((p?.first||'')+' '+(p?.last||pid(r))+' '+(p?.ovr||''))+'" class="m42-card '+(i===selected?'selected':'')+'" data-action42="select:'+i+'">'+card(pid(r),'normal')+'<small>'+esc(r.bought?'Verkauft':fmt(r.buy_price??r.buyPrice??''))+'</small></button>';
+  const p=player(pid(r)),markup=p?card(pid(r),'normal'):'';return '<button type="button" role="option" aria-selected="'+(i===selected)+'" aria-label="'+esc((p?.first||'')+' '+(p?.last||pid(r))+' '+(p?.ovr||''))+'" class="m42-card '+(i===selected?'selected':'')+'" data-action42="select:'+i+'">'+ (markup||'<span class="m42-card-unavailable">Spielerkarte nicht verfügbar</span>') +(p?'<span class="m42-card-meta"><span>'+esc(p.nation||'')+'</span><span>'+esc(p.club||'')+'</span></span>':'')+'<small>'+esc(r.bought?'Verkauft':fmt(r.buy_price??r.buyPrice??''))+'</small></button>';
  }).join('')+'</div>';
 }
 export function createMarketApi({fetcher=globalThis.fetch,flush,refreshClub,base='/api/v42/'}){
@@ -39,10 +40,10 @@ export function createMarketApi({fetcher=globalThis.fetch,flush,refreshClub,base
 }
 export function mountMarket(root,{api,card,player,catalog,onBack=()=>{}}){
  if(!root||!api||typeof card!=='function'||typeof player!=='function'||!Array.isArray(catalog))throw Error('Missing market host');
- const size=20,s={mode:'online',section:'home',filters:{},sort:'price',page:0,category:'active',data:{rows:[],count:0},selected:0,notice:'',busy:false,details:false,offset:0,inventory:[],query:'',listing:null,coins:null,disposed:false};
+ const size=20,s={mode:'online',section:'home',filters:{},sort:'price',page:0,category:'active',data:{rows:[],count:0},selected:0,notice:'',busy:false,details:false,offset:0,inventory:[],query:'',listing:null,coins:null,disposed:false,nextRefresh:0};
  root.classList.add('m42');
  const current=()=>s.data.rows?.[s.selected];
- const nav=()=>'<div class="m42-nav">'+btn('home','‹ Märkte')+(s.mode==='online'?btn('online-home','Online-Transfermarkt')+btn('filters','Transfersuche')+btn('transfers','Transferliste')+btn('candidates','Kandidatenliste'):btn('filters','Transfersuche'))+'</div>';
+ const nav=()=>'<div class="m42-nav">'+btn('home','‹ Märkte')+(s.mode==='online'?btn('online-home','Online-Transfermarkt')+btn('filters','Transfersuche')+btn('transfers','Transferliste')+btn('candidates','Kandidatenliste'):'')+'</div>';
  const pager=count=>'<div class="m42-pager">'+btn('prev','‹ Vorherige Seite',s.page<=0?'disabled':'')+'<b>SEITE '+(s.page+1)+' / '+Math.max(1,Math.ceil(count/size))+'</b>'+btn('next','Nächste Seite ›',(s.page+1)*size>=count?'disabled':'')+'</div>';
  const sorting=()=>'<label>Sortierung <select data-sort42>'+[['price','Preis aufsteigend'],['priceDesc','Preis absteigend'],['rating','Rating'],...(s.mode==='online'?[['time','Verbleibende Zeit']]:[])].map(([v,t])=>opt(v,t,s.sort===v)).join('')+'</select></label>';
  const details=r=>{const p=player(pid(r));if(!s.details||!p)return '';return '<div class="m42-details"><h3>'+esc((p.first||'')+' '+p.last)+'</h3><div class="m42-info">'+[['Rating',p.ovr],['Position',p.pos],['Nationalität',p.nation],['Liga',p.league],['Verein',p.club],...Object.entries(p.stats||{})].map(([k,v])=>info(k,v)).join('')+'</div>'+btn('details','Details schließen')+'</div>';};
@@ -59,13 +60,14 @@ export function mountMarket(root,{api,card,player,catalog,onBack=()=>{}}){
    if(active&&!r.own)a='<input id="m42-bid" class="m42-bid" type="number" inputmode="numeric" min="'+min+'" value="'+min+'" max="'+(num(r.buy_price)-1)+'" aria-label="Gebot">'+btn('bid','Gebot abgeben',min>=num(r.buy_price)?'disabled':'')+btn('buy','Sofort kaufen','class="m42-primary"');
    a+=s.section==='candidates'?btn('unwatch','Beobachtung entfernen'):active&&!r.own?btn('watch','Beobachten'):'';
   }
-  return '<div class="m42-actions">'+a+btn('compare','Preisvergleich')+btn('details','Spielerdetails')+'</div>';
+  return '<div class="m42-actions">'+a+(s.mode==='online'?btn('compare','Preisvergleich'):'')+btn('details','Spielerdetails')+'</div>';
  }
  function results(){
-  const rows=s.data.rows||[],r=current(),heading=s.section==='transfers'?'TRANSFERLISTE':s.section==='candidates'?'KANDIDATENLISTE':'LIVE-SUCHERGEBNISSE';
+  const rows=s.data.rows||[],r=current(),heading=s.mode==='offline'?'OFFLINE-TRANSFERMARKT':s.section==='transfers'?'TRANSFERLISTE':s.section==='candidates'?'KANDIDATENLISTE':'LIVE-SUCHERGEBNISSE';
   const cats=s.section==='transfers'?'<div class="m42-nav">'+btn('inventory','Spieler anbieten','class="m42-primary"')+[['active','Aktive Angebote'],['sold','Verkaufte Spieler'],['expired','Abgelaufene Angebote']].map(([v,t])=>btn('category:'+v,t,'aria-pressed="'+(s.category===v)+'"')).join('')+'</div>':'';
   let i='';
   if(r)i=s.mode==='offline'?info('Fester Kaufpreis',fmt(r.buyPrice))+info('Angebot',r.bought?'Verkauft':'Verfügbar'):info('Startgebot',fmt(r.start_price))+info('Aktuelles Gebot',num(r.high_bid)?fmt(r.high_bid):'–')+info('Sofortkaufpreis',fmt(r.buy_price))+info('Verbleibende Zeit',r.status&&r.status!=='active'?'Beendet':remaining(r.ends_at,s.offset))+info('Gebotsstatus',statuses[r.own_status||r.status]||'–')+info('Eigenes Gebot',num(r.last_bid)?fmt(r.last_bid):'–')+info('Anzahl Gebote',r.bid_count||0)+(r.status==='sold'?info('Verkaufspreis',fmt(r.sale_price))+(r.seller_net!=null?info('Nettoerlös',fmt(r.seller_net)):'')+info('Verkaufszeit',new Date(r.settled_at).toLocaleString('de-DE')):'');
+  if(s.mode==='offline')return nav()+'<h2>'+heading+'</h2><div class="m42-rotation"><span>20 Angebote pro Rotation</span><strong>Neue Angebote in <span data-rotation42>'+remaining(s.data.nextRotationAt,s.offset)+'</span></strong></div><div class="m42-results">'+(rows.length?cardsMarkup(rows,s.selected,card,player)+'<div class="m42-offline-purchase"><h3>'+esc((player(pid(r))?.first||'')+' '+(player(pid(r))?.last||''))+'</h3><div class="m42-info">'+i+'</div>'+actions(r)+details(r)+'</div>':'<div class="m42-empty">Angebote werden geladen …</div>')+'</div>';
   return nav()+'<h2>'+heading+'</h2>'+cats+'<div class="m42-nav">'+(s.section==='results'?btn('filters','‹ Filter bearbeiten')+sorting():'')+btn('refresh','Aktualisieren')+'<small>'+num(s.data.count)+' Angebote</small></div><div class="m42-results">'+(rows.length?cardsMarkup(rows,s.selected,card,player)+'<div class="m42-info">'+i+'</div>'+actions(r)+details(r):'<div class="m42-empty">Keine Angebote gefunden.</div>')+pager(num(s.data.count))+'</div>';
  }
  const visibleInventory=()=>s.inventory.filter(c=>{const p=player(c.playerId);return !s.query||((p?.first||'')+' '+(p?.last||'')+' '+(p?.club||'')).toLowerCase().includes(s.query.toLowerCase());}).sort((a,b)=>num(player(b.playerId)?.ovr)-num(player(a.playerId)?.ovr));
@@ -80,11 +82,13 @@ export function mountMarket(root,{api,card,player,catalog,onBack=()=>{}}){
   else if(s.section==='onlineHome')body=nav()+'<h2>ONLINE-TRANSFERMARKT</h2><div class="m42-tiles">'+tile('filters','TRANSFERSUCHE','TRANSFERMARKT','Spieler suchen, bieten und kaufen')+tile('transfers','DEINE AUKTIONEN','TRANSFERLISTE','Spieler anbieten und Angebote verwalten')+tile('candidates','DEINE FAVORITEN','KANDIDATENLISTE','Gebote und beobachtete Spieler')+'</div>';
   else if(s.section==='filters')body=nav()+'<h2>TRANSFERSUCHE</h2>'+filtersMarkup(s.mode,s.filters,catalog)+'<div class="m42-actions">'+btn('search','Suche starten','class="m42-primary"')+btn('reset','Alle Filter zurücksetzen')+sorting()+'</div>';
   else body=s.section==='inventory'?inventoryView():results();
+  const oldScroll=root.querySelector('.m42-strip')?.scrollLeft||0;
   root.innerHTML=(s.notice?'<div role="status" class="m42-message">'+esc(s.notice)+'</div>':'')+body;
+  const strip=root.querySelector('.m42-strip');if(strip)strip.scrollLeft=oldScroll;
  }
  async function load(){
   const route=s.section==='results'?(s.mode==='online'?'search':'offline'):s.section==='transfers'?'transfers':'candidates',old=key(current());
-  const data=await api.get(route,s.section==='results'?{...s.filters,page:s.page,sort:s.sort}:{page:s.page,category:s.category});
+  const data=await api.get(route,s.mode==='offline'?{}:s.section==='results'?{...s.filters,page:s.page,sort:s.sort}:{page:s.page,category:s.category});
   s.data=data;s.offset=Number(data.serverNow||Date.now())-Date.now();s.selected=Math.max(0,(data.rows||[]).findIndex(r=>key(r)===old));render();
  }
  async function inventory(){const d=await api.get('inventory');s.inventory=d.cards||[];s.coins=d.coins;s.page=0;s.listing=null;s.section='inventory';render();}
@@ -92,7 +96,8 @@ export function mountMarket(root,{api,card,player,catalog,onBack=()=>{}}){
   if(s.busy||s.disposed)return;s.busy=true;s.notice='';
   try{
    const r=current();
-   if(a==='home'||a==='online-home'||a==='offline-home'||a==='filters'){s.section=a==='home'?'home':a==='online-home'?'onlineHome':'filters';if(a==='online-home'||a==='offline-home'){s.mode=a==='online-home'?'online':'offline';s.filters={};s.sort='price';}s.page=0;s.details=false;render();}
+   if(a==='offline-home'){s.mode='offline';s.section='results';s.filters={};s.sort='price';s.page=0;s.details=false;s.data={rows:[],count:0};s.selected=0;render();await load();}
+   else if(a==='home'||a==='online-home'||a==='filters'){s.section=a==='home'?'home':a==='online-home'?'onlineHome':'filters';if(a==='online-home'||a==='offline-home'){s.mode=a==='online-home'?'online':'offline';s.filters={};s.sort='price';}s.page=0;s.details=false;render();}
    else if(a==='back'){dispose();onBack();}
    else if(a==='reset'){s.filters={};render();}
    else if(a.startsWith('clear:')){delete s.filters[a.slice(6)];if(a==='clear:name')delete s.filters.playerId;render();}
@@ -121,7 +126,10 @@ export function mountMarket(root,{api,card,player,catalog,onBack=()=>{}}){
  const change=e=>{if(e.target.hasAttribute?.('data-sort42')){s.sort=e.target.value;s.page=0;if(s.section==='results')void handle('refresh');}};
  const keyboard=e=>{if(!e.target.closest?.('.m42-strip')||!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();e.stopPropagation();const items=[...root.querySelectorAll('.m42-strip [data-action42]')],old=items.indexOf(e.target.closest?.('[data-action42]')),i=Math.min(items.length-1,Math.max(0,(old<0?s.selected:old)+(e.key==='ArrowRight'?1:-1)));if(i>=0)void handle('select:'+i).then(()=>root.querySelector('[data-action42="select:'+i+'"]')?.focus());};
  root.addEventListener('click',click);root.addEventListener('input',input);root.addEventListener('change',change);root.addEventListener('keydown',keyboard);
- const timer=setInterval(()=>{if(!root.isConnected){dispose();return;}if(document.hidden||s.busy||!['results','transfers','candidates'].includes(s.section)||root.contains(document.activeElement)&&['INPUT','SELECT'].includes(document.activeElement?.tagName))return;void handle('refresh');},10000);
- function dispose(){if(s.disposed)return;s.disposed=true;clearInterval(timer);root.removeEventListener('click',click);root.removeEventListener('input',input);root.removeEventListener('change',change);root.removeEventListener('keydown',keyboard);}
+ const updateOffline=()=>{if(s.mode!=='offline'||s.section!=='results')return;const el=root.querySelector('[data-rotation42]');if(el)el.textContent=remaining(s.data.nextRotationAt,s.offset);if(document.hidden||s.busy)return;const due=!s.data.nextRotationAt||Date.now()+s.offset>=s.data.nextRotationAt;if(due&&Date.now()>=s.nextRefresh){s.nextRefresh=Date.now()+4000;void handle('refresh');}};
+ const clock=setInterval(()=>{if(!root.isConnected){dispose();return;}updateOffline();},500);
+ const visibility=()=>{if(!document.hidden)updateOffline();};document.addEventListener('visibilitychange',visibility);
+ const timer=setInterval(()=>{if(!root.isConnected){dispose();return;}if(s.mode==='offline'||document.hidden||s.busy||!['results','transfers','candidates'].includes(s.section)||root.contains(document.activeElement)&&['INPUT','SELECT'].includes(document.activeElement?.tagName))return;void handle('refresh');},10000);
+ function dispose(){if(s.disposed)return;s.disposed=true;clearInterval(timer);clearInterval(clock);document.removeEventListener('visibilitychange',visibility);root.removeEventListener('click',click);root.removeEventListener('input',input);root.removeEventListener('change',change);root.removeEventListener('keydown',keyboard);}
  render();return {dispose};
 }

@@ -27,7 +27,7 @@ export function createMarketRouter({store,authenticate,publicOrigin,log=()=>{}})
    if(!write){
     const params=Object.fromEntries(url.searchParams),page=Number(params.page||0),sort=params.sort||'price';
     if(action==='search')result=await store.search(params,page,sort,user);
-    else if(action==='offline')result=await store.offlineSearch(user,params,page,sort);
+    else if(action==='offline')result=await store.offlineSearch(user,{},0,'price');
     else if(action==='inventory')result=await store.inventory(user);
     else if(action==='club')result=await store.clubView(user);
     else if(action==='candidates'||action==='transfers'){const rows=action==='candidates'?await store.candidates(user,page):await store.transferList(user,page,params.category);result={rows,count:Number(rows[0]?.total||0),page};}

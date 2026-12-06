@@ -1,0 +1,68 @@
+// Real PostgreSQL transactions on a disposable schema only. Never production fixtures.
+import assert from 'node:assert/strict';
+import {randomUUID,randomBytes} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import pg from 'pg';
+import {MarketStore} from '../server/v42/store.mjs';
+import {quote,limits,net} from '../server/v42/rules.mjs';
+const config=JSON.parse(readFileSync(new URL('../server/v42/config.json',import.meta.url),'utf8'));
+if(process.env.V42_TEST_ISOLATED!=='1'||!process.env.DATABASE_URL)throw Error('Explicit isolated test mode required');
+const schema='legacy_v42_test_'+randomBytes(12).toString('hex'),connectionString=process.env.DATABASE_URL;
+const admin=new pg.Pool({connectionString,max:1,connectionTimeoutMillis:5000,query_timeout:10000});
+let pool,created=false;
+const users=Array.from({length:3},()=>randomUUID()),[seller,buyer,other]=users;
+const p=(id,ovr,rarity='gold',type='common')=>({id,first:'Fixture',last:id,ovr,rarity,type,pos:'ST',nation:'Germany',league:'League',club:'Club',price:1000,stats:{PAC:85,SHO:84,DRI:82}});
+const players=[p('gold85',85),p('gold90',90),p('icon95',95,'icon','icon'),p('hero88',88,'hero','hero'),...Array.from({length:25},(_,i)=>p('p'+i,75+i%10))],catalog={byId:new Map(players.map(x=>[x.id,x]))};
+const owned=(playerId,tradeable=true)=>{const id=randomUUID();return {id,instanceId:id,playerId,tradeable,type:'common',games:0,goals:0,assists:0};};
+const cards=Array.from({length:230},(_,i)=>owned(i===229?'icon95':'gold85')),untradeable=owned('gold90',false),inSquad=owned('gold90');
+cards.push(untradeable,inSquad);
+const initial=20000000,secret=randomBytes(32).toString('hex');
+try{
+ await admin.query('CREATE SCHEMA "'+schema+'"');created=true;
+ pool=new pg.Pool({connectionString,options:'-c search_path='+schema,max:6,connectionTimeoutMillis:5000,statement_timeout:8000,query_timeout:12000});
+ const authority=async c=>assert.equal((await c.query('SELECT current_schema() AS name')).rows[0].name,schema);
+ const tx=async fn=>{const c=await pool.connect();try{await c.query('BEGIN');await authority(c);const v=await fn(c);await c.query('COMMIT');return v;}catch(e){try{await c.query('ROLLBACK');}catch{}throw e;}finally{c.release();}};
+ await tx(async c=>{for(const path of ['../server/schema.sql','../server/v42/schema.sql'])await c.query(readFileSync(new URL(path,import.meta.url),'utf8'));});
+ for(const [i,id] of users.entries()){await pool.query('INSERT INTO legacy_users(id,name,name_key,salt,password_hash) VALUES($1,$2,$2,$3,$3)',[id,'fixture'+i,'fixture']);await pool.query('INSERT INTO legacy_clubs(user_id,state) VALUES($1,$2::jsonb)',[id,JSON.stringify({coins:initial,cards:i===0?cards:[],squad:i===0?[inSquad.id]:[],version:2})]);}
+ const create=()=>new MarketStore({pool,tx,catalog,config,secret,authority});
+ let m=create();const get=async id=>(await pool.query('SELECT state FROM legacy_clubs WHERE user_id=$1',[id])).rows[0].state;
+ const range=limits(players[0],config),start=Math.max(range.min,10000),buyPrice=start+5000;
+ assert.equal((await m.inventory(seller)).cards.length,230);assert((await m.inventory(seller)).cards.some(x=>x.id===cards[229].id));
+ await assert.rejects(()=>m.list(seller,randomUUID(),'missing',start,buyPrice,1));
+ await assert.rejects(()=>m.list(seller,randomUUID(),untradeable.id,start,buyPrice,1));
+ await assert.rejects(()=>m.list(seller,randomUUID(),inSquad.id,start,buyPrice,1));
+ const listOp=randomUUID(),a=await m.list(seller,listOp,cards[0].id,start,buyPrice,1);
+ assert.deepEqual(await m.list(seller,listOp,cards[0].id,start,buyPrice,1),a);
+ await assert.rejects(()=>m.list(seller,randomUUID(),cards[0].id,start,buyPrice,1));
+ await assert.rejects(()=>m.quicksell(seller,randomUUID(),cards[0].id));
+ await assert.rejects(()=>tx(async c=>{const s=await get(seller);await m.guardSave(c,seller,s,{...s,squad:[cards[0].id]});}));
+ assert.equal((await m.search({name:'fixture gold85',quality:'gold',type:'standard',position:'ST',nation:'Germany',league:'League',club:'Club',minRating:85,maxRating:85,minBid:start,maxBid:start,minBuy:buyPrice,maxBuy:buyPrice})).count,1);
+ await assert.rejects(()=>m.bid(seller,randomUUID(),a.id,start));
+ await assert.rejects(()=>m.bid(buyer,randomUUID(),a.id,start-1));
+ await assert.rejects(()=>m.bid(buyer,randomUUID(),a.id,buyPrice));
+ await m.watch(other,randomUUID(),a.id,true);assert.equal((await m.candidates(other))[0].own_status,'watching');
+ await m.bid(buyer,randomUUID(),a.id,start);assert.equal((await get(buyer)).coins,initial-start);
+ const bids=await Promise.allSettled([m.bid(other,randomUUID(),a.id,start+500),m.bid(other,randomUUID(),a.id,start+500)]);
+ assert.equal(bids.filter(x=>x.status==='fulfilled').length,1);assert.equal((await get(buyer)).coins,initial);assert.equal((await get(other)).coins,initial-start-500);
+ assert.equal((await m.candidates(buyer))[0].own_status,'outbid');await assert.rejects(()=>m.cancel(seller,randomUUID(),a.id));
+ const buys=await Promise.allSettled([m.buy(buyer,randomUUID(),a.id),m.buy(other,randomUUID(),a.id)]);
+ assert.equal(buys.filter(x=>x.status==='fulfilled').length,1);const winner=buys[0].status==='fulfilled'?buyer:other,loser=winner===buyer?other:buyer;
+ assert.equal((await get(winner)).coins,initial-buyPrice);assert.equal((await get(loser)).coins,initial);
+ assert.equal((await get(seller)).coins,initial+net(buyPrice,config));assert(!(await get(seller)).cards.some(x=>x.instanceId===cards[0].instanceId));assert.equal((await get(winner)).cards.filter(x=>x.instanceId===cards[0].instanceId).length,1);
+ assert.equal((await m.candidates(winner))[0].own_status,'won');assert.equal((await m.transferList(seller))[0].status,'sold');
+ const b=await m.list(seller,randomUUID(),cards[1].id,start,buyPrice,1);await m.bid(loser,randomUUID(),b.id,start);
+ await pool.query("UPDATE legacy_v42_auctions SET ends_at=clock_timestamp()-interval '1 second' WHERE id=$1",[b.id]);
+ await assert.rejects(()=>m.bid(winner,randomUUID(),b.id,start+500));
+ m=create();assert.equal(await m.expireBatch(),1);assert.equal(await m.expireBatch(),0);assert.equal((await get(loser)).coins,initial-start);assert((await get(loser)).cards.some(x=>x.instanceId===cards[1].instanceId));
+ const e=await m.list(seller,randomUUID(),cards[2].id,start,buyPrice,1);await pool.query("UPDATE legacy_v42_auctions SET ends_at=clock_timestamp()-interval '1 second' WHERE id=$1",[e.id]);
+ assert.equal(await m.expireBatch(),1);assert((await m.inventory(seller)).cards.some(x=>x.id===cards[2].id));await m.hide(seller,randomUUID(),e.id);assert(!(await m.transferList(seller)).some(x=>x.id===e.id));
+ const relist=await m.list(seller,randomUUID(),cards[2].id,start,buyPrice,72);await m.cancel(seller,randomUUID(),relist.id);assert((await m.inventory(seller)).cards.some(x=>x.id===cards[2].id));
+ const offline=await m.offlineSearch(winner);assert.equal(offline.count,20);const again=await m.offlineSearch(winner);assert.deepEqual(again,offline);
+ const item=offline.rows[0],balance=(await get(winner)).coins,op=randomUUID();
+ const receipt=await m.offlineBuy(winner,op,offline.cycle,item.playerId);assert.equal(receipt.price,item.buyPrice);assert.equal((await get(winner)).coins,balance-item.buyPrice);assert.deepEqual(await m.offlineBuy(winner,op,offline.cycle,item.playerId),receipt);
+ await assert.rejects(()=>m.offlineBuy(winner,randomUUID(),offline.cycle,item.playerId));assert((await m.offlineSearch(winner)).rows.find(x=>x.playerId===item.playerId).bought);
+ const active=await m.search();assert.equal(active.count,0);
+ console.log('V42 isolated PostgreSQL integration passed: inventory, duplicate IDs, ownership, filters, bids, refund, tax, concurrency, restart expiry, candidate and transfer list, offline cycle and idempotency');
+}finally{
+ await pool?.end();if(created)await admin.query('DROP SCHEMA "'+schema+'" CASCADE');await admin.end();
+}

@@ -25,6 +25,7 @@ export function quote(p,c){
  return Math.min(c.maxPrice,Math.max(lo,Math.round(value/50)*50));
 }
 export function limits(p,c){const v=quote(p,c);return {min:Math.max(c.minimumPrice,Math.floor(v*c.onlineLowFactor/50)*50),max:Math.min(c.maxPrice,Math.ceil(v*c.onlineHighFactor/50)*50)};}
+export function quicksellValue(p,c){return Math.max(0,Math.min(Math.floor((Number(p.price)||0)*.35),Math.floor(limits(p,c).min*.5)));}
 export function net(price,c){return Math.floor(price*(100-c.taxPercent)/100);}
 export function increment(price){return Math.max(50,Math.ceil(price*.01/50)*50);}
 export function validateOffer(p,start,buy,hours,c){
@@ -44,7 +45,8 @@ export function matches(p,o,f={}){
 export function eligible(state,locked=new Set()){
  const squad=new Set(state?.squad||[]);return (state?.cards||[]).filter(c=>c.tradeable===true&&!squad.has(c.id)&&!locked.has(c.id));
 }
+const stable=v=>v===null||typeof v!=='object'?JSON.stringify(v):Array.isArray(v)?'['+v.map(stable).join(',')+']':'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+stable(v[k])).join(',')+'}';
 export function assertLockedSave(before,after,locked){
  const old=new Map((before.cards||[]).map(c=>[c.id,c])),next=new Map((after.cards||[]).map(c=>[c.id,c]));
- for(const id of locked){const a=old.get(id),b=next.get(id);if(!a||!b||JSON.stringify(a)!==JSON.stringify(b)||(after.squad||[]).includes(id))throw Error('Listed card locked');}
+ for(const id of locked){const a=old.get(id),b=next.get(id);if(!a||!b||stable(a)!==stable(b)||(after.squad||[]).includes(id))throw Error('Listed card locked');}
 }

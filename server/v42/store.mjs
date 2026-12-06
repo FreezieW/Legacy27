@@ -1,5 +1,5 @@
 import {randomUUID,createHash,createHmac} from 'node:crypto';
-import {quote,limits,net,increment,validateOffer,cardKind,quality,eligible,assertLockedSave,matches} from './rules.mjs';
+import {quote,limits,quicksellValue,net,increment,validateOffer,cardKind,quality,eligible,assertLockedSave,matches} from './rules.mjs';
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const reject=m=>{throw Error(m);};
 const n=v=>Number(v);
@@ -63,13 +63,14 @@ export class MarketStore{
  }
  async settle(c,a,buyer,price,isBuy){
   const clubs=await this.clubs(c,[a.seller,buyer,a.high_bidder]),seller=clubs.get(a.seller),recipient=clubs.get(buyer),card=owner(seller,a.card_id);
-  if(!card||card.instanceId!==a.instance_id||card.tradeable!==true||seller.squad.includes(card.id)||recipient.cards.some(x=>x.instanceId===card.instanceId||x.id===card.instanceId))reject('Inventory integrity conflict');
+  if(!card||card.instanceId!==a.instance_id||card.playerId!==a.player_id||card.tradeable!==true||seller.squad.includes(card.id)||recipient.cards.some(x=>x.instanceId===card.instanceId||x.id===card.instanceId))reject('Inventory integrity conflict');
   if(isBuy){if(a.high_bidder)coin(clubs.get(a.high_bidder),n(a.high_bid));coin(recipient,-price);}
   const proceeds=net(price,this.config);coin(seller,proceeds);
   seller.cards=seller.cards.filter(x=>x.id!==card.id);
   recipient.cards.push({...card,id:card.instanceId});
   await this.persist(c,clubs);
-  await c.query("UPDATE legacy_v42_auctions SET status='sold',buyer=$2,sale_price=$3,seller_net=$4,settled_at=clock_timestamp() WHERE id=$1 AND status='active'",[a.id,buyer,price,proceeds]);
+  await c.query("UPDATE legacy_v42_auctions SET status='sold',buyer=$2,sale_price=$3,seller_net=$4,sale_kind=$5,settled_at=clock_timestamp() WHERE id=$1 AND status='active'",[a.id,buyer,price,proceeds,isBuy?'buy':'auction']);
+  await c.query('INSERT INTO legacy_v42_candidates(user_id,auction_id,watching) VALUES($1,$2,true) ON CONFLICT(user_id,auction_id) DO UPDATE SET watching=true',[buyer,a.id]);
   const range=limits(this.player(a.player_id),this.config);
   if(price>=range.max*.9||price<=range.min*1.1)await c.query("INSERT INTO legacy_v42_audit(auction_id,event,price) VALUES($1,'price_boundary',$2)",[a.id,price]);
   return {id:a.id,status:'sold',price,proceeds};
@@ -86,9 +87,9 @@ export class MarketStore{
  async watch(user,op,id,watching){return this.operation(user,op,['watch',id,watching],async c=>{await this.auction(c,id);await c.query('INSERT INTO legacy_v42_candidates(user_id,auction_id,watching) VALUES($1,$2,$3) ON CONFLICT(user_id,auction_id) DO UPDATE SET watching=EXCLUDED.watching',[user,id,watching===true]);return {id,watching:watching===true};});}
  async candidates(user,page=0){
   if(!Number.isSafeInteger(page)||page<0||page>10000)reject('Invalid page');
-  const r=await this.pool.query("SELECT a.*,c.last_bid,c.watching,CASE WHEN a.status='sold' AND a.buyer=$1 THEN 'won' WHEN a.status='sold' AND c.last_bid>0 AND a.sale_price=a.high_bid AND a.high_bidder=a.buyer THEN 'lost' WHEN a.status='sold' THEN 'bought_by_other' WHEN a.status IN ('expired','cancelled') THEN 'expired' WHEN a.high_bidder=$1 THEN 'highest' WHEN c.last_bid>0 THEN 'outbid' ELSE 'watching' END AS own_status FROM legacy_v42_candidates c JOIN legacy_v42_auctions a ON a.id=c.auction_id WHERE c.user_id=$1 AND (c.watching OR c.last_bid>0) ORDER BY a.started_at DESC,a.id LIMIT $2 OFFSET $3",[user,this.config.pageSize,page*this.config.pageSize]);return r.rows;
+  const r=await this.pool.query("SELECT a.*,c.last_bid,c.watching,CASE WHEN a.status='sold' AND a.buyer=$1 THEN 'won' WHEN a.status='sold' AND c.last_bid>0 AND a.sale_kind='auction' THEN 'lost' WHEN a.status='sold' THEN 'bought_by_other' WHEN a.status IN ('expired','cancelled') THEN 'expired' WHEN a.high_bidder=$1 THEN 'highest' WHEN c.last_bid>0 THEN 'outbid' ELSE 'watching' END AS own_status FROM legacy_v42_candidates c JOIN legacy_v42_auctions a ON a.id=c.auction_id WHERE c.user_id=$1 AND (c.watching OR c.last_bid>0) ORDER BY a.started_at DESC,a.id LIMIT $2 OFFSET $3",[user,this.config.pageSize,page*this.config.pageSize]);return r.rows;
  }
- async transferList(user,page=0){if(!Number.isSafeInteger(page)||page<0||page>10000)reject('Invalid page');return (await this.pool.query('SELECT * FROM legacy_v42_auctions WHERE seller=$1 ORDER BY started_at DESC,id LIMIT $2 OFFSET $3',[user,this.config.pageSize,page*this.config.pageSize])).rows;}
+ async transferList(user,page=0){if(!Number.isSafeInteger(page)||page<0||page>10000)reject('Invalid page');return (await this.pool.query('SELECT * FROM legacy_v42_auctions WHERE seller=$1 AND NOT seller_hidden ORDER BY started_at DESC,id LIMIT $2 OFFSET $3',[user,this.config.pageSize,page*this.config.pageSize])).rows;}
  async search(f={},page=0,sort='price'){
   if(!Number.isSafeInteger(page)||page<0||page>10000)reject('Invalid page');
   const where=["status='active'","ends_at>clock_timestamp()"],args=[];
@@ -96,19 +97,22 @@ export class MarketStore{
   if(f.name)add("strpos(lower(player_name),lower(?))>0",String(f.name).slice(0,120));
   for(const [key,col] of [['quality','quality'],['type','kind'],['position','position'],['nation','nation'],['league','league'],['club','club']])if(f[key])add('lower('+col+')=lower(?)',String(f[key]).slice(0,120));
   for(const [key,col,operator] of [['minRating','rating','>='],['maxRating','rating','<='],['minBid','start_price','>='],['maxBid','start_price','<='],['minBuy','buy_price','>='],['maxBuy','buy_price','<=']])if(f[key]!==undefined&&f[key]!==''&&f[key]!==null){const v=Number(f[key]);if(!Number.isSafeInteger(v)||v<0)reject('Invalid filter');add(col+operator+'?',v);}
-  const order={price:'buy_price ASC',priceDesc:'buy_price DESC',rating:'rating DESC',time:'ends_at ASC'}[sort]||'buy_price ASC';
+  const orders={price:'buy_price ASC',priceDesc:'buy_price DESC',rating:'rating DESC',time:'ends_at ASC'};const order=Object.hasOwn(orders,sort)?orders[sort]:orders.price;
   const sql=' FROM legacy_v42_auctions WHERE '+where.join(' AND ');
   const count=n((await this.pool.query('SELECT count(*) AS n'+sql,args)).rows[0].n);
   args.push(this.config.pageSize,page*this.config.pageSize);
   const rows=(await this.pool.query('SELECT id,player_id,start_price,high_bid,buy_price,ends_at,bid_count,rating'+sql+' ORDER BY '+order+',id LIMIT $'+(args.length-1)+' OFFSET $'+args.length,args)).rows;
   return {rows,count,page};
  }
+ async hide(user,op,id){return this.operation(user,op,['hide',id],async c=>{const a=await this.auction(c,id);if(a.seller!==user||a.status==='active')reject('Cannot hide');await c.query('UPDATE legacy_v42_auctions SET seller_hidden=true WHERE id=$1',[id]);return {id,hidden:true};});}
+ async quicksell(user,op,id){return this.operation(user,op,['quicksell',id],async c=>{const clubs=await this.clubs(c,[user]),s=clubs.get(user),card=owner(s,id);if(!card||card.tradeable!==true||s.squad.includes(id)||(await this.locked(c,user)).has(id))reject('Card unavailable');const price=quicksellValue(this.player(card.playerId),this.config);s.cards=s.cards.filter(x=>x.id!==id);coin(s,price);await this.persist(c,clubs);return {id,price};});}
  async cycle(c){return n((await c.query('SELECT floor(extract(epoch from clock_timestamp())*1000/$1)::bigint AS cycle',[this.config.cycleMs])).rows[0].cycle);}
  offlineOffers(user,cycle){
   const hash=id=>createHmac('sha256',this.secret).update(user+'|'+cycle+'|'+id).digest('hex');
   return [...this.catalog.byId.values()].filter(p=>p.rarity!=='pro').map(p=>({p,key:hash(p.id)})).sort((a,b)=>a.key.localeCompare(b.key)||a.p.id.localeCompare(b.p.id)).slice(0,this.config.offerCount).map(({p})=>({playerId:p.id,buyPrice:quote(p,this.config)}));
  }
  async offlineSearch(user,f={},page=0,sort='price'){
+  if(!Number.isSafeInteger(page)||page<0||page>10000)reject('Invalid page');
   return this.tx(async c=>{await this.lock(c);const cycle=await this.cycle(c),bought=new Set((await c.query('SELECT player_id FROM legacy_v42_offline_purchases WHERE user_id=$1 AND cycle=$2',[user,cycle])).rows.map(x=>x.player_id));const rows=this.offlineOffers(user,cycle).filter(o=>matches(this.player(o.playerId),o,f)).map(o=>({...o,bought:bought.has(o.playerId)}));rows.sort((a,b)=>sort==='rating'?this.player(b.playerId).ovr-this.player(a.playerId).ovr:sort==='priceDesc'?b.buyPrice-a.buyPrice:a.buyPrice-b.buyPrice);return {cycle,rows:rows.slice(page*this.config.pageSize,(page+1)*this.config.pageSize),count:rows.length,page};});
  }
  async offlineBuy(user,op,cycle,id){

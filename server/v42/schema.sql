@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS legacy_v42_auctions (
  buyer uuid REFERENCES legacy_users(id),
  sale_price bigint,
  seller_net bigint,
+ sale_kind text CHECK(sale_kind IN ('buy','auction')),
+ seller_hidden boolean NOT NULL DEFAULT false,
  CHECK((high_bidder IS NULL)=(high_bid=0)),
  CHECK(high_bidder IS DISTINCT FROM seller),
  CHECK(buyer IS DISTINCT FROM seller)

@@ -3,6 +3,7 @@
 import {randomUUID} from 'node:crypto';
 import * as R from './competitive.mjs';
 import {matchReward} from '../v42/economy-config.mjs';
+import {recordSeasonMatch} from '../v46/store.mjs';
 import {friendlyEligible,noReward} from '../v42/friendly-rewards.mjs';
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -126,7 +127,7 @@ export class CompetitiveStore{
     ids=ids.map(requireId);const p=this.period();
     return this.tx(async c=>{await this.lockUsers(c,ids);return this.beginIn(c,ids,mode,p);});
   }
-  async settle(matchId,score,{forfeit=null,abandon=false,shootout=null}={}){
+  async settle(matchId,score,{forfeit=null,abandon=false,shootout=null,seasonStats=null}={}){
     matchId=requireId(matchId);score=canonicalScore(score);if(forfeit!==null)forfeit=requireId(forfeit);if(shootout!==null){shootout=canonicalScore(shootout);if(score[0]!==score[1]||shootout[0]===shootout[1])throw Error('Invalid shootout result');}
     return this.tx(async c=>{
       const match=await one(c,`SELECT id,mode,status,week_key::text AS week,weekend_key::text AS weekend${this.economyRewards?',economy_receipt':''} FROM legacy_v40_matches WHERE id=$1 FOR UPDATE`,[matchId]);
@@ -158,10 +159,10 @@ export class CompetitiveStore{
           }
         }
       }
-      let rewards=null;
+      let rewards=null,season=null;
       if(this.economyRewards){
         await c.query('SELECT pg_advisory_xact_lock(270042)');
-        rewards=[noReward('Match nicht regulär beendet'),noReward('Match nicht regulär beendet')];
+        rewards=[noReward('Match nicht regulär beendet'),noReward('Match nicht regulär beendet')];season=[null,null];
         if(!abandon&&!forfeit){
           const clubs=await rows(c,'SELECT user_id,state FROM legacy_clubs WHERE user_id=ANY($1::uuid[]) ORDER BY user_id FOR UPDATE',[ids]);
           if(clubs.length!==2)throw Error('Club unavailable');
@@ -169,14 +170,14 @@ export class CompetitiveStore{
             if(match.mode==='friendly'&&!await friendlyEligible(c,ids[side],matchId,ids[1-side])){rewards[side]=noReward('Freundschaftsspiel-Limit erreicht');continue;}
             const reward=matchReward(score,true,side,shootout),club=clubs.find(x=>x.user_id===ids[side]);
             if(!integer(club.state?.coins)||!integer(club.state.coins+reward.total))throw Error('Invalid club balance');
-            const state={...club.state,coins:club.state.coins+reward.total};await c.query('UPDATE legacy_clubs SET state=$2::jsonb,revision=revision+1,updated_at=now() WHERE user_id=$1',[ids[side],JSON.stringify(state)]);rewards[side]=reward;
+            const state={...club.state,coins:club.state.coins+reward.total};await c.query('UPDATE legacy_clubs SET state=$2::jsonb,revision=revision+1,updated_at=now() WHERE user_id=$1',[ids[side],JSON.stringify(state)]);rewards[side]=reward;if(seasonStats?.[side])season[side]=await recordSeasonMatch(c,ids[side],{id:matchId,mode:match.mode,regular:true,result:R.outcome(shootout??score,side),goals:score[side],against:score[1-side],stats:seasonStats[side]},this.clock());
           }
         }
       }
       const decisiveScore=shootout??score;const winner=abandon||decisiveScore[0]===decisiveScore[1]?null:ids[decisiveScore[0]>decisiveScore[1]?0:1];
       await c.query('UPDATE legacy_v40_matches SET status=$2,score_home=$3,score_away=$4,winner=$5,shootout_home=$6,shootout_away=$7,finished_at=now(),completion_kind=$8 WHERE id=$1',[matchId,abandon?'abandoned':'finished',score[0],score[1],winner,shootout?.[0]??null,shootout?.[1]??null,abandon?'abandoned':forfeit?'forfeit':'regular']);
       await c.query('UPDATE legacy_v40_participants SET active=false WHERE match_id=$1',[matchId]);
-      const receipt={duplicate:false,score,shootout,winner,abandon,...(rewards?{rewards}:{})};if(this.economyRewards)await c.query('UPDATE legacy_v40_matches SET economy_receipt=$2::jsonb WHERE id=$1',[matchId,JSON.stringify(receipt)]);return receipt;
+      const receipt={duplicate:false,score,shootout,winner,abandon,...(rewards?{rewards,season}:{})};if(this.economyRewards)await c.query('UPDATE legacy_v40_matches SET economy_receipt=$2::jsonb WHERE id=$1',[matchId,JSON.stringify(receipt)]);return receipt;
     });
   }
   async claim(id,kind,key,expectedRevision){

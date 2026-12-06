@@ -1,6 +1,7 @@
 // Browser acceptance in the existing isolated CI application, never against live user accounts.
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
+import {rendererSource,fixtures} from './test-v434-cards.mjs';
 export async function testHotfixBrowser({base,seller,buyer,expectedPrice}){
  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
  const errors=[];
@@ -18,12 +19,42 @@ export async function testHotfixBrowser({base,seller,buyer,expectedPrice}){
  async function cards(page,count){
   await page.waitForFunction(n=>document.querySelectorAll('.m42-strip .player-card').length===n,count);
   const data=await page.locator('.m42-strip .player-card').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect(),s=getComputedStyle(n),parent=n.closest('.m42-card');return {w:r.width,h:r.height,display:s.display,visibility:s.visibility,opacity:s.opacity,ratio:r.width/r.height,rating:n.querySelector('.card-rating')?.textContent,name:n.querySelector('.card-name')?.textContent,pos:n.querySelector('.card-pos')?.textContent,flag:!!n.querySelector('.card-flag'),portrait:!!n.querySelector('.card-avatar img,.avatar-figure'),stats:n.querySelectorAll('.card-stats span').length,club:parent?.querySelector('.m42-card-meta')?.textContent};}));
-  assert.equal(data.length,count);for(const d of data){assert(d.w>=120&&d.h>=160,JSON.stringify(d));assert(d.display!=='none'&&d.visibility==='visible'&&Number(d.opacity)>0);assert(d.ratio>.70&&d.ratio<.78);assert(d.rating&&d.name&&d.pos&&d.flag&&d.portrait&&d.stats===6&&d.club);}
+  assert.equal(data.length,count);for(const d of data){assert(d.w>=120&&d.h>=160,JSON.stringify(d));assert(d.display!=='none'&&d.visibility==='visible'&&Number(d.opacity)>0);assert(d.ratio>.56&&d.ratio<.60);assert(d.rating&&d.name&&d.pos&&d.flag&&d.portrait&&d.stats===6&&d.club);}
   assert.equal(await page.locator('#legacy-server-bar').count(),0);
  }
  try{
   for(const viewport of [{width:390,height:844},{width:820,height:1180},{width:1440,height:900}]){
    const {page,context}=await pageFor(buyer,viewport);
+   // All twelve designs use clones of real catalog data in a disposable browser-only gallery.
+   // No test player, rarity or card instance is ever written to PostgreSQL.
+   const checks=await page.evaluate(async({source,fixtures,width})=>{
+    const host=window.LegacyV42Host,players=host.catalog(),field=players.find(p=>p.rarity==='gold'&&p.pos!=='TW'),keeper=players.find(p=>p.pos==='TW');
+    const cardHTML=new Function('escapeHtml',source+'\\nreturn cardHTML;')(s=>String(s??'').replace(/[&<>"]/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[x])));
+    const gallery=document.createElement('div');gallery.id='v434-test-gallery';Object.assign(gallery.style,{position:'fixed',inset:'0',overflow:'auto',zIndex:'9999',background:'#102029',display:'flex',flexWrap:'wrap',alignContent:'start',gap:'8px',padding:'8px'});
+    document.body.append(gallery);
+    const testWidth=width<500?142:width<1000?166:192;
+    const clone=(p,row)=>({...p,rarity:row[1],type:row[2],league:row[3]});
+    gallery.innerHTML=fixtures.map(row=>cardHTML(clone(field,row))).join('')+cardHTML(clone(keeper,fixtures[6]))+cardHTML({...field,last:'Ein außergewöhnlich langer Spielername'})+host.card('ICON006','normal')+host.card('PROTIJAM','normal')+host.card('PROFERRARI','normal');
+    for(const node of gallery.children){node.style.width=testWidth+'px';node.style.flex='0 0 '+testWidth+'px';}
+    for(const im of gallery.querySelectorAll('img')){im.loading='eager';await im.decode();}
+    const results=Array.from(gallery.children).map(n=>{
+     const image=n.querySelector('img'),mosaic=n.querySelector('.card-mosaic'),stats=n.querySelector('.card-stats'),name=n.querySelector('.card-name'),rating=n.querySelector('.card-rating'),avatar=n.querySelector('.card-avatar'),r=n.getBoundingClientRect(),ar=avatar.getBoundingClientRect(),nr=name.getBoundingClientRect(),sr=stats.getBoundingClientRect(),rr=rating.getBoundingClientRect();
+     const canvas=document.createElement('canvas');canvas.width=120;canvas.height=120;const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0,120,120);const pixels=ctx.getImageData(0,0,120,120).data;
+     let clear=0,solid=0;for(let i=3;i<pixels.length;i+=4){if(pixels[i]===0)clear++;if(pixels[i]===255)solid++;}
+     return {art:n.dataset.cardArt,ratio:r.width/r.height,material:getComputedStyle(mosaic).backgroundImage,alpha:clear,solid,kind:image.dataset.photoKind,imageBackground:getComputedStyle(image).backgroundColor,avatarShadow:getComputedStyle(avatar).filter,animation:getComputedStyle(n,'::after').animationName,values:[...stats.querySelectorAll('span')].map(e=>[e.querySelector('i').textContent,e.querySelector('b').textContent]),name:name.textContent,fit:name.scrollHeight<=name.clientHeight+1,overlap:ar.left<rr.right-1||ar.bottom>nr.top+1||nr.bottom>sr.top+1};
+    });
+    const assetChecks=await Promise.all(fixtures.map(async row=>{const r=await fetch('/v434/'+row[0]+'.svg');const t=await r.text();return r.ok&&r.headers.get('content-type').includes('svg')&&t.includes('<clipPath')&&t.includes('id="grain"');}));
+    const start=performance.now();const list=document.createElement('div');list.style.display='grid';list.style.gridTemplateColumns='repeat(4,120px)';list.innerHTML=players.slice(0,200).map(p=>cardHTML(p,{size:'small'})).join('');gallery.append(list);const elapsed=performance.now()-start;const large=list.querySelectorAll('.player-card').length;
+    gallery.remove();return {results,assetChecks,elapsed,large,keeper:keeper.stats,field:field.stats};
+   },{source:rendererSource,fixtures,width:viewport.width});
+   assert(checks.assetChecks.every(Boolean));assert.equal(checks.results.length,17);
+   for(let i=0;i<12;i++){const c=checks.results[i];assert.equal(c.art,fixtures[i][0]);assert(c.material.includes('/v434/'+c.art+'.svg'));for(const [k,v] of c.values)assert.equal(Number(v),checks.field[k]);}
+   for(const c of checks.results){assert(c.ratio>.56&&c.ratio<.60,JSON.stringify(c));assert(c.alpha>250&&c.solid>250,JSON.stringify(c));assert.equal(c.imageBackground,'rgba(0, 0, 0, 0)');assert.equal(c.avatarShadow,'none');assert.equal(c.animation,'none');assert(c.fit&&!c.overlap,JSON.stringify(c));assert.equal(c.values.length,6);}
+   for(const [k,v] of checks.results[12].values)assert.equal(Number(v),checks.keeper[k]);
+   assert.equal(checks.results[14].name,'Henry');assert.equal(checks.results[14].art,'icon');assert.equal(checks.results[15].kind,'exact');assert.equal(checks.results[16].kind,'exact');
+   assert.equal(checks.large,200);assert(checks.elapsed<4000,'200-card rendering budget');
+   console.log('V43.4 12 templates, GK, Henry, two original photo alpha masks, 200-card render and geometry passed '+viewport.width+'x'+viewport.height);
+
    let requests=0;
    // Shorten the first displayed deadline only; the server's real five-minute cycle is unchanged.
    await page.route(/\/api\/v42\/offline(?:\?|$)/,async route=>{
@@ -79,7 +110,7 @@ export async function testHotfixBrowser({base,seller,buyer,expectedPrice}){
    assert((await page.locator('.m42-info').innerText()).includes(Number(expectedPrice).toLocaleString('de-DE')));
    await action(page,'candidates');await cards(page,1);
    await action(page,'home');await action(page,'back');
-   await page.locator('.v36-totw[data-page="news"]').click();await page.locator('[data-news-open="V43.3.1"]').first().waitFor();await page.locator('[data-news-open="V43.3"]').first().waitFor();await page.locator('[data-news-open="V43.2"]').first().waitFor();await page.locator('[data-news-open="V43.1"]').first().waitFor();await page.locator('[data-news-open="V42"]').first().waitFor();
+   await page.locator('.v36-totw[data-page="news"]').click();await page.locator('[data-news-open="V43.4"]').first().waitFor();await page.locator('[data-news-open="V43.3.1"]').first().waitFor();await page.locator('[data-news-open="V43.3"]').first().waitFor();await page.locator('[data-news-open="V43.2"]').first().waitFor();await page.locator('[data-news-open="V43.1"]').first().waitFor();await page.locator('[data-news-open="V42"]').first().waitFor();
    await page.locator('[data-news-open="V43.1"]').first().click();assert((await page.locator('.v37-news-article').innerText()).includes('TRANSFER MARKET & UI HOTFIX'));
    await page.locator('.v37-news-body [data-page="home"]').click();await page.locator('.v36-home-foot [data-page="settings"]').click();await page.locator('[data-account-logout]').waitFor();
    await Promise.all([page.waitForResponse(r=>r.url().endsWith('/api/save')&&r.status()===200,{timeout:15000}),page.locator('[data-setting="volume"]').selectOption('false')]);

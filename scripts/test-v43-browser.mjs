@@ -1,6 +1,7 @@
 // Browser acceptance in the existing isolated CI application, never against live user accounts.
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
+import {TOTW_RELEASES,totwStatus} from '../server/v461/totw.mjs';
 import {rendererSource,fixtures} from './test-v434-cards.mjs';
 export async function testHotfixBrowser({base,seller,buyer,expectedPrice}){
  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
@@ -187,7 +188,19 @@ export async function testHotfixBrowser({base,seller,buyer,expectedPrice}){
    await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.LegacyV42);await page.locator('.v36-home-foot [data-page="settings"]').click();assert.equal(await page.locator('[data-setting="volume"]').inputValue(),'false');
    if(viewport.width===1440){await page.locator('[data-account-logout]').click();await page.waitForURL(base+'/');const login=page.locator('form[action="/login"]');await login.locator('[name="name"]').fill(buyer.name);await login.locator('[name="password"]').fill(buyer.password);await login.locator('button').click();await page.waitForURL(base+'/game');await page.waitForFunction(()=>!!window.LegacyV42);const cookies=await context.cookies(base),session=cookies.find(c=>c.name===buyer.cookie.split('=')[0]);assert(session);buyer.cookie=session.name+'='+session.value;await page.locator('.v36-home-foot [data-page="settings"]').click();assert.equal(await page.locator('[data-setting="volume"]').inputValue(),'false');}
    await Promise.all([page.waitForResponse(r=>r.url().endsWith('/api/save')&&r.status()===200,{timeout:15000}),page.locator('[data-setting="volume"]').selectOption('true')]);
-   await context.close();console.log('V43.1 browser viewport passed '+viewport.width+'x'+viewport.height);
+   await context.close();
+   // Only the browser response clock is overridden; no live clocks, accounts or packs are modified.
+   const preview=await pageFor(buyer,viewport),event=TOTW_RELEASES[0],release=Date.parse(event.releaseAt);
+   await preview.page.route('**/api/v42/pack-odds*',async route=>{const response=await route.fetch();const json=await response.json();await route.fulfill({response,json:{...json,serverNow:release,totw:totwStatus(release)}});});
+   await preview.page.locator('.v36-totw[data-page="news"]').click();
+   await preview.page.locator('[data-news-open="TOTW-1"]').first().click();
+   assert.equal(await preview.page.locator('.v461-player .player-card[data-card-art="totw"]').count(),11);
+   assert.deepEqual(await preview.page.locator('.v461-row').evaluateAll(rows=>rows.map(r=>r.querySelectorAll('.v461-player').length)),[3,3,4,1]);
+   assert((await preview.page.locator('[data-v461-countdown]').innerText()).includes('T'));
+   await preview.page.locator('.v461-player').first().click();
+   await preview.page.locator('#modal-root .v461-detail .player-card').waitFor();
+   await preview.context.close();console.log('V46.1 isolated TOTW presentation passed '+viewport.width+'x'+viewport.height);
+   console.log('V43.1 browser viewport passed '+viewport.width+'x'+viewport.height);
   }
   // A real committed write with a deliberately lost HTTP response must not be executed twice.
   const recovery=await pageFor(buyer,{width:1280,height:800}),rp=recovery.page;

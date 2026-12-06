@@ -79,7 +79,7 @@ function addRecoveryButtons(){
  const bar=document.getElementById('legacy-server-bar');if(!bar||bar.querySelector('[data-v42-recover]'))return;
  const b=document.createElement('button');b.type='button';b.dataset.v42Recover='1';b.textContent='Aktion erneut prüfen';b.className='button-dark';b.addEventListener('click',()=>{if(proof)void finishProof();else if(pending)void retryPending();else void refresh().then(()=>host.toast('Vereinsstand aktuell')).catch(e=>host.toast(e.message));});bar.append(b);
 }
-addRecoveryButtons();mount();
+addRecoveryButtons();document.addEventListener('DOMContentLoaded',addRecoveryButtons,{once:true});mount();
 void refresh().catch(e=>host.toast(e.message));
 if(pending)host.toast('Eine Serveraktion wartet auf Bestätigung. Nutze „Aktion erneut prüfen“.');
 if(proof)host.toast('Eine Matchbelohnung wartet auf Bestätigung. Nutze „Aktion erneut prüfen“.');

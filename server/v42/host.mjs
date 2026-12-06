@@ -32,7 +32,7 @@ const compact=p=>Object.fromEntries(playerKeys.filter(k=>p[k]!==undefined).map(k
 export class MarketHost extends MarketStore{
  constructor({pool,tx,source,config,secret,authority,log=()=>{},workerUrl=new URL('./replay-worker.mjs',import.meta.url)}){
   const economy=compileLegacyEconomy(source);
-  super({pool,tx,catalog:economy.catalog,config,secret,authority});Object.assign(this,{economy,log,workerUrl});this.verifying=false;this.expiryTimer=null;this.closed=false;
+  super({pool,tx,catalog:economy.catalog,config,secret,authority});Object.assign(this,{economy,log,workerUrl});this.verifying=false;this.expiryTimer=null;this.expiryGeneration=0;this.closed=false;
  }
  async ensureClub(user){
   return this.tx(async c=>{
@@ -106,11 +106,11 @@ export class MarketHost extends MarketStore{
  }
  async list(...args){const result=await super.list(...args);void this.scheduleExpiry();return result;}
  async scheduleExpiry(){
-  if(this.closed)return;clearTimeout(this.expiryTimer);this.expiryTimer=null;
+  if(this.closed)return;const generation=++this.expiryGeneration;clearTimeout(this.expiryTimer);this.expiryTimer=null;
   try{
    const row=(await this.pool.query("SELECT min(ends_at) AS due FROM legacy_v42_auctions WHERE status='active'")).rows[0];
-   if(row?.due&&!this.closed){const delay=Math.max(50,Math.min(60000,new Date(row.due).getTime()-Date.now()+50));this.expiryTimer=setTimeout(()=>void this.sweep(),delay);this.expiryTimer.unref();}
-  }catch(e){this.log('v42_expiry_schedule_error',{code:e.code||'unknown'});if(!this.closed){this.expiryTimer=setTimeout(()=>void this.sweep(),15000);this.expiryTimer.unref();}}
+   if(row?.due&&!this.closed&&generation===this.expiryGeneration){const delay=Math.max(50,Math.min(60000,new Date(row.due).getTime()-Date.now()+50));this.expiryTimer=setTimeout(()=>void this.sweep(),delay);this.expiryTimer.unref();}
+  }catch(e){this.log('v42_expiry_schedule_error',{code:e.code||'unknown'});if(!this.closed&&generation===this.expiryGeneration){this.expiryTimer=setTimeout(()=>void this.sweep(),15000);this.expiryTimer.unref();}}
  }
  async sweep(){if(this.closed)return;try{for(let i=0;i<5;i++)if(await this.expireBatch(20)<20)break;}catch(e){this.log('v42_expiry_error',{code:e.code||'unknown'});}finally{await this.scheduleExpiry();}}
  close(){this.closed=true;clearTimeout(this.expiryTimer);}

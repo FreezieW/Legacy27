@@ -46,6 +46,19 @@ window.__legacyV42Refresh=async()=>{
  revision=d.revision;current=JSON.stringify(d.state);window.__legacyV42Locked=new Set(d.locked);status='Auf Server gespeichert';persist();window.LegacyV42Host?.applyState(d.state);return d;
 };
 function exportState(){if(!current)return;const url=URL.createObjectURL(new Blob([current],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='LEGACY27-V39-Spielstand.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+async function recoverServerState(){
+ if(!boot.market||!conflict||busy)return;
+ if(!confirm('Der Server-Spielstand bleibt unverändert. Lokale Änderungen werden zuerst exportiert und zusätzlich als lokale Sicherung behalten. Anschließend den aktuellen Server-Spielstand laden?'))return;
+ try{
+  const backupKey=cacheKey+':recovery:'+Date.now();
+  set.call(localStorage,backupKey,JSON.stringify({revision,current,pending,inflight}));
+  exportState();
+  const r=await fetch('/api/v42/club',{credentials:'same-origin',signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('Server nicht erreichbar');
+  const d=await r.json();if(!Number.isSafeInteger(d.revision)||!d.state||!Array.isArray(d.locked))throw Error('Ungültiger Server-Spielstand');
+  if(timer!==null){clearTimeout(timer);timer=null;}
+  revision=d.revision;current=JSON.stringify(d.state);pending=null;inflight=null;conflict=false;window.__legacyV42Locked=new Set(d.locked);status='Server-Spielstand geladen; lokale Sicherung behalten';persist();window.LegacyV42Host?.applyState(d.state);window.LegacyV42Host?.render();
+ }catch{alert('Wiederherstellung nicht möglich. Die lokalen Änderungen bleiben erhalten.');}
+}
 async function logout(){
  if(logoutPending)return;logoutPending=true;
  try{
@@ -61,7 +74,7 @@ addEventListener('beforeunload',event=>{if(pending||inflight){event.preventDefau
 addEventListener('DOMContentLoaded',()=>{
  const bar=document.createElement('div');bar.id='legacy-server-bar';Object.assign(bar.style,{position:'fixed',bottom:'8px',right:'8px',zIndex:'35',display:'flex',gap:'8px',alignItems:'center',padding:'8px',background:'#071723ed',border:'1px solid #456479',color:'#f4f9fb',font:'12px system-ui',maxWidth:'95vw',flexWrap:'wrap'});
  const statusEl=document.createElement('span');statusEl.id='legacy-server-status';bar.append(statusEl);
- for(const [label,action] of [['Speichern',()=>{if(timer!==null){clearTimeout(timer);timer=null;}void flush();}],['Export',exportState],['Abmelden',()=>void logout()]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.className='button-dark';b.style.padding='5px 8px';b.style.fontSize='12px';b.addEventListener('click',action);bar.append(b);}
+ for(const [label,action] of [['Speichern',()=>{if(timer!==null){clearTimeout(timer);timer=null;}void flush();}],['Export',exportState],...(boot.market?[['Konflikt lösen',()=>void recoverServerState()]]:[]),['Abmelden',()=>void logout()]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.className='button-dark';b.style.padding='5px 8px';b.style.fontSize='12px';b.addEventListener('click',action);bar.append(b);}
  document.body.append(bar);paint();
  const match=document.getElementById('match-root');const update=()=>{bar.style.display=match&&!match.classList.contains('hidden')?'none':'flex';};if(match)new MutationObserver(update).observe(match,{attributes:true,attributeFilter:['class']});update();
  if(pending||inflight)schedule(0);

@@ -6,6 +6,7 @@ import {initializeInventory,assertEconomySnapshot} from './ownership.mjs';
 import {MAX_EVENTS,MAX_TICKS} from './trace.mjs';
 import {matchReward} from './economy-config.mjs';
 import {seasonAction,seasonView,recordSeasonMatch} from '../v46/store.mjs';
+import {pickView,redeemPick} from '../v462/picks.mjs';
 import {friendlyEligible,noReward} from './friendly-rewards.mjs';
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const fail=m=>{throw Error(m);};
@@ -33,9 +34,9 @@ export function metadataSave(before,requested,locked,catalog){
 const playerKeys=['id','first','last','pos','ovr','stats','skills','weakFoot','foot','height','weight','skin','hair','shirt','boot','model','nation','club','league','rarity','type','matchChemistry','matchChemistryFactor'];
 const compact=p=>Object.fromEntries(playerKeys.filter(k=>p[k]!==undefined).map(k=>[k,p[k]]));
 export class MarketHost extends MarketStore{
- constructor({pool,tx,source,config,secret,authority,log=()=>{},seasonClock=Date.now,workerUrl=new URL('./replay-worker.mjs',import.meta.url)}){
+ constructor({pool,tx,source,config,secret,authority,log=()=>{},seasonClock=Date.now,pickClock=Date.now,workerUrl=new URL('./replay-worker.mjs',import.meta.url)}){
   const economy=compileLegacyEconomy(source);
-  super({pool,tx,catalog:economy.catalog,config,secret,authority});Object.assign(this,{economy,log,workerUrl,seasonClock});this.verifying=false;this.expiryTimer=null;this.expiryGeneration=0;this.closed=false;
+  super({pool,tx,catalog:economy.catalog,config,secret,authority});Object.assign(this,{economy,log,workerUrl,seasonClock,pickClock});this.verifying=false;this.expiryTimer=null;this.expiryGeneration=0;this.closed=false;
  }
  async ensureClub(user){
   return this.tx(async c=>{
@@ -51,10 +52,12 @@ export class MarketHost extends MarketStore{
   return this.tx(async c=>{await this.lock(c);const row=(await c.query('SELECT state,revision FROM legacy_clubs WHERE user_id=$1 FOR UPDATE',[user])).rows[0];return {state:row.state,revision:Number(row.revision),locked:[...await this.locked(c,user)]};});
  }
  async saveMetadata(c,user,before,requested){return metadataSave(before,requested,await this.locked(c,user),this.catalog);}
+ async pickView(user){return pickView(this,user,this.pickClock());}
  async seasonView(user){return seasonView(this,user,this.seasonClock());}
  async economyAction(user,op,action,args={}){
   return this.operation(user,op,['economy',action,args],async c=>{
    const clubs=await this.clubs(c,[user]),before=clubs.get(user),locked=await this.locked(c,user);
+   if(action==='pick462-redeem')return redeemPick(this,c,user,args,clubs,before,locked);
    if(action==='season46-claim'||action==='season46-sbc')return seasonAction(this,c,user,action,args,clubs,before,locked,this.seasonClock());
    const result=this.economy.command(before,action,args,locked);
    await persistEconomyDelta(c,user,before,result.state,locked);

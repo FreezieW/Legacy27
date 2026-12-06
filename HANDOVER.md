@@ -1,3 +1,7 @@
+# V43.4 – Card Design Overhaul (06.12.2026)
+
+Visual-only central card renderer in server/v434: twelve reusable SVG materials, responsive CSS, dynamic original stats, transparent pixel portraits and two embedded JPEG silhouette masks. POTM and Forgotten Ballers templates only; no catalog, inventory, economy or gameplay changes. Club/league marks use text initials where no approved logo asset exists. Release gate unchanged. Browser tests passed at 390×844, 820×1180 and 1440×900, including Henry, alpha checks and 200-card rendering. Previous integration run failed on obsolete exact offline HTML expectation; updated expected HTML to include the visual adapter. Manual reference fidelity review remains pending. Deploy via main auto-deploy on existing free Render service.
+
 # V43.3.1 – Menu Isolation Hotfix (06.12.2026)
 
 Root cause: V43.3 hid shared navigation tabs but continued to reuse one dialog/content container for all three modes. V43.3.1 creates independent Rivals, Champions and Connect dialog/content nodes, clears inactive content, restricts social actions to Connect and competitive actions to the corresponding competitive menu, and gates Connect entry to the home friend button. Friendly match return no longer opens a competitive menu. Dashboard updates no longer render Connect. Shared WebSocket transport, existing friend actions, competition rules, economy, original gameplay, database and release gate remain unchanged. No V43.4 work.

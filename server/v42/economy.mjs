@@ -21,7 +21,7 @@ export function compileLegacyEconomy(source,{clock=Date.now}={}){
   section(source,'function betaExpired(){','\n// Old v1 saves'),
   section(source,'const SB_WEEK=7*86400000;','let sbTab='),
   section(source,'function sbWeekStart(now=Date.now()){','function sbClock(){'),
-  section(source,'function sbRank(points){','function sbData(club){'),
+  section(source,'function sbRank(points){','function sbData(club){').replace("['icon','hero','pro'].includes(p.type)","['icon','hero','pro','forgotten-ballers'].includes(p.type)"),
   section(source,'function sbData(club){','function sbRewardsHTML(').replaceAll('packs.find(','legacyRewardPacks.find('),
   section(source,'const SBC32={','function sbcProgressCount('),
   section(source,'function sbc32Confirm(){','const packs=['),
@@ -29,7 +29,7 @@ export function compileLegacyEconomy(source,{clock=Date.now}={}){
   'const packs='+JSON.stringify(PACKS)+';',
   section(source,'function confirmSBC(){','\n // Original FUT 21-inspired tunnel walkout'),
   section(source,'function openPack(spec,earnedIndex=null){','function exportSave(){'),
-  section(source,'function pickOppositionEleven(home,forcedClub=null){','function startMatch(mode,forcedClub=null){'),
+  section(source,'function pickOppositionEleven(home,forcedClub=null){','function startMatch(mode,forcedClub=null){').replace("p.type==='pro')continue;","p.type==='pro'||p.type==='forgotten-ballers')continue;"),
   section(source,'function finishMatch(result,mode){','function exitMatch(){').replace('(won?380:draw?220:130)+a*65','(verifiedMatch.reward??reward(result.score)).total')
  ];
  const program=new Function('DATA','Math','Date','initial','action','args','locked','verifiedMatch','mint','chemistryDetails','effectiveMatchPlayer','packEngine','reward',[

@@ -7,7 +7,7 @@ import {gameplayV41Html} from '../server/v41/gameplay.mjs';
 import {onlineEngineSource,compileOnlineEngine,AuthorityMatch} from '../server/v40/authority.mjs';
 import {snapshotPayload,CompetitiveGateway} from '../server/v40/gateway.mjs';
 import '../server/v40/parity.js';
-const source=readFileSync(new URL('../public/index.html',import.meta.url),'utf8'),html=gameplayV41Html(repairMatchStart(source));
+const source=readFileSync(new URL('../public/index.html',import.meta.url),'utf8'),html=gameplayV41Html(repairMatchStart(source),'46.5.1');
 const start=html.indexOf('/* LEGACY 27 — self-contained WebGL'),end=html.indexOf('</script>',start);
 const canvas={clientWidth:960,clientHeight:540,width:960,height:540,getContext:k=>k==='2d'?{}:null},dt=1/60;
 function compile(code){const win={devicePixelRatio:1};new Function('window','document','GameData','performance','requestAnimationFrame','console',code)(win,{getElementById:()=>canvas},{players:[]},{now:()=>0},()=>{}, {warn(){},log(){},error(){}});return (opts,callbacks={})=>new win.LegacyMatch(canvas,opts,callbacks);}
@@ -18,7 +18,7 @@ function oldPace(code){
  ["2.0+4.2*statUnit(p,'DRI')+2.4*statUnit(p,'PAC')-.7*35/54","2.0+4.2*statUnit(p,'DRI')+3.1*statUnit(p,'PAC')-1.4*35/54"]];
  for(const [a,b] of pairs){assert.equal(code.split(a).length,2,'pace baseline anchor '+a);code=code.replace(a,b);}return code;
 }
-const currentOffline=compile(html.slice(start,end)),currentOnline=compileOnlineEngine(source),previousOffline=compile(oldPace(html.slice(start,end))),previousOnline=compile(oldPace(onlineEngineSource(source))),P=globalThis.LegacyParity;
+const currentOffline=compile(html.slice(start,end)),currentOnline=compileOnlineEngine(source,'46.5.1'),previousOffline=compile(oldPace(html.slice(start,end))),previousOnline=compile(oldPace(onlineEngineSource(source,'46.5.1'))),P=globalThis.LegacyParity;
 const opts=()=>{const roster=Array.from({length:22},(_,i)=>({id:'V4651'+i,first:'Test',last:'Player'+i,pos:i%11===0?'TW':'ZM',stats:{PAC:80,SHO:84,PAS:82,DRI:80,DEF:79,PHY:83,REF:80},ovr:81,height:182,skills:4}));return {home:roster.slice(0,11),away:roster.slice(11),formation:'4-3-3',awayFormation:'4-3-3',minutes:2,difficulty:3};};
 function setup(g){g.restart=null;g.goalFlow=null;g.paused=false;g.v440Intro=null;g.v440IntroDone=true;g.lastTouchPlayer=9;g.lastTouchTeam=0;
  for(let i=0;i<22;i++)Object.assign(g.players[i],{x:i<11?-48:48,z:26+i%11*.8,vx:0,vz:0});

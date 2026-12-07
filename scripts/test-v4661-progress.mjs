@@ -18,7 +18,7 @@ if(process.argv.includes('--browser')){
    if(skip)await page.locator('.v4661-skip').click();
    await page.waitForFunction(()=>!document.querySelector('.v4661-continue').disabled,{},{timeout:6500});assert.equal(await page.locator('[data-count]').innerText(),to.toLocaleString('de-DE')+' PKT.');assert.equal(await page.locator('[data-left]').innerText(),ranks[progressSteps(award(from,to),ranks).finalRank].name);
    if(to>=19500){assert.equal(await page.locator('[data-right]').innerText(),'');assert.match(await page.locator('[data-next]').innerText(),/HÖCHSTER/);}
-   assert(await page.locator('.v4661-progress').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'responsive horizontal overflow');
+   const geometry=await page.locator('.v4661-progress').evaluate(el=>({scroll:el.scrollWidth,client:el.clientWidth,wide:[...el.querySelectorAll('*')].filter(n=>n.getBoundingClientRect().right>el.getBoundingClientRect().right+1).map(n=>n.className||n.tagName)}));assert(geometry.scroll<=geometry.client+1,'responsive horizontal overflow '+JSON.stringify({width,height,from,to,...geometry}));
    await page.locator('.v4661-continue').click();
   }
   assert.equal(await page.evaluate(()=>window.exits),5);assert.equal(requests,0,'animation must not request server rewards');await page.close();

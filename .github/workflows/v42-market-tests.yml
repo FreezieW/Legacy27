@@ -62,3 +62,17 @@ jobs:
           V40_PREFLIGHT: '1'
           LEGACY_RELEASE_SECRET: 'ci-fixture-only-not-production-0123456789'
           LEGACY_RELEASE_CODE: 'ci-fixture-only'
+
+  progress-browser:
+    if: github.ref_name == 'v4661-stability-recovery'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --omit=dev
+      - run: npm run build
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install chromium --with-deps
+      - run: node scripts/test-v4661-progress.mjs --browser

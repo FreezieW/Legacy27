@@ -241,7 +241,9 @@ export async function testHotfixBrowser({base,seller,buyer,expectedPrice}){
   await rp.route(/\/api\/v42\/club(?:\?|$)/,async route=>{if(clubFailures++===0)return route.fulfill({status:503,json:{error:'Serveraktion derzeit nicht verfügbar'}});await route.continue();});
   await market(rp);await action(rp,'offline-home');await cards(rp,20);await rp.waitForTimeout(500);assert.equal(await rp.locator('.m42-message').count(),0);
   await action(rp,'home');await action(rp,'online-home');await action(rp,'filters');await action(rp,'search');await cards(rp,1);
-  assert.equal(await rp.locator('.m42-message').count(),0);assert(clubFailures>0);await rp.unroute(/\/api\/v42\/club(?:\?|$)/);
+  assert.equal(await rp.locator('.m42-message').count(),0);assert.equal(clubFailures,0,'market reads must not trigger redundant full club refreshes');
+  // Explicitly exercise the unavailable club endpoint while the independent market is healthy.
+  const failedRefresh=await rp.evaluate(()=>fetch('/api/v42/club').then(r=>r.status));assert.equal(failedRefresh,503);assert.equal(clubFailures,1);assert.equal(await rp.locator('.m42-message').count(),0);await rp.unroute(/\/api\/v42\/club(?:\?|$)/);
   await action(rp,'home');await action(rp,'back');
   const before=await rp.evaluate(()=>fetch('/api/v42/club').then(r=>r.json()));
   const available=await rp.evaluate(()=>fetch('/api/v42/inventory').then(r=>r.json()));const victim=available.cards[0];assert(victim);

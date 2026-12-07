@@ -18,6 +18,7 @@ export function patchV465Stats(source){
  if(source.includes("for(let side=0;side<2;side++)this.controllers[side].active=team===side?idx:this.closestHomeToBall(side);"))
  replace("for(let side=0;side<2;side++)this.controllers[side].active=team===side?idx:this.closestHomeToBall(side);","this.v465LastPass=null;for(let side=0;side<2;side++)this.controllers[side].active=team===side?idx:this.closestHomeToBall(side);");
  replace("highlights:[...this.highlights]});}","highlights:[...this.highlights],v465MatchStats:JSON.parse(JSON.stringify(this.v465MatchStats))});}");
+ replace("this.celebrationTimer=0;this.v440Reaction.kind='limbs';this.v440Reaction.duration=LIMBS;","this.celebrationTimer=0;this.v440Reaction.kind='limbs';this.v440Reaction.duration=LIMBS;const clip=this.highlights.at(-1);if(clip&&clip.scorer===scorer&&clip.team===team&&!clip.kind)clip.limbs={...this.goalFlow,score:[...this.score]};");
  // Use the existing rolling replay buffer for actual non-goal highlights.
  replace("this.lastTouchTeam=p.team;this.lastTouchPlayer=i;this.saves[p.team]++;if(this.playerMetrics[i])this.playerMetrics[i].saves++;",
  "this.lastTouchTeam=p.team;this.lastTouchPlayer=i;this.saves[p.team]++;if(this.playerMetrics[i])this.playerMetrics[i].saves++;if(!this.__v46PenaltyShootout)this.v465RecordHighlight('save',p.team,i,shot);");

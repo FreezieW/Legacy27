@@ -1,6 +1,6 @@
 import {randomUUID,randomBytes,createHmac} from 'node:crypto';
 import {Worker} from 'node:worker_threads';
-import {verifyOwnedLineup} from '../v40/roster.mjs';
+import {verifyOwnedLineup,LineupError} from '../v40/roster.mjs';
 import {MarketStore} from './store.mjs';
 import {compileLegacyEconomy,persistEconomyDelta,identifyEarnedPacks} from './economy.mjs';
 import {initializeInventory,assertEconomySnapshot} from './ownership.mjs';
@@ -51,7 +51,14 @@ export class MarketHost extends MarketStore{
  }
  async clubView(user){
   await this.ensureClub(user);
-  return this.tx(async c=>{await this.lock(c);const row=(await c.query('SELECT state,revision FROM legacy_clubs WHERE user_id=$1 FOR UPDATE',[user])).rows[0];return {state:row.state,revision:Number(row.revision),locked:[...await this.locked(c,user)]};});
+  return this.tx(async c=>{await this.lock(c);const row=(await c.query('SELECT state,revision FROM legacy_clubs WHERE user_id=$1 FOR UPDATE',[user])).rows[0];const locked=await this.locked(c,user);let next=row.state;
+   // Repair only unambiguous aliases, and only if all eleven are owned and valid.
+   // Incomplete/ambiguous clubs remain untouched so the editor can be used.
+   if(Array.isArray(next?.squad)&&next.squad.some(id=>id!==null&&!next.cards.some(card=>card.id===id))){
+    try{next=await verifyOwnedLineup(c,user,{DATA:this.catalog},next,locked);}catch(e){if(!(e instanceof LineupError))throw e;}
+    if(next!==row.state){const fixed=(await c.query('UPDATE legacy_clubs SET state=$2::jsonb,revision=revision+1,updated_at=clock_timestamp() WHERE user_id=$1 RETURNING revision',[user,JSON.stringify(next)])).rows[0];row.revision=fixed.revision;}
+   }
+   return {state:next,revision:Number(row.revision),locked:[...locked]};});
  }
  async saveMetadata(c,user,before,requested){return metadataSave(before,requested,await this.locked(c,user),this.catalog);}
  async pickView(user){return pickView(this,user,this.pickClock());}

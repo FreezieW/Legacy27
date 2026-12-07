@@ -113,7 +113,7 @@ export async function testHotfixBrowser({base,seller,buyer,expectedPrice}){
    await page.locator('[data-lb-period="week"]').click();await page.locator('.lb-own .lb-self').waitFor();
    await page.locator('.lb-back').click();await page.locator('#legacy-home-back').click();
    console.log('V43.6 club hub, actual cards, all five submenus, kits, celebration and ultras UI passed '+viewport.width+'x'+viewport.height);
-   if(viewport.width===1440){
+   {
     await page.locator('.v36-home-tabs [data-page="play"]').click();
     await page.evaluate(()=>{const orig=window.LegacyMatch.prototype.renderPlayer;window.LegacyMatch.prototype.renderPlayer=function(...args){if(this.players&&this.opts?.visualKits){window.__fixtureVisual={ids:this.opts.visualKits.map(x=>x.name),celebrations:this.opts.visualCelebrations,time:this.seconds};window.__fixtureOffsideGame=this;}return orig.apply(this,args);};});
     await page.locator('[data-match="training"]').first().click();await page.locator('#c436-kit-selection').waitFor();assert.equal(await page.locator('[data-c436-model]').count(),2);await page.locator('[data-c436-choose="ivory"]').click();await page.locator('#c436-kit-selection').waitFor({state:'detached',timeout:12000});
@@ -153,11 +153,15 @@ export async function testHotfixBrowser({base,seller,buyer,expectedPrice}){
     const limbs=await page.evaluate(()=>{
      const g=window.__fixtureOffsideGame;const f=g.goalFlow;if(f?.phase!=='limbs')throw Error('late confirmed winner did not trigger');
      const time=g.seconds,positions=JSON.stringify(g.players.map(p=>[p.x,p.z])),ball=JSON.stringify(g.ball);f.elapsed=8.2;window.__legacyV440Volume=()=>true;g.render();
+     const smoke=document.querySelector('#v440-stadium-overlay .v464-smoke');if(!smoke||smoke.hidden||!g.v464SmokeParticles.length)throw Error('Missing soft smoke canvas');
      const audio={supported:!!(window.AudioContext||window.webkitAudioContext),initialized:!!g.v440Audio,level:g.v440AudioState?.level??0,damped:g.v440AudioState?.damped??false};const stats={...g.v440Stats},title=document.querySelector('#v440-stadium-overlay .v440-title').textContent,score=[...g.score];
      if(JSON.stringify(g.players.map(p=>[p.x,p.z]))!==positions||JSON.stringify(g.ball)!==ball)throw Error('visual actors changed game state');
-     for(let i=0;i<108;i++)g.tick(1/60);g.render();return {stats,title,score,audio,phase:g.goalFlow?.phase??null,time:g.seconds,expectedTime:time,remaining:g.v440Stats.fans};
+     for(let i=0;i<108;i++)g.tick(1/60);g.render();if(g.v464SmokeParticles.length||!smoke.hidden)throw Error('Smoke not cleared after limbs');
+     const bannerChecks=[];for(const x of [-50,0,50])for(const z of [-20,20]){g.cameraX=x;g.cameraZ=z;g.render();bannerChecks.push([...document.querySelectorAll('.v440-banner')].every(b=>b.hidden)&&g.v440BannerPoints.length===0);}
+     if(!bannerChecks.every(Boolean))throw Error('Live gameplay banner overlay not hidden');
+     return {stats,title,score,audio,phase:g.goalFlow?.phase??null,time:g.seconds,expectedTime:time,remaining:g.v440Stats.fans};
     });
-    assert(limbs.stats.fans>0&&limbs.stats.drawCalls<850&&limbs.stats.people>limbs.stats.fans&&limbs.stats.particles<=160);if(limbs.audio.supported){assert(limbs.audio.initialized&&limbs.audio.level>0&&!limbs.audio.damped);}assert(limbs.stats.flags>0&&limbs.stats.pyro>0&&limbs.stats.smoke>0);assert(limbs.title.includes('ABSOLUTE LIMBS'));assert.deepEqual(limbs.score,[1,0]);assert.equal(limbs.phase,null);assert.equal(limbs.time,limbs.expectedTime);assert.equal(limbs.remaining,0);console.log('V44.0 Chromium rendered real stadium crowd, flags, flares/smoke, pitch invasion, title, no physics mutation, synchronized ceremony duration and cleanup');
+    assert(limbs.stats.fans>0&&limbs.stats.drawCalls<850&&limbs.stats.people>limbs.stats.fans&&limbs.stats.particles<=160);if(limbs.audio.supported){assert(limbs.audio.initialized&&limbs.audio.level>0&&!limbs.audio.damped);}assert(limbs.stats.flags>0&&limbs.stats.pyro>0&&limbs.stats.smoke>0);assert(limbs.title.includes('ABSOLUTE LIMBS'));assert.deepEqual(limbs.score,[1,0]);assert.equal(limbs.phase,null);assert.equal(limbs.time,limbs.expectedTime);assert.equal(limbs.remaining,0);console.log('V46.4 Chromium human crowd, soft smoke, banner-free live camera positions, untouched ceremony and cleanup '+viewport.width+'x'+viewport.height);
 
 
     page.once('dialog',d=>d.accept());await page.locator('#match-home-v37').click();await page.locator('.v36-home-tabs').waitFor();console.log('V43.6 real Chromium training match auto-start and selected rendered kit passed');

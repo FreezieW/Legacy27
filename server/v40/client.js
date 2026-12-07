@@ -134,8 +134,8 @@
   if(window.LegacyV40Local?.inMatch())return notice('Beende zuerst dein Offline-Match.');
   if(S.preparing||S.claiming)return;
   const token=++preparation;S.preparing=true;render();
-  try{await window.LegacyV42?.prepare();window.LegacyV40Local?.save();const revision=await window.__legacyV40Flush();if(token!==preparation)return;S.preparing=false;await action(revision);}
-  catch(e){S.preparing=false;notice(e.message||'Speichern fehlgeschlagen');render();}
+  try{await window.LegacyV42?.prepare();window.LegacyV40Local?.save();let revision=await window.__legacyV40Flush();if(window.__legacyV42Enabled){const latest=await window.__legacyV42Refresh();revision=latest.revision;}if(token!==preparation)return;S.preparing=false;await action(revision);}
+  catch(e){S.preparing=false;notice(e.message||'Deine Mannschaft konnte noch nicht vollständig gespeichert werden.');render();}
  }
  root.addEventListener('input',e=>{if(e.target.id==='v40-search')S.query=e.target.value;});
  root.addEventListener('submit',e=>{if(e.target.id==='v40-search-form'){e.preventDefault();S.query=$('v40-search').value;send({type:'search',name:S.query});}});
@@ -149,13 +149,13 @@
   if(a==='tab')return;
   if(a==='socialTab'){S.socialTab=b.dataset.tab;render();return;}
   if(a==='cancel'){preparation++;S.preparing=false;S.queue=false;send({type:'cancel'});render();return;}
-  if(a==='queue'){void prepare(()=>{S.queue=send({type:'queue',mode:b.dataset.mode});render();});return;}
+  if(a==='queue'){void prepare(revision=>{S.queue=send({type:'queue',mode:b.dataset.mode,revision});render();});return;}
   if(a==='enter'||a==='finishPlayoffs')return send({type:a});
   if(a==='friend')return send({type:'friend',target:b.dataset.target,action:b.dataset.operation});
-  if(a==='invite'){void prepare(()=>{send({type:'invite',target:b.dataset.target});render();});return;}
+  if(a==='invite'){void prepare(revision=>{send({type:'invite',target:b.dataset.target,revision});render();});return;}
   if(a==='inviteResponse'){
    const packet={type:'inviteResponse',id:b.dataset.invite,action:b.dataset.operation};
-   if(packet.action==='accept')void prepare(()=>{send(packet);render();});else send(packet);return;
+   if(packet.action==='accept')void prepare(revision=>{send({...packet,revision});render();});else send(packet);return;
   }
   if(a==='claim'){void prepare(revision=>{S.claiming=send({type:'claim',kind:b.dataset.kind,period:b.dataset.period,revision});notice('Belohnung wird auf dem Server verbucht …');render();});}
  });

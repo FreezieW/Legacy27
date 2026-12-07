@@ -57,6 +57,37 @@ window.__legacyV42Refresh=async()=>{
  if(busy||pending||inflight||conflict)throw Error('Neue lokale Änderungen bitte zuerst speichern.');
  revision=d.revision;current=JSON.stringify(d.state);window.__legacyV42Locked=new Set(d.locked);status='Auf Server gespeichert';persist();window.LegacyV42Host?.applyState(d.state);return d;
 };
+// A confirmed match reward changes server-owned inventory/coins/statistics.
+ // Rebase an old local metadata snapshot on the server copy; preserve the
+ // full old snapshot in recovery storage and copy ONLY permitted metadata.
+window.__legacyV42RewardRefresh=async()=>{
+ if(!boot.market)throw Error('Market account required');
+ if(timer!==null){clearTimeout(timer);timer=null;}
+ while(busy)await new Promise(r=>setTimeout(r,50));
+ busy=true;
+ try{
+  const r=await fetch('/api/v42/club',{credentials:'same-origin',signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('Vereinsdaten nicht erreichbar');
+  const d=await r.json();if(!Number.isSafeInteger(d.revision)||!d.state||!Array.isArray(d.locked))throw Error('Ungültiger Vereinsstand');
+  const local=pending||inflight?.state;
+  if(local){
+   // Do not automatically overwrite changed lineup/settings in another tab.
+   // Preserve the exact pending metadata and old operation ID as a local backup.
+   set.call(localStorage,cacheKey+':reward-recovery:'+Date.now(),JSON.stringify({revision,current,pending,inflight}));
+  }
+  const next=structuredClone(d.state);
+  if(local){
+   const cards=new Set(next.cards.map(c=>c.id)),locked=new Set(d.locked);
+   if(Array.isArray(local.squad)&&local.squad.length===11&&local.squad.every(id=>id===null||cards.has(id)&&!locked.has(id)))next.squad=local.squad;
+   if(typeof local.formation==='string')next.formation=local.formation;
+   if(typeof local.clubName==='string'&&local.clubName.length<=100)next.clubName=local.clubName;
+   next.settings={...next.settings,...Object.fromEntries(['minutes','difficulty','autoSwitch','volume','zoom','mode','quality','sensitivity'].filter(k=>local.settings?.[k]!==undefined).map(k=>[k,local.settings[k]]))};
+   // Don't copy coins, cards, packs, XP, match history or objective counters.
+   if(local.squadBattles?.selected>=0&&local.squadBattles.selected<(next.squadBattles?.opponents?.length||0))next.squadBattles.selected=local.squadBattles.selected;
+  }
+  revision=d.revision;current=JSON.stringify(next);pending=JSON.stringify(next)===JSON.stringify(d.state)?null:next;inflight=null;conflict=false;window.__legacyV42Locked=new Set(d.locked);status=pending?'Lokale Einstellungen werden gespeichert':'Auf Server gespeichert';persist();window.LegacyV42Host?.applyState(next);
+  return d;
+ }finally{busy=false;if(pending&&!conflict)schedule(0);}
+};
 function exportState(){if(!current)return;const url=URL.createObjectURL(new Blob([current],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='LEGACY27-V39-Spielstand.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 async function recoverServerState(){
  if(!boot.market||!conflict||busy)return;

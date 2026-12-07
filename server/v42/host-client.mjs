@@ -80,7 +80,7 @@ async function retryPending(){
 }
 // Match settlement is independent of unrelated metadata saves and menu lifetime.
  // Its durable receipt, not a subsequent club refresh, determines success.
-async function finishProof(game=null,result=null){
+async function finishProof(game=null,result=null,fresh=false){
  adoptProof();
  if(proofTask)return proofTask;
  if(!proof)return {clear:true};
@@ -106,7 +106,7 @@ async function finishProof(game=null,result=null){
    return null;
   }
   try{
-   const resolved=await status();if(resolved)return resolved;
+   if(!fresh){const resolved=await status();if(resolved)return resolved;}
    const r=await writeRaw('match-finish',{id:p.id,trace:p.trace,op:p.op},90000);
    return confirmed(r);
   }catch(e){
@@ -133,11 +133,23 @@ window.LegacyV42={
   const state=await read('match-status');if(state.status==='processing')throw Error('Matchbelohnung wird serverseitig verarbeitet. Bitte erneut versuchen.');
   return post('match-start',{mode,club:club??null,engineVersion:'46.5.3'});
  },
- attachTrace:(game,ticket)=>{game.__legacyV42Trace=attachTraceRecorder(game);},
+ attachTrace:(game,ticket)=>{
+  const rec=game.__legacyV42Trace=attachTraceRecorder(game);let offset=0,pendingChunk=null,sending=false,disabled=false;
+  const timer=setInterval(async()=>{
+   if(game.ended||!game.running){clearInterval(timer);return;}if(sending||disabled||document.hidden)return;
+   const chunk=pendingChunk||rec.checkpoint(offset);if(!chunk?.events.length)return;
+   pendingChunk=chunk;sending=true;
+   try{const reply=await writeRaw('match-checkpoint',{id:ticket.id,op:crypto.randomUUID(),offset:chunk.offset,trace:{events:chunk.events,ticks:chunk.ticks}},20000);
+    if(reply.accepted&&reply.offset===chunk.offset+chunk.events.length){offset=reply.offset;pendingChunk=null;}else if(!reply.busy)disabled=true;
+   }catch{/* retry same immutable chunk; full final trace remains available */}
+   finally{sending=false;}
+  },10000);
+  game.__v4661StopCheckpoint=()=>clearInterval(timer);
+ },
  finishMatch:async(game,ticket,result)=>{
   try{
-   const trace=game.__legacyV42Trace.finish();persistProof({id:ticket.id,trace,op:crypto.randomUUID()});
-   host.toast('Matchbelohnung wird auf dem Server geprüft …');await finishProof(game,result);
+   game.__v4661StopCheckpoint?.();const trace=game.__legacyV42Trace.finish();persistProof({id:ticket.id,trace,op:crypto.randomUUID()});
+   host.toast('Matchbelohnung wird auf dem Server geprüft …');await finishProof(game,result,true);
   }catch(e){host.toast(e.message||'Matchnachweis nicht verfügbar');}
  }
 };
@@ -145,7 +157,7 @@ window.LegacyV42={
 let retryAfter=0;
 function recoverPending(){
  adoptProof();if(recoveryTask||proofTask||working||host.inMatch()||document.hidden||Date.now()<retryAfter||(!pending&&!proof))return;
- retryAfter=Date.now()+30000;
+ retryAfter=Date.now()+5000;
  const task=proof?finishProof():retryPending();recoveryTask=task;void task.finally(()=>{if(recoveryTask===task)recoveryTask=null;});
 }
 mount();
@@ -154,7 +166,7 @@ if(pending||proof)host.toast('Eine ausstehende Aktion wird automatisch erneut ge
 addEventListener('online',()=>{retryAfter=0;void recoverPending();});
 addEventListener('storage',e=>{if(e.key===proofKey){adoptProof();retryAfter=0;void recoverPending();}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void recoverPending();});
-setInterval(()=>void recoverPending(),15000);
+setInterval(()=>void recoverPending(),5000);
 setInterval(()=>{
  if(document.hidden||working||proofTask||host.inMatch()||['transfers','communityMarket'].includes(host.view())||['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName))return;
  const before=lastRevision,locks=lastLocks;void refresh().then(d=>{if(before!==null&&(before!==d.revision||locks!==JSON.stringify(d.locked))&&!host.inMatch()&&['club','squad','inventory','shop'].includes(host.view()))host.render();}).catch(()=>{});

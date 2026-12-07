@@ -20,14 +20,14 @@ export function applyControls(g,c){
 export function resetControls(g){applyControls(g,[0,0,0,false,false,0,null]);}
 export function assertAction(a,p,s){if(!actions.has(a)||!num(p,0,1)||!swipes.has(s))throw Error('Invalid trace action');}
 export function attachTraceRecorder(game){
- const events=[];let ticks=0,inside=0,broken=false;
+ const events=[];let ticks=0,inside=0,broken=false,sealed=0;
  const push=e=>{if(events.length>=MAX_EVENTS){broken=true;return;}events.push(e);};
  const tick=game.tick.bind(game),action=game.action.bind(game),half=game.continueHalf.bind(game),skip=game.skipGoalReplay.bind(game);
  game.tick=dt=>{
   if(game.ended)return tick(dt);
   if(Math.abs(dt-1/60)>1e-10||++ticks>MAX_TICKS)broken=true;
   const c=controlsOf(game),last=events.at(-1);
-  if(last?.[0]==='t'&&JSON.stringify(last[2])===JSON.stringify(c))last[1]++;else push(['t',1,c]);
+  if(events.length>sealed&&last?.[0]==='t'&&JSON.stringify(last[2])===JSON.stringify(c))last[1]++;else push(['t',1,c]);
   inside++;try{return tick(dt);}finally{inside--;}
  };
  game.action=(a,p=.5,s='')=>{
@@ -36,5 +36,5 @@ export function attachTraceRecorder(game){
  };
  game.continueHalf=()=>{if(!inside&&game.onHalf&&!game.ended)push(['h']);return half();};
  game.skipGoalReplay=()=>{if(!inside&&game.goalFlow?.phase==='replay')push(['r']);return skip();};
- return {substitution:(slot,id)=>push(['s',slot,id]),finish:()=>{if(broken||!game.ended)throw Error('Incomplete or oversized match trace');return {events:structuredClone(events),ticks};}};
+ return {checkpoint:(offset=0)=>{if(broken||!Number.isInteger(offset)||offset<0||offset>events.length)return null;sealed=events.length;return {offset,events:structuredClone(events.slice(offset)),ticks};},substitution:(slot,id)=>push(['s',slot,id]),finish:()=>{if(broken||!game.ended)throw Error('Incomplete or oversized match trace');return {events:structuredClone(events),ticks};}};
 }

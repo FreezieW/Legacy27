@@ -28,15 +28,17 @@ export function compileReplayEngine(original,version='46.5.2'){
   return new window.LegacyMatch(canvas,structuredClone(opts),callbacks);
  };
 }
-export function verifyTrace(make,opts,seed,trace,bench=new Map(),elapsedMs=Infinity){
- if(!trace||!Array.isArray(trace.events)||trace.events.length>MAX_EVENTS||!Number.isInteger(trace.ticks)||trace.ticks<1||trace.ticks>MAX_TICKS||trace.ticks*1000/60>elapsedMs+2000)throw Error('Invalid match trace length or elapsed time');
+export function createTraceVerifier(make,opts,seed,bench=new Map()){
+ let count=0;
  let game,result=null,ticks=0,subs=0,halfExtra=0;const used=new Set(),scorers=[];
  game=make(opts,seed,{onFoul:()=>resetControls(game),onHalf:()=>resetControls(game),onEnd:r=>{resetControls(game);result=r;},onGoal:(team,score,scorer)=>{if(team===0&&scorer>=0&&scorer<11)scorers.push(game.players[scorer].info.id);}});
  const seasonObserver=observeMatch(game,opts);game.paused=false;
- for(const e of trace.events){
+ function append(events,totalTicks,elapsedMs=Infinity){
+  if(!Array.isArray(events)||count+events.length>MAX_EVENTS||!Number.isInteger(totalTicks)||totalTicks<ticks||totalTicks>MAX_TICKS||totalTicks*1000/60>elapsedMs+2000)throw Error('Invalid match trace length or elapsed time');
+  for(const e of events){
   if(!Array.isArray(e)||game.ended)throw Error('Invalid post-match trace');
   if(e[0]==='t'){
-   if(e.length!==3||!Number.isInteger(e[1])||e[1]<1||ticks+e[1]>trace.ticks)throw Error('Invalid tick batch');
+   if(e.length!==3||!Number.isInteger(e[1])||e[1]<1||ticks+e[1]>totalTicks)throw Error('Invalid tick batch');
    for(let i=0;i<e[1];i++){
     if(game.ended||game.onHalf&&++halfExtra>4)throw Error('Unexpected paused or finished simulation');
     applyControls(game,e[2]);if(!game.onHalf)game.paused=false;game.tick(1/60);ticks++;
@@ -53,6 +55,11 @@ export function verifyTrace(make,opts,seed,trace,bench=new Map(),elapsedMs=Infin
    used.add(id);subs++;game.players[slot].info=structuredClone(p);game.players[slot].stamina=1;if(game.opts.home)game.opts.home[slot]=game.players[slot].info;
   }else throw Error('Unknown trace event');
  }
- if(ticks!==trace.ticks||!game.ended||!result)throw Error('Match did not complete');
- return {result,scorers,ticks,seasonStats:seasonObserver.snapshot()};
+  if(ticks!==totalTicks)throw Error('Invalid match trace length or elapsed time');count+=events.length;
+ }
+ return {append,finish(){if(!game.ended||!result)throw Error('Match did not complete');return {result,scorers,ticks,seasonStats:seasonObserver.snapshot()};}};
+}
+export function verifyTrace(make,opts,seed,trace,bench=new Map(),elapsedMs=Infinity){
+ if(!trace||!Array.isArray(trace.events)||trace.events.length>MAX_EVENTS||!Number.isInteger(trace.ticks)||trace.ticks<1||trace.ticks>MAX_TICKS||trace.ticks*1000/60>elapsedMs+2000)throw Error('Invalid match trace length or elapsed time');
+ const verifier=createTraceVerifier(make,opts,seed,bench);verifier.append(trace.events,trace.ticks,elapsedMs);return verifier.finish();
 }

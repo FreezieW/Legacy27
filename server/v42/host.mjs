@@ -1,5 +1,5 @@
 import {randomUUID,randomBytes,createHmac} from 'node:crypto';
-import {Worker} from 'node:worker_threads';
+import {ReplayQueue} from './replay-queue.mjs';
 import {verifyOwnedLineup,LineupError} from '../v40/roster.mjs';
 import {MarketStore} from './store.mjs';
 import {compileLegacyEconomy,persistEconomyDelta,identifyEarnedPacks} from './economy.mjs';
@@ -38,7 +38,7 @@ const compact=p=>Object.fromEntries(playerKeys.filter(k=>p[k]!==undefined).map(k
 export class MarketHost extends MarketStore{
  constructor({pool,tx,source,config,secret,authority,log=()=>{},seasonClock=Date.now,pickClock=Date.now,workerUrl=new URL('./replay-worker.mjs',import.meta.url)}){
   const economy=compileLegacyEconomy(source);
-  super({pool,tx,catalog:economy.catalog,config,secret,authority});Object.assign(this,{economy,log,workerUrl,seasonClock,pickClock});this.verifying=false;this.proofRecoveryBusy=false;this.proofRecoveryTimer=null;this.expiryTimer=null;this.expiryGeneration=0;this.closed=false;
+  super({pool,tx,catalog:economy.catalog,config,secret,authority});Object.assign(this,{economy,log,workerUrl,seasonClock,pickClock});this.replayQueue=new ReplayQueue(workerUrl,log);this.completing=new Map();this.proofRecoveryBusy=false;this.proofRecoveryTimer=null;this.expiryTimer=null;this.expiryGeneration=0;this.closed=false;
  }
  async ensureClub(user){
   return this.tx(async c=>{
@@ -91,17 +91,14 @@ export class MarketHost extends MarketStore{
    return {id,seed,options:opts,battle:r.battle,engineVersion:MATCH_ENGINE_VERSION,startedAt:row.started_at.toISOString()};
   });
  }
- async replay(ticket,trace,elapsed){
-  if(this.verifying)fail('Match verification busy; retry the saved trace');
-  this.verifying=true;
-  let worker,timer;
-  try{return await new Promise((resolve,reject)=>{
-   worker=new Worker(this.workerUrl,{workerData:{options:ticket.options,seed:Number(ticket.seed),trace,bench:ticket.bench,elapsed,version:ticket.engine_version,startedAt:new Date(ticket.started_at).getTime()},resourceLimits:{maxOldGenerationSizeMb:128}});
-   timer=setTimeout(()=>reject(Error('Match verification timed out; retry saved trace')),120000);
-   worker.once('message',m=>m.ok?resolve(m.value):reject(Error(m.error||'Match verification failed')));
-   worker.once('error',()=>reject(Error('Match verifier failed; retry saved trace')));
-   worker.once('exit',code=>{if(code!==0)reject(Error('Match verifier exited; retry saved trace'));});
-  });}finally{clearTimeout(timer);await worker?.terminate().catch(()=>{});this.verifying=false;}
+ replayData(ticket,trace,elapsed){return {key:ticket.id,options:ticket.options,seed:Number(ticket.seed),trace,bench:ticket.bench,elapsed,version:ticket.engine_version,startedAt:new Date(ticket.started_at).getTime()};}
+ async replay(ticket,trace,elapsed){return this.replayQueue.submit(this.replayData(ticket,trace,elapsed));}
+ async checkpoint(user,id,offset,trace){
+  if(!uuid.test(id||'')||!Number.isInteger(offset)||offset<0||offset>MAX_EVENTS||!trace||!Array.isArray(trace.events)||!Number.isInteger(trace.ticks)||trace.ticks<1||trace.ticks>MAX_TICKS||offset+trace.events.length>MAX_EVENTS)return {accepted:false};
+  if(this.replayQueue.busy)return {accepted:false,busy:true};
+  const ticket=(await this.pool.query("SELECT id,options,seed,bench,engine_version,started_at,extract(epoch FROM clock_timestamp()-started_at)*1000 AS elapsed FROM legacy_v42_match_proofs WHERE id=$1 AND user_id=$2 AND status='active' AND submitted_trace IS NULL AND expires_at>clock_timestamp()",[id,user])).rows[0];
+  if(!ticket||trace.ticks*1000/60>Number(ticket.elapsed)+2000)return {accepted:false};
+  return this.replayQueue.submit({...this.replayData(ticket,trace,Number(ticket.elapsed)),kind:'checkpoint',offset},true);
  }
  async matchStatus(user,id){
   if(id==null){
@@ -117,7 +114,6 @@ export class MarketHost extends MarketStore{
  async matchFinish(user,id,trace){
   if(!uuid.test(id||''))fail('Unknown match proof');
   const ticket=await this.tx(async c=>{
-   await this.lock(c);
    const row=(await c.query("SELECT *,extract(epoch FROM clock_timestamp()-started_at)*1000 AS elapsed,expires_at>clock_timestamp() AS open FROM legacy_v42_match_proofs WHERE id=$1 AND user_id=$2 FOR UPDATE",[id,user])).rows[0];
    if(!row)fail('Unknown match proof');if(row.receipt)return row;
    if(row.status==='review')fail('Match proof could not be verified');
@@ -134,12 +130,18 @@ export class MarketHost extends MarketStore{
   return this.completeSubmitted(ticket);
  }
  async completeSubmitted(ticket){
+  if(this.completing.has(ticket.id))return this.completing.get(ticket.id);
+  const task=this.completeSubmittedOnce(ticket);this.completing.set(ticket.id,task);
+  try{return await task;}finally{if(this.completing.get(ticket.id)===task)this.completing.delete(ticket.id);}
+ }
+ async completeSubmittedOnce(ticket){
+  const totalStart=performance.now();let replayMs=0;
   const {id,user_id:user}=ticket;
   if(ticket.receipt)return ticket.receipt;
   const elapsed=Math.min(new Date(ticket.submitted_at).getTime(),new Date(ticket.expires_at).getTime())-new Date(ticket.started_at).getTime();
   let proof=ticket.verified_result;
   if(!proof){
-   try{proof=await this.replay(ticket,ticket.submitted_trace,Math.max(0,elapsed));}
+   try{const start=performance.now();proof=await this.replay(ticket,ticket.submitted_trace,Math.max(0,elapsed));replayMs=performance.now()-start;}
    catch(e){
     const reason=String(e.message||'');
     const invalid=new Set(['Invalid trace controls','Invalid trace action','Invalid post-match trace','Invalid tick batch','Unexpected paused or finished simulation','Invalid action phase','Invalid half transition','Invalid replay skip','Invalid substitution','Unknown trace event','Match did not complete','Invalid match trace length or elapsed time']);
@@ -155,7 +157,9 @@ export class MarketHost extends MarketStore{
    // overwritten by an HTTP client. Retry transient settlement errors without re-simulating.
    await this.pool.query("UPDATE legacy_v42_match_proofs SET verified_result=$2::jsonb WHERE id=$1 AND status='active' AND verified_result IS NULL",[id,JSON.stringify(proof)]);
   }
-  return this.tx(async c=>{
+  const settleStart=performance.now();let queries=0;
+  const receipt=await this.tx(async raw=>{
+   const c={query:(...args)=>{queries++;return raw.query(...args);}};
    await this.lock(c);
    const row=(await c.query("SELECT * FROM legacy_v42_match_proofs WHERE id=$1 AND user_id=$2 FOR UPDATE",[id,user])).rows[0];
    if(!row)fail('Unknown match proof');if(row.receipt)return row.receipt;if(row.status!=='active'||!row.submitted_trace||!row.verified_result)fail('Match proof expired or abandoned');
@@ -174,9 +178,10 @@ export class MarketHost extends MarketStore{
    const receipt={score:proof.result.score,reward,coinsAward:r.coinsAward,xpAward:r.xpAward,matchAward:r.matchAward,season};
    await c.query("UPDATE legacy_v42_match_proofs SET status='finished',receipt=$2::jsonb,submitted_trace=NULL,verified_result=NULL,verification_error=NULL WHERE id=$1",[id,JSON.stringify(receipt)]);return receipt;
   });
+  this.log('v4661_settlement',{mode:ticket.mode,replayMs:Math.round(replayMs),transactionMs:Math.round(performance.now()-settleStart),totalMs:Math.round(performance.now()-totalStart),queries});return receipt;
  }
  async recoverSubmitted(){
-  if(this.closed||this.proofRecoveryBusy||this.verifying)return;
+  if(this.closed||this.proofRecoveryBusy||this.replayQueue.busy)return;
   this.proofRecoveryBusy=true;
   try{
    const ticket=(await this.pool.query("SELECT * FROM legacy_v42_match_proofs WHERE status='active' AND submitted_trace IS NOT NULL ORDER BY recovery_attempted_at NULLS FIRST,submitted_at LIMIT 1")).rows[0];
@@ -186,7 +191,7 @@ export class MarketHost extends MarketStore{
  async startProofRecovery(){
   const rows=(await this.pool.query("SELECT mode,status,receipt IS NOT NULL AS has_receipt,submitted_trace IS NOT NULL AS submitted,count(*)::int AS matches FROM legacy_v42_match_proofs GROUP BY 1,2,3,4")).rows;
   this.log('v4652_proof_audit',{rows});
-  if(!this.proofRecoveryTimer){this.proofRecoveryTimer=setInterval(()=>void this.recoverSubmitted(),30000);this.proofRecoveryTimer.unref();}
+  if(!this.proofRecoveryTimer){this.proofRecoveryTimer=setInterval(()=>void this.recoverSubmitted(),5000);this.proofRecoveryTimer.unref();}
   void this.recoverSubmitted();
  }
  async list(...args){const result=await super.list(...args);void this.scheduleExpiry();return result;}
@@ -198,6 +203,6 @@ export class MarketHost extends MarketStore{
   }catch(e){this.log('v42_expiry_schedule_error',{code:e.code||'unknown'});if(!this.closed&&generation===this.expiryGeneration){this.expiryTimer=setTimeout(()=>void this.sweep(),15000);this.expiryTimer.unref();}}
  }
  async sweep(){if(this.closed)return;try{for(let i=0;i<5;i++)if(await this.expireBatch(20)<20)break;}catch(e){this.log('v42_expiry_error',{code:e.code||'unknown'});}finally{await this.scheduleExpiry();}}
- close(){this.closed=true;clearTimeout(this.expiryTimer);clearInterval(this.proofRecoveryTimer);}
+ close(){this.closed=true;this.replayQueue.close();clearTimeout(this.expiryTimer);clearInterval(this.proofRecoveryTimer);}
 }
 export function deriveMarketSecret(secret){if(typeof secret!=='string'||secret.length<32)fail('Persistent release secret required');return createHmac('sha256',secret).update('LEGACY27/V42/offline-market/v1').digest('hex');}

@@ -37,7 +37,7 @@ export function createMarketRouter({store,authenticate,publicOrigin,log=()=>{}})
     else if(action==='candidates'||action==='transfers'){const rows=action==='candidates'?await store.candidates(user,page):await store.transferList(user,page,params.category);result={rows,count:Number(rows[0]?.total||0),page};}
     else return send(res,404,{error:'Not found'});
    }else{
-    const b=await readJson(req,action==='match-finish'?3*1024*1024:16384);if(!b||typeof b!=='object'||Array.isArray(b)||!idPattern.test(b.op||''))throw Error('Invalid operation');
+    const b=await readJson(req,['match-finish','match-checkpoint'].includes(action)?3*1024*1024:16384);if(!b||typeof b!=='object'||Array.isArray(b)||!idPattern.test(b.op||''))throw Error('Invalid operation');
     if(action==='reconcile')result=await store.reconcileOperation(user,b.op);
     else if(action==='list')result=await store.list(user,b.op,b.cardId,b.start,b.buy,b.hours);
     else if(action==='bid')result=await store.bid(user,b.op,b.id,b.amount);
@@ -50,6 +50,7 @@ export function createMarketRouter({store,authenticate,publicOrigin,log=()=>{}})
     else if(action==='economy')result=await store.economyAction(user,b.op,b.action,b.args||{});
     else if(action==='match-start'){if(b.engineVersion!=='46.5.3')return send(res,409,{error:'Neue Gameplay-Version verfügbar. Bitte lade die Seite neu.'});result=await store.matchStart(user,b.op,b.mode,b.club);}
     else if(action==='match-finish')result=await store.matchFinish(user,b.id,b.trace);
+    else if(action==='match-checkpoint')result=await store.checkpoint(user,b.id,b.offset,b.trace);
     else return send(res,404,{error:'Not found'});
    }
    return send(res,200,{...result,serverNow:['season','picks'].includes(action)?result.serverNow:Date.now()});
@@ -57,7 +58,7 @@ export function createMarketRouter({store,authenticate,publicOrigin,log=()=>{}})
    if(e?.code==='23505')return send(res,409,{error:'Offer already purchased or listed'});
    if(e.name==='LineupError'||errors.has(e.message))return send(res,409,{error:e.message});
    // Route and error class only, no SQL parameters, user IDs, credentials or payloads.
-   const routeName=/^(search|offline|inventory|club|season|picks|pack-odds|candidates|transfers|list|bid|buy|cancel|watch|hide|offline-buy|quicksell|economy|match-start|match-finish|match-status|reconcile)$/.test(action)?action:'unknown';
+   const routeName=/^(search|offline|inventory|club|season|picks|pack-odds|candidates|transfers|list|bid|buy|cancel|watch|hide|offline-buy|quicksell|economy|match-start|match-finish|match-checkpoint|match-status|reconcile)$/.test(action)?action:'unknown';
    const kind=['ReferenceError','TypeError','RangeError','SyntaxError'].includes(e?.name)?e.name:'Error';
    const missing=kind==='ReferenceError'?String(e.message).match(/^([A-Za-z_$][\w$]{0,80}) is not defined$/)?.[1]:undefined;
    log('v42_market_error',{route:routeName,method:req.method,kind,code:/^[A-Z0-9_]{1,32}$/.test(String(e?.code||''))?String(e.code):'unknown',...(missing?{missing}:{})});

@@ -56,7 +56,7 @@ export class MarketHost extends MarketStore{
  async repairBattle(c,user,state){
   const missing=missingPlayed(state);if(!missing.length)return state;
   const sb=state.squadBattles,from=new Date(Number(sb.week)-300000);if(!Number.isFinite(from.getTime()))return state;
-  const rows=(await c.query("SELECT id,battle,receipt,submitted_at,started_at FROM legacy_v42_match_proofs WHERE user_id=$1 AND mode='squad' AND status='finished' AND receipt IS NOT NULL AND COALESCE(submitted_at,started_at)>=$2 AND battle->>'club'=ANY($3::text[]) ORDER BY started_at DESC LIMIT 200",[user,from.toISOString(),[...new Set(missing.map(h=>h.club))]])).rows;
+  const rows=(await c.query("SELECT id,battle,jsonb_build_object('score',receipt->'score','matchAward',receipt->'matchAward') AS receipt,submitted_at,started_at FROM legacy_v42_match_proofs WHERE user_id=$1 AND mode='squad' AND status='finished' AND receipt IS NOT NULL AND COALESCE(submitted_at,started_at)>=$2 AND battle->>'club'=ANY($3::text[]) ORDER BY started_at DESC LIMIT 200",[user,from.toISOString(),[...new Set(missing.map(h=>h.club))]])).rows;
   return repairPlayed(state,rows);
  }
  async clubView(user){
@@ -99,8 +99,8 @@ export class MarketHost extends MarketStore{
    if(pending)fail('Match reward processing; retry saved trace');
    await c.query("UPDATE legacy_v42_match_proofs SET status='abandoned' WHERE user_id=$1 AND status='active' AND submitted_trace IS NULL",[user]);
    const row=(await c.query('INSERT INTO legacy_v42_match_proofs(id,user_id,mode,seed,options,bench,battle,squad,engine_version) VALUES($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb,$9) RETURNING started_at',[id,user,mode,seed,JSON.stringify(opts),JSON.stringify(bench),JSON.stringify(r.battle?{...r.battle,week:r.state.squadBattles.week,round:r.state.squadBattles.round}:null),JSON.stringify(s.squad),MATCH_ENGINE_VERSION])).rows[0];
-   if(!same(before,r.state)){clubs.set(user,r.state);await this.persist(c,clubs);}
-   return {id,seed,options:opts,battle:r.battle?{...r.battle,week:r.state.squadBattles.week,round:r.state.squadBattles.round}:null,engineVersion:MATCH_ENGINE_VERSION,startedAt:row.started_at.toISOString()};
+   const changed=!same(before,r.state);const revision=Number((await c.query(changed?'UPDATE legacy_clubs SET state=$2::jsonb,revision=revision+1,updated_at=clock_timestamp() WHERE user_id=$1 RETURNING revision':'SELECT revision FROM legacy_clubs WHERE user_id=$1',changed?[user,JSON.stringify(r.state)]:[user])).rows[0].revision);
+   return {id,seed,options:opts,clubVersion:revision,clubPatch:changed?clubPatch(before,r.state,revision,locked):null,battle:r.battle?{...r.battle,week:r.state.squadBattles.week,round:r.state.squadBattles.round}:null,engineVersion:MATCH_ENGINE_VERSION,startedAt:row.started_at.toISOString()};
   });
  }
  replayData(ticket,trace,elapsed){return {key:ticket.id,options:ticket.options,seed:Number(ticket.seed),trace,bench:ticket.bench,elapsed,version:ticket.engine_version,startedAt:new Date(ticket.started_at).getTime()};}
@@ -210,6 +210,7 @@ export class MarketHost extends MarketStore{
  async startProofRecovery(){
   const rows=(await this.pool.query("SELECT mode,status,receipt IS NOT NULL AS has_receipt,submitted_trace IS NOT NULL AS submitted,count(*)::int AS matches FROM legacy_v42_match_proofs GROUP BY 1,2,3,4")).rows;
   this.log('v4652_proof_audit',{rows});
+  const audit=(await this.pool.query("SELECT count(*)::int AS finished_without_award FROM legacy_v42_match_proofs WHERE mode='squad' AND status='finished' AND (receipt IS NULL OR receipt->'matchAward' IS NULL OR receipt->'matchAward'='null'::jsonb)")).rows[0];this.log('v4661_historical_audit',audit);
   if(!this.proofRecoveryTimer){this.proofRecoveryTimer=setInterval(()=>void this.recoverSubmitted(),5000);this.proofRecoveryTimer.unref();}
   void this.recoverSubmitted();
  }

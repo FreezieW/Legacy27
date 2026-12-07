@@ -17,7 +17,7 @@ export function createMarketRouter({store,authenticate,publicOrigin,log=()=>{}})
  const send=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));return true;};
  return async function route(req,res){
   const url=new URL(req.url,'http://localhost');if(!url.pathname.startsWith('/api/v42/'))return false;
-  const action=url.pathname.slice('/api/v42/'.length),write=req.method==='POST';
+  const action=url.pathname.slice('/api/v42/'.length),write=req.method==='POST',started=performance.now();
   try{
    if(!write&&req.method!=='GET')return send(res,405,{error:'Method not allowed'});
    if(write&&(req.headers.origin!==(typeof publicOrigin==='function'?publicOrigin(req):publicOrigin)||req.headers['sec-fetch-site']==='cross-site'||!String(req.headers['content-type']||'').startsWith('application/json')))return send(res,403,{error:'Forbidden origin'});
@@ -63,6 +63,6 @@ export function createMarketRouter({store,authenticate,publicOrigin,log=()=>{}})
    const missing=kind==='ReferenceError'?String(e.message).match(/^([A-Za-z_$][\w$]{0,80}) is not defined$/)?.[1]:undefined;
    log('v42_market_error',{route:routeName,method:req.method,kind,code:/^[A-Z0-9_]{1,32}$/.test(String(e?.code||''))?String(e.code):'unknown',...(missing?{missing}:{})});
    return send(res,503,{error:['search','offline','inventory','candidates','transfers'].includes(action)?'Market temporarily unavailable':'Serveraktion derzeit nicht verfügbar',retryable:true});
-  }
+  }finally{const ms=Math.round(performance.now()-started);if(['match-start','match-finish','club','season','pack-odds','offline','search','inventory'].includes(action)&&(ms>=250||action==='match-finish'||action==='match-start'))log('v4661_api',{route:action,ms,status:res.statusCode});}
  };
 }

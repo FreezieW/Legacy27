@@ -101,11 +101,11 @@ try{
  step('real match ticket and deterministic full match reward');
  const t=await req(b,'match-start',{mode:'friendly'}),make=compileReplayEngine(original,'46.5.3');
  let g,local;g=make(t.options,t.seed,{onFoul:()=>resetControls(g),onHalf:()=>resetControls(g),onEnd:r=>{resetControls(g);local=r;}});
- g.paused=false;const recorder=attachTraceRecorder(g);
- for(let i=0;i<60000&&!g.ended;i++){if(g.onHalf){g.continueHalf();continue;}if(g.restart?.team===0)g.action(g.restart.type==='penalty'?'shoot':'pass',.6);else if(i%100===0)g.action('through',.6,'up');g.stick={x:i%120<60?.6:-.3,z:.15};g.tick(1/60);}
+ g.paused=false;const recorder=attachTraceRecorder(g),chunks=[];let checkpointOffset=0;
+ for(let i=0;i<60000&&!g.ended;i++){if(g.onHalf){g.continueHalf();continue;}if(g.restart?.team===0)g.action(g.restart.type==='penalty'?'shoot':'pass',.6);else if(i%100===0)g.action('through',.6,'up');g.stick={x:i%120<60?.6:-.3,z:.15};g.tick(1/60);if(!g.ended&&i%300===299){const ch=recorder.checkpoint(checkpointOffset);if(ch?.events.length){chunks.push(ch);checkpointOffset+=ch.events.length;}}}
  assert(g.ended,'normal full match completed');const trace=recorder.finish();
  await pool.query("UPDATE legacy_v42_match_proofs SET started_at=clock_timestamp()-$2*interval '1 second' WHERE id=$1",[t.id,Math.ceil(trace.ticks/60)+3]);
- const prior=await req(b,'club'),receipt=await req(b,'match-finish',{id:t.id,trace,score:[999,0]});assert.deepEqual(receipt.score,local.score);
+ let checkpoints=0;for(const ch of chunks){const ack=await req(b,'match-checkpoint',{id:t.id,offset:ch.offset,trace:{ticks:ch.ticks,events:ch.events}});assert(ack.accepted,'checkpoint rejected '+JSON.stringify(ack));checkpoints++;}const prior=await req(b,'club'),finishStarted=performance.now(),receipt=await req(b,'match-finish',{id:t.id,trace,score:[999,0]});console.log('V4661 isolated HTTP final receipt '+JSON.stringify({ms:Math.round(performance.now()-finishStarted),checkpoints,bytes:Buffer.byteLength(JSON.stringify(receipt)),deploy}));assert.deepEqual(receipt.score,local.score);
  const [x,y]=local.score,expected=(x>y?450:x===y?350:250)+Math.min(125,x*25);assert.equal(receipt.coinsAward,expected);assert.equal(receipt.reward.total,expected);assert.equal(receipt.reward.goalBonus,Math.min(125,x*25));assert.equal((await req(b,'club')).state.coins,prior.state.coins+expected);
  const repeat=await req(b,'match-finish',{id:t.id,trace});assert.deepEqual({...repeat,serverNow:0},{...receipt,serverNow:0});assert.equal((await req(b,'club')).state.coins,prior.state.coins+expected);
  step('actual app restart, expiry and persistence');

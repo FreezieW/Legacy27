@@ -59,7 +59,7 @@ async function post(route,params={}){
    const result=await writeRaw(route,{...params,op:pending.op});
    persistPending({...pending,receipt:result});
    // Do not turn a committed transaction into a failed action when a refresh raced.
-   await refresh();persistPending(null);return result;
+   if(route==='match-start'&&(window.__legacyV4661ApplyPatch?.(result.clubPatch)===true||window.__legacyV4661RevisionMatches?.(result.clubVersion)===true)){lastRevision=result.clubVersion;if(result.clubPatch)lastLocks=JSON.stringify(result.clubPatch.locked);}else await refresh();persistPending(null);return result;
   }catch(e){
    // Even a rejected HTTP response can follow a committed request on retry.
    // Always check the operation journal before clearing the pending ID.

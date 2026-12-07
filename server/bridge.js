@@ -58,6 +58,7 @@ window.__legacyV42Refresh=async()=>{
  revision=d.revision;current=JSON.stringify(d.state);window.__legacyV42Locked=new Set(d.locked);status='Auf Server gespeichert';persist();window.LegacyV42Host?.applyState(d.state);return d;
 };
 // Apply the exact committed server delta only against its exact base revision.
+window.__legacyV4661RevisionMatches=value=>!busy&&!pending&&!inflight&&!conflict&&Number.isSafeInteger(value)&&revision===value;
 window.__legacyV4661ApplyPatch=patch=>{
  if(!boot.market||!patch||busy||pending||inflight||conflict||patch.baseRevision!==revision||patch.revision!==revision+1||!patch.fields||!Array.isArray(patch.cards)||!Array.isArray(patch.locked))return false;
  try{

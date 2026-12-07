@@ -15,7 +15,7 @@ export class ReplayQueue{
   if(!this.queue.length){if(this.worker){this.idle=setTimeout(()=>{if(!this.active&&!this.queue.length)this.dispose();},90000);this.idle.unref();}return;}
   if(!this.worker){
    const w=new Worker(this.url,{workerData:{persistent:true},resourceLimits:{maxOldGenerationSizeMb:128}});this.worker=w;
-   w.on('message',m=>{if(this.worker!==w||!this.active||m.job!==this.active.job)return;const a=this.active;this.active=null;clearTimeout(a.timer);this.log('v4661_verify',{kind:a.data.kind||'final',queueMs:Math.round(a.started-a.queued),workerMs:Math.round(m.ms||0),checkpoint:!!m.usedCheckpoint,tailMs:Math.round(m.tailMs||0),ok:!!m.ok});if(m.ok)a.resolve(m.value);else a.reject(Error(m.error||'Match verification failed'));this.pump();});
+   w.on('message',m=>{if(this.worker!==w||!this.active||m.job!==this.active.job)return;const a=this.active;this.active=null;clearTimeout(a.timer);this.log('v4661_verify',{kind:a.data.kind||'final',queueMs:Math.round(a.started-a.queued),workerMs:Math.round(m.ms||0),checkpoint:!!m.usedCheckpoint,tailMs:Math.round(m.tailMs||0),ok:!!m.ok,rssMiB:Math.round(process.memoryUsage.rss()/1048576)});if(m.ok)a.resolve(m.value);else a.reject(Error(m.error||'Match verification failed'));this.pump();});
    w.on('error',()=>this.failed(w,'Match verifier failed; retry saved trace'));
    w.on('exit',()=>this.failed(w,'Match verifier exited; retry saved trace'));
   }

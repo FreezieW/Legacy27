@@ -40,6 +40,11 @@ try{
   assert(receipt,'durable receipt');assert.deepEqual(receipt.score,score);const after=await view();assert.equal(after.coins,before.coins+receipt.coinsAward);assert.equal(after.squadBattles.points,before.squadBattles.points+receipt.matchAward.total);assert.deepEqual(await host.matchFinish(user,t.id,null),receipt);assert.equal((await view()).coins,after.coins);assert.equal((await host.matchStatus(other,t.id)).status,'unknown');assert.equal((await host.matchStatus(user,null)).status,'clear');outcomes[score[0]>score[1]?'win':score[0]===score[1]?'draw':'loss']++;last=t;console.log('V46.5.2 squad full match',i+1,score,receipt.coinsAward);
  }
  const before=await view();await pool.query("UPDATE legacy_v42_match_proofs SET status='active' WHERE id=$1",[last.id]);await pool.query(read('v42/match-proofs.sql'));assert.equal((await host.matchStatus(user,last.id)).status,'finished');assert.equal((await view()).coins,before.coins);
- const bad=await ticket();await assert.rejects(host.matchFinish(user,bad.id,{ticks:1,events:[['invalid']]}),/could not be verified/);assert.equal((await host.matchStatus(user,bad.id)).status,'review');assert.equal((await view()).coins,before.coins);assert((await ticket()).id);
+ const historical=await ticket(),older=simulate(historical,compileReplayEngine(original,'46.5')),prior=await view();
+ await pool.query("UPDATE legacy_v42_match_proofs SET engine_version=NULL,started_at='2026-12-07 10:25:00+00',expires_at='2026-12-07 10:51:00+00' WHERE id=$1",[historical.id]);
+ assert.equal((await host.matchStatus(user,historical.id)).status,'active');
+ const historicalReceipt=await host.matchFinish(user,historical.id,older.trace);assert.deepEqual(historicalReceipt.score,older.score);assert.equal((await view()).coins,prior.coins+historicalReceipt.coinsAward);
+ const afterHistory=await view();
+ const bad=await ticket();await assert.rejects(host.matchFinish(user,bad.id,{ticks:1,events:[['invalid']]}),/could not be verified/);assert.equal((await host.matchStatus(user,bad.id)).status,'review');assert.equal((await view()).coins,afterHistory.coins);assert((await ticket()).id);
  console.log('V46.5.2 20 consecutive full squad matches; receipts, retry, restart, duplicate, foreign ID, invalid proof, contradictory receipt status passed',outcomes);
 }finally{host?.close();await pool?.end();await admin.query('DROP SCHEMA IF EXISTS "'+schema+'" CASCADE');await admin.end();}

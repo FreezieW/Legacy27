@@ -123,7 +123,7 @@ try{
  const until=Date.now()+25000;let lastAction=0,sawHalf=false,sawRunning=false;
  while(Date.now()<until&&!cs[0].inbox.some(m=>m.type==='result')){
    const last=cs[0].inbox.filter(m=>m.type==='snapshot').at(-1)?.data;
-   if(last){if(last.half===2)sawHalf=true;if(last.time>0)sawRunning=true;if(last.restart&&Date.now()-lastAction>350){const side=last.restart.team,client=cs[full[0].room.side===side?0:1];client.send({type:'action',action:last.restart.type==='penalty'?'shoot':'pass',power:.6});lastAction=Date.now();}}
+   if(last){if(last.onHalf){assert(last.halfStatus&&last.halfStatus.remainingMs<=30000);for(const client of cs.slice(0,2))client.send({type:'half-ready'});}if(last.half===2)sawHalf=true;if(last.time>0)sawRunning=true;if(last.restart&&Date.now()-lastAction>350){const side=last.restart.team,client=cs[full[0].room.side===side?0:1];client.send({type:'action',action:last.restart.type==='penalty'?'shoot':'pass',power:.6});lastAction=Date.now();}}
    await delay(80);
  }
  const finalA=(await cs[0].take('result')).data,finalB=(await cs[1].take('result')).data;assert.deepEqual(finalA,finalB);assert(!finalA.abandon&&sawHalf&&sawRunning);assert.equal((await pool.query('SELECT status FROM legacy_v40_matches WHERE id=$1',[fullId])).rows[0].status,'finished');

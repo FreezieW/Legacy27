@@ -1,3 +1,5 @@
+> **V46.5 – Entwicklungskandidat, nicht live (07.12.2026):** Matchmenüs, Halbzeitprotokoll, gemeinsame Gameplay-Anpassungen, Statistikbeobachtung und Netzwerkdiagnostik. Vollständige Freigabe ausstehend; siehe [V46.5 Status und Release-Sperren](docs/V46.5.md). Produktionsstand weiterhin V46.3.
+
 # V46.3 – The Final Countdown (07.12.2026) – DEPLOYMENT STARTED
 
 Final CI 47770114890 completed successfully on commit 028e2f80000531c63499fcc5d756980101708d9c; fast-forwarded into main. Render deploy dep-dcb5sme8bjmc73cakfc0 manually triggered 07.12.2026 08:20:57 MEZ; live verification pending. Public gate deadline 11:20 CET only; all content schedules untouched. Existing access code, user data, gameplay and economy unchanged. See [V46.3](docs/V46.3.md).

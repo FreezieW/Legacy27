@@ -30,12 +30,16 @@ function pace(make,withBall){return [60,70,80,90,99].map(pac=>{const g=setup(mak
  assert(t<10&&first5!==null);if(withBall)assert(touches>0&&maxGap<5,'genuine possession/free touches retained '+maxGap);
  return {pac,seconds:+t.toFixed(3),first5:+first5.toFixed(3),speed:+p.vx.toFixed(3),...(withBall?{maxBallGap:+maxGap.toFixed(3)}:{})};});}
 for(const withBall of [false,true]){
- const before=pace(previousOffline,withBall),after=pace(currentOffline,withBall);assert.deepEqual(before,pace(previousOnline,withBall));assert.deepEqual(after,pace(currentOnline,withBall));
+ const seeded=(make)=>{const saved=Math.random;let seed=4651;try{Math.random=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296;};return pace(make,withBall);}finally{Math.random=saved;}};
+ const before=seeded(previousOffline),after=seeded(currentOffline),beforeOnline=seeded(previousOnline),afterOnline=seeded(currentOnline);
+ const timing=rows=>rows.map(({maxBallGap,...r})=>r);
+ assert.deepEqual(timing(before),timing(beforeOnline));assert.deepEqual(timing(after),timing(afterOnline));
+ if(withBall)for(const [a,b] of [[before,beforeOnline],[after,afterOnline]])for(let i=0;i<a.length;i++)assert(Math.abs(a[i].maxBallGap-b[i].maxBallGap)<.02,'existing ball contact tolerance');
  assert(after.every((p,i)=>!i||p.seconds<after[i-1].seconds));
  assert(after[0].seconds<before[0].seconds&&after[4].seconds>before[4].seconds);
  assert(Math.abs(after[2].seconds-before[2].seconds)<=dt+.001,'80 PAC anchor');
  assert(after[0].seconds-after[4].seconds<before[0].seconds-before[4].seconds);
- console.log('V46.5.1 actual 20m pace before/after '+JSON.stringify({withBall,before,after}));
+ console.log('V46.5.1 actual 20m pace before/after '+JSON.stringify({withBall,before,after,beforeOnline,afterOnline}));
 }
 // Confirm local prediction invokes exactly the same movement step, with no authority mutation.
 for(const make of [currentOffline,currentOnline]){

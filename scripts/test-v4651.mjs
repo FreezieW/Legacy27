@@ -63,7 +63,6 @@ function motionRun(rtt,jitter,withBall,side){
   const now=frame*1000/60,localDirection=frame<25?0:frame<210?1:frame<255?-1:0,remoteDirection=frame<50?0:frame<180?-1:1;
   view.stick={x:localDirection,z:0};view.keys={};view.sprint=frame>=25&&frame<255;
   if(frame%2===0||[25,210,255].includes(frame)){inputs.push({at:now+rtt/2,side,packet:input(side?-localDirection:localDirection,view.sprint)});inputs.push({at:now+rtt/2,side:1-side,packet:input(side?-remoteDirection:remoteDirection,frame>=50&&frame<180)});}
-  for(let n=inputs.length-1;n>=0;n--)if(inputs[n].at<=now+1e-6){/* chronological delivery below */}
   while(inputs.length&&inputs[0].at<=now+1e-6){const item=inputs.shift();m.input(item.side,item.packet);}
   g.withTeam(0,()=>g.updateUser(dt));g.withTeam(1,()=>g.updateUser(dt));g.movePlayers(dt);if(withBall){g.moveBall(dt);g.checkPossession(dt);}
   const cameraTarget=withBall?g.ball:g.players[idx];g.cameraX+=(cameraTarget.x-g.cameraX)*.12;g.cameraZ+=(cameraTarget.z-g.cameraZ)*.12;g.seconds+=dt;

@@ -2,6 +2,8 @@
 // The network layer must supply authenticated user IDs and trusted server results only.
 import {randomUUID} from 'node:crypto';
 import * as R from './competitive.mjs';
+import {resolveLineup,verifyOwnedLineup,LineupError} from './roster.mjs';
+import {initializeInventory} from '../v42/ownership.mjs';
 import {matchReward} from '../v42/economy-config.mjs';
 import {recordSeasonMatch} from '../v46/store.mjs';
 import {friendlyEligible,noReward} from '../v42/friendly-rewards.mjs';
@@ -38,8 +40,8 @@ export function friendTransition(current,actor,target,action){
 }
 
 export class CompetitiveStore{
-  constructor({pool,tx,config,clock=()=>Date.now(),economyRewards=false}){
-    this.pool=pool;this.tx=tx;this.config=R.checkConfig(config);this.clock=clock;this.economyRewards=economyRewards;
+  constructor({pool,tx,config,clock=()=>Date.now(),economyRewards=false,catalog=null}){
+    this.pool=pool;this.tx=tx;this.config=R.checkConfig(config);this.clock=clock;this.economyRewards=economyRewards;this.catalog=catalog;
   }
   period(){return R.periods(this.clock(),this.config);}
   async lockUsers(c,ids){
@@ -109,6 +111,31 @@ export class CompetitiveStore{
       await this.grant(c,id,'playoffs',p.championsKey,R.championsReward(e,'playoffs',this.config));return e;
     });
   }
+  async validatedClubs(c,ids){
+    if(this.economyRewards&&this.catalog){
+      await c.query('SELECT pg_advisory_xact_lock(270042)');
+      for(const id of [...ids].sort())await initializeInventory(c,id,this.catalog.DATA);
+    }
+    const clubs=await rows(c,'SELECT u.id,u.name,c.state,c.revision FROM legacy_users u JOIN legacy_clubs c ON c.user_id=u.id WHERE u.id=ANY($1::uuid[]) ORDER BY u.id FOR UPDATE OF c',[ids]);
+    if(clubs.length!==ids.length||clubs.some(x=>!x.state))throw Error('Deine Mannschaft konnte noch nicht vollständig gespeichert werden.');
+    if(this.catalog)for(const club of clubs){
+      try{
+        if(this.economyRewards){
+          const locked=new Set((await rows(c,"SELECT card_id FROM legacy_v42_auctions WHERE seller=$1 AND status='active'",[club.id])).map(x=>x.card_id));
+          const next=await verifyOwnedLineup(c,club.id,this.catalog,club.state,locked);
+          if(next!==club.state){const r=await one(c,'UPDATE legacy_clubs SET state=$2::jsonb,revision=revision+1,updated_at=clock_timestamp() WHERE user_id=$1 RETURNING revision',[club.id,JSON.stringify(next)]);club.state=next;club.revision=r.revision;}
+        }else resolveLineup(this.catalog,club.state);
+      }catch(e){if(e instanceof LineupError)e.account=club.id;throw e;}
+    }
+    return clubs;
+  }
+  async prepareLineup(id,revision){
+    id=requireId(id);return this.tx(async c=>{
+      await this.lockUsers(c,[id]);const [club]=await this.validatedClubs(c,[id]);
+      if(revision!==undefined&&(!Number.isSafeInteger(revision)||revision<0||revision>Number(club.revision)))throw new LineupError('sync','Deine Mannschaft konnte noch nicht vollständig gespeichert werden.');
+      return Number(club.revision);
+    });
+  }
   async beginIn(c,ids,mode,p){
     if(!modes.has(mode)||ids.length!==2||ids[0]===ids[1])throw Error('Invalid match');
     for(const id of ids){
@@ -116,8 +143,7 @@ export class CompetitiveStore{
       const e=mode==='playoffs'||mode==='finals'?await this.entry(c,id,p.championsKey):R.newChampions();
       if(!R.canPlay(mode,e,p,this.config))throw Error('Not eligible');
     }
-    const clubs=await rows(c,'SELECT u.id,u.name,c.state,c.revision FROM legacy_users u JOIN legacy_clubs c ON c.user_id=u.id WHERE u.id=ANY($1::uuid[])',[ids]);
-    if(clubs.length!==2||clubs.some(x=>!x.state))throw Error('Both clubs must be saved before matchmaking');
+    const clubs=await this.validatedClubs(c,ids);
     const id=randomUUID();
     await c.query('INSERT INTO legacy_v40_matches(id,mode,week_key,weekend_key) VALUES($1,$2,$3,$4)',[id,mode,p.rivalsKey,p.championsKey]);
     for(let i=0;i<2;i++)await c.query('INSERT INTO legacy_v40_participants(match_id,user_id,side) VALUES($1,$2,$3)',[id,ids[i],i]);

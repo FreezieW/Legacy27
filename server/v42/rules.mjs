@@ -26,12 +26,27 @@ export function quote(p,c){
  return Math.min(c.maxPrice,Math.max(lo,Math.round(value/50)*50));
 }
 // Offline-only quote. Keep the online quote, limits and all card/pack data unchanged.
-export function offlineQuote(p,c){
+export function offlineQuoteV4653(p,c){
  const prior=quote(p,c);
  if(quality(p)!=='gold'||p.ovr>=87)return prior;
  const percent=p.ovr<80?15:p.ovr<83?12:p.ovr<85?10:5;
  const resale=quicksellValue(p,c,{tradeable:true,type:p.type||'common'});
  return Math.max(resale+1,Math.round(prior*(100-percent)/100));
+}
+// V46.6.5 offline price bands. Online quote, limits and quicksell unchanged.
+export const offlineBands=Object.freeze([[69,150,350],[70,350,450],[71,400,500],[72,450,600],[73,550,700],[74,650,800],[76,800,1500],[78,1500,2500],[79,2500,3500],[80,3500,5000],[81,5000,7000],[82,7000,10000],[83,10000,15000],[84,15000,20000],[85,20000,30000],[86,30000,40000],[87,40000,55000],[88,55000,75000],[89,75000,100000],[90,100000,140000],[91,140000,190000],[92,190000,260000],[93,260000,350000],[94,350000,470000],[95,470000,630000],[96,630000,850000],[97,850000,1150000],[98,1150000,1500000],[99,1500000,2000000]].map(Object.freeze));
+export function offlineQuote(p,c){
+ if(!p||!Number.isInteger(p.ovr)||p.ovr<1||p.ovr>99)throw Error('Invalid catalog rating');
+ const [,lo,hi]=offlineBands.find(b=>p.ovr<=b[0]),s=p.stats||{},keys=p.pos==='TW'?['DIV','HAN','KIC','REF','SPD','POS']:['PAC','SHO','PAS','DRI','DEF','PHY'];
+ const mean=keys.reduce((sum,k)=>sum+(Number(s[k])||p.ovr),0)/keys.length;
+ const role=Number(s[p.pos==='TW'?'REF':['IV','LV','RV','ZDM'].includes(p.pos)?'DEF':['ST','LF','RF','LM','RM'].includes(p.pos)?'SHO':'PAS'])||p.ovr;
+ const demand=clamp(.42+(mean-p.ovr)*.026+(role-p.ovr)*.018+(p.type==='rare'?.16:0)+(p.pos==='TW'?0:((Number(s.PAC)||p.ovr)-p.ovr)*.013),0,1);
+ const normal=lo+(hi-lo)*demand,k=cardKind(p);
+ const factor=k==='totw'?1.26+.18*demand:k==='hero'?1.40+.25*demand:k==='icon'?1.65+.35*demand:k==='promo'?1.25+.25*demand:1;
+ const resale=quicksellValue(p,c,{tradeable:true,type:p.type||'common'}),floor=Math.ceil((resale+1)/50)*50;
+ if(k==='standard'&&floor>hi)throw Error('Offline standard band below quicksell');
+ const value=Math.max(lo,floor,Math.round(normal*factor/50)*50);
+ return Math.min(c.maxPrice,k==='standard'?Math.min(hi,value):value);
 }
 export function limits(p,c){const v=quote(p,c);return {min:Math.max(c.minimumPrice,Math.floor(v*c.onlineLowFactor/50)*50),max:Math.min(c.maxPrice,Math.ceil(v*c.onlineHighFactor/50)*50)};}
 export function legacyHeroQuicksell(p,c){return Math.max(0,Math.min(Math.floor((Number(p.price)||0)*.35),Math.floor(limits(p,c).min*.5)));}

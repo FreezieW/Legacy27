@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {competitiveMatchReward,matchReward} from '../server/v42/economy-config.mjs';
-import {offlineQuote,quote,quicksellValue,quality} from '../server/v42/rules.mjs';
+import {offlineQuoteV4653 as offlineQuote,quote,quicksellValue,quality} from '../server/v42/rules.mjs';
 import {compileOnlineEngine} from '../server/v40/authority.mjs';
 import {gameplayV41Html} from '../server/v41/gameplay.mjs';
 import {repairMatchStart} from '../server/match-start-fix.mjs';

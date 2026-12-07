@@ -1,4 +1,4 @@
-> **V46.5 – Entwicklungskandidat, nicht live (07.12.2026):** Matchmenüs, Halbzeitprotokoll, gemeinsame Gameplay-Anpassungen, Statistikbeobachtung und Netzwerkdiagnostik. Vollständige Freigabe ausstehend; siehe [V46.5 Status und Release-Sperren](docs/V46.5.md). Produktionsstand weiterhin V46.3.
+> **V46.5 – Match Experience (07.12.2026), release candidate:** shared match menus, synchronized halftime, actual offline/online highlights incl. recorded Absolute Limbs, confirmed competitive progress, goalkeeper/pace/pressing/shooting/slide adjustments and network diagnostics. Final isolated CI 47796054258; no LIVE claim until Render confirms. See [V46.5 architecture, tests and remaining limitations](docs/V46.5.md).
 
 # V46.3 – The Final Countdown (07.12.2026) – DEPLOYMENT STARTED
 

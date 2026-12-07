@@ -66,7 +66,7 @@ export class CompetitiveGateway{
    const r=this.rooms.get(this.registry.byAccount.get(c.id));if(r&&!r.finishing)this.finish(r,{forfeit:c.id});return;
   }
   if(c.busy){if(m.type==='queue'&&!this.registry.queue.has(c.id))this.send(c,{type:'queue',active:false});this.fail(c,Error('Previous request still processing'));return;}
-  c.busy=true;void this.command(c,m).catch(e=>{this.log('v40_command_error',{type:m.type,code:e.code||'rejected'});if(m.type==='queue'&&!this.registry.queue.has(c.id))this.send(c,{type:'queue',active:false});this.fail(c,e.code?Error('Operation failed'):e);}).finally(()=>{c.busy=false;});
+  c.busy=true;void this.command(c,m).catch(e=>{this.log('v40_command_error',{type:m.type,code:e.code||e.reason||'rejected'});if(m.type==='queue'&&!this.registry.queue.has(c.id))this.send(c,{type:'queue',active:false});this.fail(c,e.code?Error('Operation failed'):e);}).finally(()=>{c.busy=false;});
  }
  async command(c,m){
   switch(m.type){
@@ -78,13 +78,14 @@ export class CompetitiveGateway{
    }
    case 'invite':{
     if(!this.clients.has(m.target)||this.registry.status(m.target).status!=='online'||this.registry.status(c.id).status!=='online')throw Error('Friend not available');
-    await this.store.invite(c.id,m.target);await this.social(c);const other=this.clients.get(m.target);if(other)await this.social(other);return;
+    await this.store.prepareLineup?.(c.id,m.revision);await this.store.invite(c.id,m.target);await this.social(c);const other=this.clients.get(m.target);if(other)await this.social(other);return;
    }
    case 'inviteResponse':{
     if(m.action==='accept'&&this.rooms.size>=this.config.matchmaking.maxMatches)throw Error('Server match capacity reached');
     const invitation=c.invites.find(i=>i.id===m.id);if(!invitation)throw Error('Refresh invitations');
     if(m.action==='accept'&&(!this.clients.has(invitation.sender)||this.registry.status(invitation.sender).status!=='online'||this.registry.status(c.id).status!=='online'))throw Error('Friend unavailable');
-    const record=await this.store.respondInvite(c.id,m.id,m.action);
+    if(m.action==='accept')await this.store.prepareLineup?.(c.id,m.revision);
+     const record=await this.store.respondInvite(c.id,m.id,m.action);
     if(record)await this.launch(record);
     await this.social(c);const other=this.clients.get(invitation.sender===c.id?invitation.recipient:invitation.sender);if(other)await this.social(other);return;
    }
@@ -95,7 +96,7 @@ export class CompetitiveGateway{
    }
    case 'queue':{
     if(!MODES.has(m.mode)||this.registry.byAccount.has(c.id))throw Error('Invalid queue mode');
-    const token=++c.token,d=await this.store.dashboard(c.id);
+    const token=++c.token;await this.store.prepareLineup?.(c.id,m.revision);const d=await this.store.dashboard(c.id);
     if(!R.canPlay(m.mode,d.entry,d.period,this.config))throw Error('Mode unavailable');
     if(this.clients.get(c.id)!==c||token!==c.token)return;
     this.registry.enqueue(c.id,m.mode,d.profile.division);this.send(c,{type:'queue',active:true,mode:m.mode});void this.pump();return;
@@ -113,7 +114,7 @@ export class CompetitiveGateway{
      const record=await this.store.begin(pair.users,pair.mode);
      if(cs.some((c,i)=>this.clients.get(c.id)!==c||c.token!==tokens[i])){await this.store.settle(record.id,[0,0],{abandon:true});for(const c of cs)this.send(c,{type:'queue',active:false});continue;}
      await this.launch(record);
-    }catch(e){for(const c of cs){this.send(c,{type:'queue',active:false});this.fail(c,e.code?Error('Match creation failed'):e);}}
+    }catch(e){for(const c of cs){this.send(c,{type:'queue',active:false});this.fail(c,e.account&&e.account!==c.id?Error('Die Startelf deines Gegners konnte nicht bestätigt werden. Bitte suche erneut.'):e.code?Error('Match creation failed'):e);}}
    }
   }finally{this.pumping=false;}
  }

@@ -7,7 +7,7 @@ import {originalCatalog} from './roster.mjs';
 
 export function installCompetitive({server,pool,tx,ready,authenticate,sameOrigin,original,log,minutes=2,releaseAllowed=()=>true,customization=null,economyRewards=false}){
  const config=JSON.parse(readFileSync(new URL('./config.json',import.meta.url),'utf8'));
- const catalog=originalCatalog(original),store=new CompetitiveStore({pool,tx,config,economyRewards,catalog}),make=compileOnlineEngine(original,'46.5.3');
+ const catalog=originalCatalog(original),store=new CompetitiveStore({pool,tx,config,economyRewards,catalog}),make=compileOnlineEngine(original,'46.6.2');
  const gateway=new CompetitiveGateway({store,make,catalog,config,log,minutes,customization});
  const wss=new WebSocketServer({noServer:true,maxPayload:16384,perMessageDeflate:false,clientTracking:false});
  let initialized=false,init;

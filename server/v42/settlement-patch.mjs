@@ -9,9 +9,20 @@ export function clubPatch(before,after,revision,locked){
 }
 // The current round's committed server history is enough to restore a missing
 // played marker, never enough to invent an absent score or grant coins/points.
-export function repairPlayed(state){
- const sb=state?.squadBattles;if(!sb||!Array.isArray(sb.history)||!Array.isArray(sb.opponents)||!Array.isArray(sb.played))return state;
- const played=new Set(sb.played);for(const h of sb.history)if(h.round===sb.round&&(!h.week||h.week===sb.week)&&sb.opponents.includes(h.club)&&Array.isArray(h.score)&&h.score.length===2&&h.score.every(n=>Number.isSafeInteger(n)&&n>=0)&&Number.isSafeInteger(h.points)&&h.points>=0)played.add(h.club);
+export function missingPlayed(state){
+ const sb=state?.squadBattles;if(!sb||!Array.isArray(sb.history)||!Array.isArray(sb.opponents)||!Array.isArray(sb.played))return [];
+ return sb.history.filter(h=>h.round===sb.round&&(!h.week||h.week===sb.week)&&sb.opponents.includes(h.club)&&!sb.played.includes(h.club)&&Array.isArray(h.score)&&h.score.length===2&&h.score.every(n=>Number.isSafeInteger(n)&&n>=0)&&Number.isSafeInteger(h.points)&&h.points>=0);
+}
+export function repairPlayed(state,receipts=[]){
+ const sb=state?.squadBattles,missing=missingPlayed(state);if(!missing.length)return state;
+ const played=new Set(sb.played);
+ for(const h of missing){
+  // Exact server-issued match ID is preferred. Legacy entries must uniquely
+  // match a durable server receipt including score, points, opponent and time.
+  const matches=receipts.filter(r=>r.battle?.club===h.club&&JSON.stringify(r.receipt?.score)===JSON.stringify(h.score)&&r.receipt?.matchAward?.total===h.points&&
+   (h.matchId?r.id===h.matchId:!r.receipt.matchAward.matchId&&Number.isFinite(h.date)&&Math.abs(new Date(r.submitted_at||r.started_at).getTime()-h.date)<=300000&&(!r.battle.round||r.battle.round===h.round)));
+  if(matches.length===1)played.add(h.club);
+ }
  if(played.size===sb.played.length)return state;
  const next={...sb,played:[...played]},index=next.opponents.findIndex(c=>!played.has(c));if(index>=0)next.selected=index;return {...state,squadBattles:next};
 }

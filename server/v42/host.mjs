@@ -1,6 +1,6 @@
 import {randomUUID,randomBytes,createHmac} from 'node:crypto';
 import {ReplayQueue} from './replay-queue.mjs';
-import {clubPatch,repairPlayed} from './settlement-patch.mjs';
+import {clubPatch,repairPlayed,missingPlayed} from './settlement-patch.mjs';
 import {verifyOwnedLineup,LineupError} from '../v40/roster.mjs';
 import {MarketStore} from './store.mjs';
 import {compileLegacyEconomy,persistEconomyDelta,identifyEarnedPacks} from './economy.mjs';
@@ -53,12 +53,18 @@ export class MarketHost extends MarketStore{
    return true;
   });
  }
+ async repairBattle(c,user,state){
+  const missing=missingPlayed(state);if(!missing.length)return state;
+  const sb=state.squadBattles,from=new Date(Number(sb.week)-300000);if(!Number.isFinite(from.getTime()))return state;
+  const rows=(await c.query("SELECT id,battle,receipt,submitted_at,started_at FROM legacy_v42_match_proofs WHERE user_id=$1 AND mode='squad' AND status='finished' AND receipt IS NOT NULL AND COALESCE(submitted_at,started_at)>=$2 AND battle->>'club'=ANY($3::text[]) ORDER BY started_at DESC LIMIT 200",[user,from.toISOString(),[...new Set(missing.map(h=>h.club))]])).rows;
+  return repairPlayed(state,rows);
+ }
  async clubView(user){
   await this.ensureClub(user);
   const quick=(await this.pool.query("SELECT state,revision,ARRAY(SELECT card_id FROM legacy_v42_auctions WHERE seller=$1 AND status='active') AS locked FROM legacy_clubs WHERE user_id=$1",[user])).rows[0];if(!quick)fail('Club unavailable');
   const needsAlias=s=>Array.isArray(s?.squad)&&s.squad.some(id=>id!==null&&!s.cards.some(card=>card.id===id));
-  if(!needsAlias(quick.state)&&repairPlayed(quick.state)===quick.state)return {state:quick.state,revision:Number(quick.revision),locked:quick.locked};
-  return this.tx(async c=>{await this.lock(c);const row=(await c.query('SELECT state,revision FROM legacy_clubs WHERE user_id=$1 FOR UPDATE',[user])).rows[0];const locked=await this.locked(c,user);let next=repairPlayed(row.state);
+  if(!needsAlias(quick.state)&&missingPlayed(quick.state).length===0)return {state:quick.state,revision:Number(quick.revision),locked:quick.locked};
+  return this.tx(async c=>{await this.lock(c);const row=(await c.query('SELECT state,revision FROM legacy_clubs WHERE user_id=$1 FOR UPDATE',[user])).rows[0];const locked=await this.locked(c,user);let next=await this.repairBattle(c,user,row.state);
    // Repair only unambiguous aliases, and only if all eleven are owned and valid.
    // Incomplete/ambiguous clubs remain untouched so the editor can be used.
    if(Array.isArray(next?.squad)&&next.squad.some(id=>id!==null&&!next.cards.some(card=>card.id===id))){
@@ -75,7 +81,7 @@ export class MarketHost extends MarketStore{
    const clubs=await this.clubs(c,[user]),before=clubs.get(user),locked=await this.locked(c,user);
    if(action==='pick462-redeem')return redeemPick(this,c,user,args,clubs,before,locked);
    if(action==='season46-claim'||action==='season46-sbc')return seasonAction(this,c,user,action,args,clubs,before,locked,this.seasonClock());
-   const result=this.economy.command(repairPlayed(before),action,args,locked);
+   const result=this.economy.command(await this.repairBattle(c,user,before),action,args,locked);
    if(!same(before,result.state)){await persistEconomyDelta(c,user,before,result.state,locked);clubs.set(user,result.state);await this.persist(c,clubs);}
    return {message:result.message,draw:result.draw};
   });
@@ -83,7 +89,7 @@ export class MarketHost extends MarketStore{
  async matchStart(user,op,mode,club){
   return this.operation(user,op,['match-start',mode,club??null],async c=>{
    const clubs=await this.clubs(c,[user]),before=clubs.get(user),locked=await this.locked(c,user);
-   const s=await verifyOwnedLineup(c,user,{DATA:this.catalog},repairPlayed(before),locked);
+   const s=await verifyOwnedLineup(c,user,{DATA:this.catalog},await this.repairBattle(c,user,before),locked);
    if(!allowedSettings.minutes.includes(s.settings.minutes)||!allowedSettings.difficulty.includes(s.settings.difficulty))fail('Invalid match settings');
    const r=this.economy.matchOptions(s,{mode,club},locked),id=randomUUID(),seed=randomBytes(4).readUInt32LE();
    const opts={...r.options,home:r.options.home.map(compact),away:r.options.away.map(compact)};
@@ -119,6 +125,7 @@ export class MarketHost extends MarketStore{
  }
  async matchFinish(user,id,trace){
   if(!uuid.test(id||''))fail('Unknown match proof');
+  const journalStart=performance.now();
   const ticket=await this.tx(async c=>{
    const row=(await c.query("SELECT *,extract(epoch FROM clock_timestamp()-started_at)*1000 AS elapsed,expires_at>clock_timestamp() AS open FROM legacy_v42_match_proofs WHERE id=$1 AND user_id=$2 FOR UPDATE",[id,user])).rows[0];
    if(!row)fail('Unknown match proof');if(row.receipt)return row;
@@ -133,6 +140,7 @@ export class MarketHost extends MarketStore{
    return row;
   });
   if(ticket.receipt)return ticket.receipt;
+  this.log('v4661_journal',{mode:ticket.mode,ms:Math.round(performance.now()-journalStart)});
   return this.completeSubmitted(ticket);
  }
  async completeSubmitted(ticket){
@@ -172,7 +180,7 @@ export class MarketHost extends MarketStore{
    proof=row.verified_result;
    const clubs=await this.clubs(c,[user]),before=clubs.get(user),locked=await this.locked(c,user);
    // Original result formula, with the result supplied only by the headless verifier.
-   const input={...repairPlayed(before),squad:row.squad};
+   const input={...await this.repairBattle(c,user,before),squad:row.squad};
    const reward=row.mode==='friendly'&&!await friendlyEligible(c,user,id)?noReward('Matchbelohnung bereits registriert'):row.mode==='squad'&&row.engine_version==='46.5.3'?competitiveMatchReward(proof.result.score):matchReward(proof.result.score);
    const r=this.economy.settleVerified(input,{mode:row.mode,result:proof.result,battle:row.battle,reward},locked);
    r.state.squad=before.squad;
@@ -192,7 +200,7 @@ export class MarketHost extends MarketStore{
   this.log('v4661_settlement',{mode:ticket.mode,replayMs:Math.round(replayMs),transactionMs:Math.round(performance.now()-settleStart),totalMs:Math.round(performance.now()-totalStart),queries});return receipt;
  }
  async recoverSubmitted(){
-  if(this.closed||this.proofRecoveryBusy||this.replayQueue.busy)return;
+  if(this.closed||this.proofRecoveryBusy)return;
   this.proofRecoveryBusy=true;
   try{
    const ticket=(await this.pool.query("SELECT * FROM legacy_v42_match_proofs WHERE status='active' AND submitted_trace IS NOT NULL ORDER BY recovery_attempted_at NULLS FIRST,submitted_at LIMIT 1")).rows[0];

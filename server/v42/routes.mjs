@@ -37,7 +37,7 @@ export function createMarketRouter({store,authenticate,publicOrigin,log=()=>{}})
     else if(action==='candidates'||action==='transfers'){const rows=action==='candidates'?await store.candidates(user,page):await store.transferList(user,page,params.category);result={rows,count:Number(rows[0]?.total||0),page};}
     else return send(res,404,{error:'Not found'});
    }else{
-    const b=await readJson(req,['match-finish','match-checkpoint'].includes(action)?3*1024*1024:16384);if(!b||typeof b!=='object'||Array.isArray(b)||!idPattern.test(b.op||''))throw Error('Invalid operation');
+    const b=await readJson(req,action==='match-finish'?3*1024*1024:action==='match-checkpoint'?256*1024:16384);if(!b||typeof b!=='object'||Array.isArray(b)||!idPattern.test(b.op||''))throw Error('Invalid operation');
     if(action==='reconcile')result=await store.reconcileOperation(user,b.op);
     else if(action==='list')result=await store.list(user,b.op,b.cardId,b.start,b.buy,b.hours);
     else if(action==='bid')result=await store.bid(user,b.op,b.id,b.amount);

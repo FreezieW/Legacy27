@@ -145,7 +145,7 @@ window.LegacyV42={
     if(reply.accepted&&reply.offset===chunk.offset+chunk.events.length){offset=reply.offset;pendingChunk=null;}else if(!reply.busy)disabled=true;
    }catch{/* retry same immutable chunk; full final trace remains available */}
    finally{sending=false;}
-  },10000);
+  },5000);
   game.__v4661StopCheckpoint=()=>clearInterval(timer);
  },
  finishMatch:async(game,ticket,result)=>{

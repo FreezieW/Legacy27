@@ -43,7 +43,7 @@ export function mountMarket(root,{api,card,player,catalog,onBack=()=>{}}){
  const size=20,s={mode:'online',section:'home',filters:{},sort:'price',page:0,category:'active',data:{rows:[],count:0},selected:0,notice:'',readFailures:0,busy:false,details:false,offset:0,inventory:[],query:'',listing:null,coins:null,disposed:false,nextRefresh:0};
  root.classList.add('m42');
  const current=()=>s.data.rows?.[s.selected];
- const nav=()=>'<div class="m42-nav">'+btn('home','‹ Märkte')+(s.mode==='online'?btn('online-home','Online-Transfermarkt')+btn('filters','Transfersuche')+btn('transfers','Transferliste')+btn('candidates','Kandidatenliste'):'')+'</div>';
+ const nav=()=>'<div class="m42-nav">'+(s.mode==='offline'?btn('home','‹ Märkte'):s.section==='onlineHome'?btn('home','‹ Märkte'):s.section==='inventory'?btn('transfers','‹ Transferliste'):s.section==='results'?btn('filters','‹ Transfersuche'):btn('online-home','‹ Online-Transfermarkt'))+'</div>';
  const pager=count=>'<div class="m42-pager">'+btn('prev','‹ Vorherige Seite',s.page<=0?'disabled':'')+'<b>SEITE '+(s.page+1)+' / '+Math.max(1,Math.ceil(count/size))+'</b>'+btn('next','Nächste Seite ›',(s.page+1)*size>=count?'disabled':'')+'</div>';
  const sorting=()=>'<label>Sortierung <select data-sort42>'+[['price','Preis aufsteigend'],['priceDesc','Preis absteigend'],['rating','Rating'],...(s.mode==='online'?[['time','Verbleibende Zeit']]:[])].map(([v,t])=>opt(v,t,s.sort===v)).join('')+'</select></label>';
  const details=r=>{const p=player(pid(r));if(!s.details||!p)return '';return '<div class="m42-details"><h3>'+esc((p.first||'')+' '+p.last)+'</h3><div class="m42-info">'+[['Rating',p.ovr],['Position',p.pos],['Nationalität',p.nation],['Liga',p.league],['Verein',p.club],...Object.entries(p.stats||{})].map(([k,v])=>info(k,v)).join('')+'</div>'+btn('details','Details schließen')+'</div>';};
@@ -68,7 +68,7 @@ export function mountMarket(root,{api,card,player,catalog,onBack=()=>{}}){
   let i='';
   if(r)i=s.mode==='offline'?info('Fester Kaufpreis',fmt(r.buyPrice))+info('Angebot',r.bought?'Verkauft':'Verfügbar'):info('Startgebot',fmt(r.start_price))+info('Aktuelles Gebot',num(r.high_bid)?fmt(r.high_bid):'–')+info('Sofortkaufpreis',fmt(r.buy_price))+info('Verbleibende Zeit',r.status&&r.status!=='active'?'Beendet':remaining(r.ends_at,s.offset))+info('Gebotsstatus',statuses[r.own_status||r.status]||'–')+info('Eigenes Gebot',num(r.last_bid)?fmt(r.last_bid):'–')+info('Anzahl Gebote',r.bid_count||0)+(r.status==='sold'?info('Verkaufspreis',fmt(r.sale_price))+(r.seller_net!=null?info('Nettoerlös',fmt(r.seller_net)):'')+info('Verkaufszeit',new Date(r.settled_at).toLocaleString('de-DE')):'');
   if(s.mode==='offline')return nav()+'<h2>'+heading+'</h2><div class="m42-rotation"><span>20 Angebote pro Rotation</span><strong>Neue Angebote in <span data-rotation42>'+remaining(s.data.nextRotationAt,s.offset)+'</span></strong></div><div class="m42-results">'+(rows.length?cardsMarkup(rows,s.selected,card,player)+'<div class="m42-offline-purchase"><h3>'+esc((player(pid(r))?.first||'')+' '+(player(pid(r))?.last||''))+'</h3><div class="m42-info">'+i+'</div>'+actions(r)+details(r)+'</div>':'<div class="m42-empty">Angebote werden geladen …</div>')+'</div>';
-  return nav()+'<h2>'+heading+'</h2>'+cats+'<div class="m42-nav">'+(s.section==='results'?btn('filters','‹ Filter bearbeiten')+sorting():'')+btn('refresh','Aktualisieren')+'<small>'+num(s.data.count)+' Angebote</small></div><div class="m42-results">'+(rows.length?cardsMarkup(rows,s.selected,card,player)+'<div class="m42-info">'+i+'</div>'+actions(r)+details(r):'<div class="m42-empty">Keine Angebote gefunden.</div>')+pager(num(s.data.count))+'</div>';
+  return nav()+'<h2>'+heading+'</h2>'+cats+'<div class="m42-nav">'+(s.section==='results'?sorting():'')+btn('refresh','Aktualisieren')+'<small>'+num(s.data.count)+' Angebote</small></div><div class="m42-results">'+(rows.length?cardsMarkup(rows,s.selected,card,player)+'<div class="m42-info">'+i+'</div>'+actions(r)+details(r):'<div class="m42-empty">Keine Angebote gefunden.</div>')+pager(num(s.data.count))+'</div>';
  }
  const visibleInventory=()=>s.inventory.filter(c=>{const p=player(c.playerId);return !s.query||((p?.first||'')+' '+(p?.last||'')+' '+(p?.club||'')).toLowerCase().includes(s.query.toLowerCase());}).sort((a,b)=>num(player(b.playerId)?.ovr)-num(player(a.playerId)?.ovr));
  function inventoryView(){
@@ -79,7 +79,7 @@ export function mountMarket(root,{api,card,player,catalog,onBack=()=>{}}){
  function render(){
   if(s.disposed)return;let body;
   if(s.section==='home')body='<div class="m42-nav">'+btn('back','‹ Hauptmenü')+'</div><h2>TRANSFERMARKT</h2><p>Ein Verein. Zwei Märkte.</p><div class="m42-tiles">'+tile('online-home','SPIELERGEFÜHRT','ONLINE-TRANSFERMARKT','Auktionen, Angebote und Kandidaten')+tile('offline-home','SYSTEMANGEBOTE','OFFLINE-TRANSFERMARKT','Feste Preise · neue Angebote alle fünf Minuten')+'</div>';
-  else if(s.section==='onlineHome')body=nav()+'<h2>ONLINE-TRANSFERMARKT</h2><div class="m42-tiles">'+tile('filters','TRANSFERSUCHE','TRANSFERMARKT','Spieler suchen, bieten und kaufen')+tile('transfers','DEINE AUKTIONEN','TRANSFERLISTE','Spieler anbieten und Angebote verwalten')+tile('candidates','DEINE FAVORITEN','KANDIDATENLISTE','Gebote und beobachtete Spieler')+'</div>';
+  else if(s.section==='onlineHome')body='<div class="m42-overview-back">'+btn('home','‹ Märkte')+'</div><h2>ONLINE-TRANSFERMARKT</h2><div class="m42-tiles m42-online-tiles">'+tile('filters','TRANSFERSUCHE','TRANSFERMARKT','Spieler suchen, bieten und kaufen')+tile('transfers','DEINE AUKTIONEN','TRANSFERLISTE','Spieler anbieten und Angebote verwalten')+tile('candidates','DEINE FAVORITEN','KANDIDATENLISTE','Gebote und beobachtete Spieler')+'</div>';
   else if(s.section==='filters')body=nav()+'<h2>TRANSFERSUCHE</h2>'+filtersMarkup(s.mode,s.filters,catalog)+'<div class="m42-actions">'+btn('search','Suche starten','class="m42-primary"')+btn('reset','Alle Filter zurücksetzen')+sorting()+'</div>';
   else body=s.section==='inventory'?inventoryView():results();
   const oldScroll=root.querySelector('.m42-strip')?.scrollLeft||0;
@@ -101,7 +101,7 @@ export function mountMarket(root,{api,card,player,catalog,onBack=()=>{}}){
    else if(a==='back'){dispose();onBack();}
    else if(a==='reset'){s.filters={};render();}
    else if(a.startsWith('clear:')){delete s.filters[a.slice(6)];if(a==='clear:name')delete s.filters.playerId;render();}
-   else if(['search','transfers','candidates'].includes(a)){s.section=a==='search'?'results':a;s.page=0;s.details=false;await load();}
+   else if(['search','transfers','candidates'].includes(a)){s.section=a==='search'?'results':a;s.page=0;s.details=false;s.selected=0;s.data={rows:[],count:0};render();await load();}
    else if(a.startsWith('category:')){s.category=a.slice(9);s.page=0;await load();}
    else if(a==='inventory')await inventory();
    else if(a==='refresh')await load();

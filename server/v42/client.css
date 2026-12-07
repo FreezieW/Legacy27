@@ -9,3 +9,6 @@
 @media(max-width:600px){.m42 button.m42-card{--market-card-width:142px}.m42-strip{gap:8px;padding:12px 10px 18px}.m42-rotation{font-size:13px}}
 
 .m42{box-sizing:border-box;width:100%;min-width:0}.m42-results{min-width:0;max-width:100%;box-sizing:border-box}
+
+/* V46.6.3: scoped market overview, no global layout changes */
+.m42-overview-back{display:flex;margin-bottom:12px}.m42-online-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}.m42 button.m42-tile{min-width:0;gap:12px;padding:clamp(12px,2vw,24px)}.m42-tile strong{display:block;max-width:100%;min-width:0;font-size:clamp(15px,2.2vw,29px);line-height:1.12;letter-spacing:.005em;overflow-wrap:anywhere;white-space:normal}.m42-tile span,.m42-tile small{max-width:100%;overflow-wrap:anywhere;white-space:normal}.m42-nav{flex-wrap:wrap}.m42-nav button{max-width:100%;white-space:normal}@media(max-width:550px) and (orientation:portrait){.m42-online-tiles{grid-template-columns:1fr}.m42 button.m42-tile{min-height:110px}}@media(max-width:850px) and (orientation:landscape){.m42-online-tiles{gap:8px}.m42 button.m42-tile{min-height:130px;padding:10px}.m42-tile strong{font-size:clamp(13px,2.4vw,20px)}}

@@ -57,6 +57,17 @@ window.__legacyV42Refresh=async()=>{
  if(busy||pending||inflight||conflict)throw Error('Neue lokale Änderungen bitte zuerst speichern.');
  revision=d.revision;current=JSON.stringify(d.state);window.__legacyV42Locked=new Set(d.locked);status='Auf Server gespeichert';persist();window.LegacyV42Host?.applyState(d.state);return d;
 };
+// Apply the exact committed server delta only against its exact base revision.
+window.__legacyV4661ApplyPatch=patch=>{
+ if(!boot.market||!patch||busy||pending||inflight||conflict||patch.baseRevision!==revision||patch.revision!==revision+1||!patch.fields||!Array.isArray(patch.cards)||!Array.isArray(patch.locked))return false;
+ try{
+  const next=JSON.parse(current),byId=new Map(patch.cards.map(c=>[c.id,c]));
+  if(byId.size!==patch.cards.length||patch.cards.some(c=>!next.cards.some(old=>old.id===c.id&&old.playerId===c.playerId))||Object.hasOwn(patch.fields,'cards'))return false;
+  Object.assign(next,patch.fields);next.cards=next.cards.map(c=>byId.get(c.id)||c);
+  if(timer!==null){clearTimeout(timer);timer=null;}
+  revision=patch.revision;current=JSON.stringify(next);window.__legacyV42Locked=new Set(patch.locked);status='Auf Server gespeichert';persist();window.LegacyV42Host?.applyState(next);return true;
+ }catch{return false;}
+};
 // A confirmed match reward changes server-owned inventory/coins/statistics.
  // Rebase an old local metadata snapshot on the server copy; preserve the
  // full old snapshot in recovery storage and copy ONLY permitted metadata.

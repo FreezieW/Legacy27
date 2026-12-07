@@ -31,3 +31,6 @@ ALTER TABLE legacy_v42_match_proofs ADD CONSTRAINT legacy_v42_match_proofs_statu
 
 ALTER TABLE legacy_v42_match_proofs ADD COLUMN IF NOT EXISTS engine_version text;
 ALTER TABLE legacy_v42_match_proofs ADD COLUMN IF NOT EXISTS recovery_attempted_at timestamptz;
+
+-- V46.6.1: recovery scheduler and historical receipt audit, additive only.
+CREATE INDEX IF NOT EXISTS legacy_v4661_recovery_order ON legacy_v42_match_proofs(recovery_attempted_at NULLS FIRST,submitted_at) WHERE status='active' AND submitted_trace IS NOT NULL;

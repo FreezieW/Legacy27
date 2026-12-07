@@ -5,7 +5,7 @@ const host=window.LegacyV42Host;
 if(!window.__legacyV42Enabled||!host)throw Error('Missing V42 account host');
 const config=await fetch('/v42/config.json',{credentials:'same-origin'}).then(r=>{if(!r.ok)throw Error('Market config unavailable');return r.json();});
 const pendingKey='legacy27-v42-op:'+window.__legacyV42User,proofKey='legacy27-v42-proof:'+window.__legacyV42User;
-let pending=null,proof=null,working=false,market=null,marketRoot=null,lastRevision=null,lastLocks='',refreshing=null,recoveryTask=null,proofTask=null;
+let pending=null,proof=null,working=false,market=null,marketRoot=null,lastRevision=null,lastLocks='',refreshing=null,recoveryTask=null,proofTask=null,needsRewardRefresh=false;
 try{pending=JSON.parse(sessionStorage.getItem(pendingKey)||'null');}catch{}
 try{proof=JSON.parse(localStorage.getItem(proofKey)||'null');}catch{}
 function persistPending(v){pending=v;try{if(v)sessionStorage.setItem(pendingKey,JSON.stringify(v));else sessionStorage.removeItem(pendingKey);}catch{}}
@@ -88,12 +88,13 @@ async function finishProof(game=null,result=null,fresh=false){
  const task=(async()=>{
   async function confirmed(r){
    if(proof?.id===p.id)persistProof(null);
+   const applied=window.__legacyV4661ApplyPatch?.(r.clubPatch)===true;
+   needsRewardRefresh=!applied;
+   if(applied){lastRevision=r.clubPatch.revision;lastLocks=JSON.stringify(r.clubPatch.locked);}
+   else{try{const d=await window.__legacyV42RewardRefresh?.();needsRewardRefresh=!d;if(d){lastRevision=d.revision;lastLocks=JSON.stringify(d.locked);}}catch{/* retain confirmed receipt; next start refreshes */}}
    if(game&&result){try{host.finishUI(game,result,r);}catch{}}
    host.toast('Matchbelohnung bestätigt.');
-   // Refresh once the authoritative transaction is known. A metadata conflict
-   // cannot recreate a pending reward or trigger a second payout.
-   try{await window.__legacyV42RewardRefresh?.();}catch{void refresh().catch(()=>{});}
-   if(!host.inMatch())try{host.render();}catch{}
+   if(!host.inMatch()&&!game)try{host.render();}catch{}
    return r;
   }
   async function status(){
@@ -118,7 +119,7 @@ async function finishProof(game=null,result=null,fresh=false){
  try{return await task;}finally{if(proofTask===task)proofTask=null;}
 }
 // A failed ancillary club refresh must not be reported as a failed market read.
-const api={get:async(route,params)=>{const data=await read(route,params);if(!working)void refresh().catch(()=>{});return data;},post};
+const api={get:(route,params)=>read(route,params),post};
 function mount(){
  const root=document.getElementById('v42-market-root');if(!root)return;if(root===marketRoot)return;
  market?.dispose();marketRoot=root;market=mountMarket(root,{api,card:host.card,player:host.player,catalog:host.catalog(),onBack:host.back});
@@ -128,9 +129,9 @@ window.LegacyV42={
  seed:seed=>{window.__legacyV42Random=seededRandom(seed);},
  startMatch:async(mode,club)=>{
   if(recoveryTask)await recoveryTask;
+  if(needsRewardRefresh){const d=await window.__legacyV42RewardRefresh?.();if(!d)throw Error('Vereinsfortschritt wird synchronisiert.');needsRewardRefresh=false;}
   adoptProof();if(proofTask)await proofTask;
   if(proof&&!await finishProof())throw Error('Matchbelohnung wird noch automatisch geprüft. Bitte versuche den Matchstart erneut.');
-  const state=await read('match-status');if(state.status==='processing')throw Error('Matchbelohnung wird serverseitig verarbeitet. Bitte erneut versuchen.');
   return post('match-start',{mode,club:club??null,engineVersion:'46.5.3'});
  },
  attachTrace:(game,ticket)=>{
@@ -149,8 +150,8 @@ window.LegacyV42={
  finishMatch:async(game,ticket,result)=>{
   try{
    game.__v4661StopCheckpoint?.();const trace=game.__legacyV42Trace.finish();persistProof({id:ticket.id,trace,op:crypto.randomUUID()});
-   host.toast('Matchbelohnung wird auf dem Server geprüft …');await finishProof(game,result,true);
-  }catch(e){host.toast(e.message||'Matchnachweis nicht verfügbar');}
+   host.toast('Matchbelohnung wird auf dem Server geprüft …');return await finishProof(game,result,true);
+  }catch(e){host.toast(e.message||'Matchnachweis nicht verfügbar');return null;}
  }
 };
 // Pending operations keep their original idempotency key and retry automatically.
@@ -170,4 +171,4 @@ setInterval(()=>void recoverPending(),5000);
 setInterval(()=>{
  if(document.hidden||working||proofTask||host.inMatch()||['transfers','communityMarket'].includes(host.view())||['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName))return;
  const before=lastRevision,locks=lastLocks;void refresh().then(d=>{if(before!==null&&(before!==d.revision||locks!==JSON.stringify(d.locked))&&!host.inMatch()&&['club','squad','inventory','shop'].includes(host.view()))host.render();}).catch(()=>{});
-},30000);
+},60000);

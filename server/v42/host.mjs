@@ -1,5 +1,6 @@
 import {randomUUID,randomBytes,createHmac} from 'node:crypto';
 import {ReplayQueue} from './replay-queue.mjs';
+import {clubPatch,repairPlayed} from './settlement-patch.mjs';
 import {verifyOwnedLineup,LineupError} from '../v40/roster.mjs';
 import {MarketStore} from './store.mjs';
 import {compileLegacyEconomy,persistEconomyDelta,identifyEarnedPacks} from './economy.mjs';
@@ -41,6 +42,9 @@ export class MarketHost extends MarketStore{
   super({pool,tx,catalog:economy.catalog,config,secret,authority});Object.assign(this,{economy,log,workerUrl,seasonClock,pickClock});this.replayQueue=new ReplayQueue(workerUrl,log);this.completing=new Map();this.proofRecoveryBusy=false;this.proofRecoveryTimer=null;this.expiryTimer=null;this.expiryGeneration=0;this.closed=false;
  }
  async ensureClub(user){
+  // Already-initialized clubs do not need a global write lock or a full state transfer.
+  const quick=(await this.pool.query("SELECT i.user_id IS NOT NULL AS initialized,NOT EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(c.state->'unopened')='array' THEN c.state->'unopened' ELSE '[]'::jsonb END) p WHERE coalesce(p->>'instanceId','')='') AS packs_ready FROM legacy_clubs c LEFT JOIN legacy_v42_initialized i ON i.user_id=c.user_id WHERE c.user_id=$1",[user])).rows[0];
+  if(quick?.initialized&&quick.packs_ready)return true;
   return this.tx(async c=>{
    await this.lock(c);
    const row=(await c.query('SELECT state,revision FROM legacy_clubs WHERE user_id=$1 FOR UPDATE',[user])).rows[0];if(!row)fail('Club unavailable');
@@ -51,13 +55,16 @@ export class MarketHost extends MarketStore{
  }
  async clubView(user){
   await this.ensureClub(user);
-  return this.tx(async c=>{await this.lock(c);const row=(await c.query('SELECT state,revision FROM legacy_clubs WHERE user_id=$1 FOR UPDATE',[user])).rows[0];const locked=await this.locked(c,user);let next=row.state;
+  const quick=(await this.pool.query("SELECT state,revision,ARRAY(SELECT card_id FROM legacy_v42_auctions WHERE seller=$1 AND status='active') AS locked FROM legacy_clubs WHERE user_id=$1",[user])).rows[0];if(!quick)fail('Club unavailable');
+  const needsAlias=s=>Array.isArray(s?.squad)&&s.squad.some(id=>id!==null&&!s.cards.some(card=>card.id===id));
+  if(!needsAlias(quick.state)&&repairPlayed(quick.state)===quick.state)return {state:quick.state,revision:Number(quick.revision),locked:quick.locked};
+  return this.tx(async c=>{await this.lock(c);const row=(await c.query('SELECT state,revision FROM legacy_clubs WHERE user_id=$1 FOR UPDATE',[user])).rows[0];const locked=await this.locked(c,user);let next=repairPlayed(row.state);
    // Repair only unambiguous aliases, and only if all eleven are owned and valid.
    // Incomplete/ambiguous clubs remain untouched so the editor can be used.
    if(Array.isArray(next?.squad)&&next.squad.some(id=>id!==null&&!next.cards.some(card=>card.id===id))){
     try{next=await verifyOwnedLineup(c,user,{DATA:this.catalog},next,locked);}catch(e){if(!(e instanceof LineupError))throw e;}
-    if(next!==row.state){const fixed=(await c.query('UPDATE legacy_clubs SET state=$2::jsonb,revision=revision+1,updated_at=clock_timestamp() WHERE user_id=$1 RETURNING revision',[user,JSON.stringify(next)])).rows[0];row.revision=fixed.revision;}
    }
+   if(next!==row.state){const fixed=(await c.query('UPDATE legacy_clubs SET state=$2::jsonb,revision=revision+1,updated_at=clock_timestamp() WHERE user_id=$1 RETURNING revision',[user,JSON.stringify(next)])).rows[0];row.revision=fixed.revision;this.log('v4661_club_repaired',{played:next.squadBattles?.played?.length||0});}
    return {state:next,revision:Number(row.revision),locked:[...locked]};});
  }
  async saveMetadata(c,user,before,requested){return metadataSave(before,requested,await this.locked(c,user),this.catalog);}
@@ -68,16 +75,15 @@ export class MarketHost extends MarketStore{
    const clubs=await this.clubs(c,[user]),before=clubs.get(user),locked=await this.locked(c,user);
    if(action==='pick462-redeem')return redeemPick(this,c,user,args,clubs,before,locked);
    if(action==='season46-claim'||action==='season46-sbc')return seasonAction(this,c,user,action,args,clubs,before,locked,this.seasonClock());
-   const result=this.economy.command(before,action,args,locked);
-   await persistEconomyDelta(c,user,before,result.state,locked);
-   clubs.set(user,result.state);await this.persist(c,clubs);
+   const result=this.economy.command(repairPlayed(before),action,args,locked);
+   if(!same(before,result.state)){await persistEconomyDelta(c,user,before,result.state,locked);clubs.set(user,result.state);await this.persist(c,clubs);}
    return {message:result.message,draw:result.draw};
   });
  }
  async matchStart(user,op,mode,club){
   return this.operation(user,op,['match-start',mode,club??null],async c=>{
    const clubs=await this.clubs(c,[user]),before=clubs.get(user),locked=await this.locked(c,user);
-   const s=await verifyOwnedLineup(c,user,{DATA:this.catalog},before,locked);
+   const s=await verifyOwnedLineup(c,user,{DATA:this.catalog},repairPlayed(before),locked);
    if(!allowedSettings.minutes.includes(s.settings.minutes)||!allowedSettings.difficulty.includes(s.settings.difficulty))fail('Invalid match settings');
    const r=this.economy.matchOptions(s,{mode,club},locked),id=randomUUID(),seed=randomBytes(4).readUInt32LE();
    const opts={...r.options,home:r.options.home.map(compact),away:r.options.away.map(compact)};
@@ -86,9 +92,9 @@ export class MarketHost extends MarketStore{
    const pending=(await c.query("SELECT id FROM legacy_v42_match_proofs WHERE user_id=$1 AND status='active' AND submitted_trace IS NOT NULL FOR UPDATE",[user])).rows[0];
    if(pending)fail('Match reward processing; retry saved trace');
    await c.query("UPDATE legacy_v42_match_proofs SET status='abandoned' WHERE user_id=$1 AND status='active' AND submitted_trace IS NULL",[user]);
-   const row=(await c.query('INSERT INTO legacy_v42_match_proofs(id,user_id,mode,seed,options,bench,battle,squad,engine_version) VALUES($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb,$9) RETURNING started_at',[id,user,mode,seed,JSON.stringify(opts),JSON.stringify(bench),JSON.stringify(r.battle),JSON.stringify(s.squad),MATCH_ENGINE_VERSION])).rows[0];
+   const row=(await c.query('INSERT INTO legacy_v42_match_proofs(id,user_id,mode,seed,options,bench,battle,squad,engine_version) VALUES($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb,$9) RETURNING started_at',[id,user,mode,seed,JSON.stringify(opts),JSON.stringify(bench),JSON.stringify(r.battle?{...r.battle,week:r.state.squadBattles.week,round:r.state.squadBattles.round}:null),JSON.stringify(s.squad),MATCH_ENGINE_VERSION])).rows[0];
    if(!same(before,r.state)){clubs.set(user,r.state);await this.persist(c,clubs);}
-   return {id,seed,options:opts,battle:r.battle,engineVersion:MATCH_ENGINE_VERSION,startedAt:row.started_at.toISOString()};
+   return {id,seed,options:opts,battle:r.battle?{...r.battle,week:r.state.squadBattles.week,round:r.state.squadBattles.round}:null,engineVersion:MATCH_ENGINE_VERSION,startedAt:row.started_at.toISOString()};
   });
  }
  replayData(ticket,trace,elapsed){return {key:ticket.id,options:ticket.options,seed:Number(ticket.seed),trace,bench:ticket.bench,elapsed,version:ticket.engine_version,startedAt:new Date(ticket.started_at).getTime()};}
@@ -166,16 +172,21 @@ export class MarketHost extends MarketStore{
    proof=row.verified_result;
    const clubs=await this.clubs(c,[user]),before=clubs.get(user),locked=await this.locked(c,user);
    // Original result formula, with the result supplied only by the headless verifier.
-   const input={...before,squad:row.squad};
-   const reward=row.mode==='friendly'&&!await friendlyEligible(c,user,id)?noReward('Tageslimit Freundschaftsspiele erreicht'):row.mode==='squad'&&row.engine_version==='46.5.3'?competitiveMatchReward(proof.result.score):matchReward(proof.result.score);
+   const input={...repairPlayed(before),squad:row.squad};
+   const reward=row.mode==='friendly'&&!await friendlyEligible(c,user,id)?noReward('Matchbelohnung bereits registriert'):row.mode==='squad'&&row.engine_version==='46.5.3'?competitiveMatchReward(proof.result.score):matchReward(proof.result.score);
    const r=this.economy.settleVerified(input,{mode:row.mode,result:proof.result,battle:row.battle,reward},locked);
    r.state.squad=before.squad;
    for(const id of proof.scorers){const card=r.state.cards.find(x=>x.playerId===id);if(card&&!locked.has(card.id))card.goals=(card.goals||0)+1;}
    // Original match games increments must not modify a newly listed card.
    for(const card of r.state.cards)if(locked.has(card.id)){const old=before.cards.find(x=>x.id===card.id);Object.assign(card,old);}
-   await persistEconomyDelta(c,user,before,r.state,locked);clubs.set(user,r.state);await this.persist(c,clubs);
+   if(row.mode==='squad'&&r.matchAward&&r.state.squadBattles?.history?.length){
+    const sb=r.state.squadBattles,h=sb.history[0];h.matchId=id;h.week=sb.week;
+    r.matchAward={...r.matchAward,matchId:id,club:row.battle?.club,week:sb.week,round:h.round};
+   }
+   await persistEconomyDelta(c,user,before,r.state,locked);
+   const rev=Number((await c.query('UPDATE legacy_clubs SET state=$2::jsonb,revision=revision+1,updated_at=clock_timestamp() WHERE user_id=$1 RETURNING revision',[user,JSON.stringify(r.state)])).rows[0].revision);
    const [a,b]=proof.result.score,season=await recordSeasonMatch(c,user,{id,mode:row.mode,regular:true,result:a>b?'win':a===b?'draw':'loss',goals:a,against:b,stats:proof.seasonStats?.[0],startedAt:new Date(row.started_at).getTime()},this.seasonClock());
-   const receipt={score:proof.result.score,reward,coinsAward:r.coinsAward,xpAward:r.xpAward,matchAward:r.matchAward,season};
+   const receipt={score:proof.result.score,reward,coinsAward:r.coinsAward,xpAward:r.xpAward,matchAward:r.matchAward,season,clubPatch:clubPatch(before,r.state,rev,locked),verifiedStats:proof.result};
    await c.query("UPDATE legacy_v42_match_proofs SET status='finished',receipt=$2::jsonb,submitted_trace=NULL,verified_result=NULL,verification_error=NULL WHERE id=$1",[id,JSON.stringify(receipt)]);return receipt;
   });
   this.log('v4661_settlement',{mode:ticket.mode,replayMs:Math.round(replayMs),transactionMs:Math.round(performance.now()-settleStart),totalMs:Math.round(performance.now()-totalStart),queries});return receipt;

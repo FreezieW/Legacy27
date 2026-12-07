@@ -194,7 +194,7 @@ export class CompetitiveStore{
           const clubs=await rows(c,'SELECT user_id,state FROM legacy_clubs WHERE user_id=ANY($1::uuid[]) ORDER BY user_id FOR UPDATE',[ids]);
           if(clubs.length!==2)throw Error('Club unavailable');
           for(let side=0;side<2;side++){
-            if(match.mode==='friendly'&&!await friendlyEligible(c,ids[side],matchId,ids[1-side])){rewards[side]=noReward('Freundschaftsspiel-Limit erreicht');continue;}
+            if(match.mode==='friendly'&&!await friendlyEligible(c,ids[side],matchId,ids[1-side])){rewards[side]=noReward('Wiederholter Freundschaftsgegner: Farming-Schutz');continue;}
             const reward=match.mode!=='friendly'&&match.reward_version==='46.5.3'?competitiveMatchReward(score,true,side,shootout):matchReward(score,true,side,shootout),club=clubs.find(x=>x.user_id===ids[side]);
             if(!integer(club.state?.coins)||!integer(club.state.coins+reward.total))throw Error('Invalid club balance');
             const state={...club.state,coins:club.state.coins+reward.total};await c.query('UPDATE legacy_clubs SET state=$2::jsonb,revision=revision+1,updated_at=now() WHERE user_id=$1',[ids[side],JSON.stringify(state)]);rewards[side]=reward;if(seasonStats?.[side])season[side]=await recordSeasonMatch(c,ids[side],{id:matchId,mode:match.mode,regular:true,result:R.outcome(shootout??score,side),goals:score[side],against:score[1-side],stats:seasonStats[side],startedAt:seasonStartedAt},this.clock());

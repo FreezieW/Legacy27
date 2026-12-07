@@ -40,3 +40,11 @@ for(const online of [false,true]){
  const prior=structuredClone(p);m.regulationPresentation=p;m.game.shots[0]+=9;assert.deepEqual(m.matchPresentation(),prior);
 }
 console.log('V46.5 actual recorded highlight events, bounded final replay transport and shootout separation passed');
+
+for(const online of [false,true]){
+ const g=create(online),k=g.players[11];Object.assign(k,{x:58,z:0,vx:0,vz:0,diveTimer:0,v465JumpY:0,v465JumpElapsed:null});
+ ball(g,{x:54,y:1.75,z:0,vx:15,vy:2.2,shotPhysics:{variant:'chip'},from:9});
+ g.resolveKeepers(dt);assert.equal(k.v465JumpElapsed,0,'reachable central chip triggers jump');for(let i=0;i<14;i++)g.resolveKeepers(dt);assert(k.v465JumpY>.3&&k.v465JumpY<=.48);
+ const probe={x:k.x,y:2.15,z:k.z,vx:0,vy:0,vz:0};assert(g.v41KeeperContact(k,probe,dt),'translated body physically contacts reachable chip');k.v465JumpY=0;assert(!g.v41KeeperContact(k,probe,dt),'same standing body cannot make high contact');g.startKickoff(1);assert.equal(k.v465JumpY,0);assert.equal(k.v465JumpElapsed,null);
+}
+console.log('V46.5 body jump geometry translated, not enlarged; reachable chip and reset checks passed');

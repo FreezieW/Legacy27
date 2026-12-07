@@ -6,7 +6,7 @@ import pg from 'pg';
 import {MarketHost} from '../server/v42/host.mjs';
 import {compileReplayEngine} from '../server/v42/replay.mjs';
 import {attachTraceRecorder,resetControls} from '../server/v42/trace.mjs';
-import {initializeSeason} from '../server/v46/schema.mjs';
+import {initializeSeason} from '../server/v46/store.mjs';
 if(process.env.V42_TEST_ISOLATED!=='1'||!process.env.DATABASE_URL)throw Error('Explicit isolated test mode required');
 const schema='legacy_v42_test_'+randomBytes(12).toString('hex');
 const admin=new pg.Pool({connectionString:process.env.DATABASE_URL,max:1});

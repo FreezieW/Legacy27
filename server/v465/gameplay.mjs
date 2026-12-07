@@ -14,6 +14,22 @@ export function patchV465Engine(source){
  // Secure possession, not a save rebound. AI distribution and other rules are unchanged.
  replace('  const b=this.ball;if(b.owner!==0&&b.owner!==11){this.keeperHold=0;return;}',
  "  const b=this.ball;if(b.owner!==0&&b.owner!==11){this.keeperHold=0;this.v465Keeper=null;return;}\n  const held=b.owner,keeper=this.players[held];\n  if(this.controllers||keeper.team===0){\n   const controller=this.controllers?.[keeper.team]||this;\n   if(this.v465Keeper!==held||this.keeperHold===0){keeper.vx=keeper.vz=0;controller.inputBuffer=null;this.v465Keeper=held;}\n   controller.active=held;this.keeperHold+=dt;return;\n  }");
+
+ // Never turn a securely held human goalkeeper ball into an automatic sprint touch.
+ replace("if(p.v41Sprint&&speed>3.0", "if(!(p.index===0&&(this.controllers||p.team===0))&&p.v41Sprint&&speed>3.0");
+ // Goalkeeper positioning: angle-dependent line, bounded interception and retreat.
+ // Do not touch v41KeeperContact, any body/hand shape or V46.4 sweep geometry.
+ replace("const goalLine=goalX+(p.team===0?3.25:-3.25);",
+ "const inward=p.team===0?1:-1;const goalDistance=Math.abs(b.x-goalX);const width=Math.abs(b.z);const narrow=clamp(width/Math.max(3,goalDistance),0,3);let depth=clamp(3.35-narrow*.85,1.25,3.35);const goalLine=goalX+inward*depth;");
+ replace("const t=threat?(goalLine-b.x)/b.vx:-1;\n   const predictedZ=t>0&&t<2.1?b.z+b.vz*t:b.z;",
+ "const predict=(line)=>{const ratio=(line-b.x)*.18/(b.vx||1);return ratio>0&&ratio<.91?-Math.log(1-ratio)/.18:-1;};let t=threat?predict(goalLine):-1;\n   let predictedZ=t>0&&t<2.8?b.z+b.vz*(1-Math.exp(-.18*t))/.18:b.z;");
+ replace("destX=goalLine+(oppHasBall&&ballInBox?(p.team===0?1.25:-1.25):0);\n   destZ=clamp(lerp(b.z*.18,predictedZ,threat?.95:ballInBox?.74:.36),-3.6,3.6);",
+ "destX=goalLine;destZ=clamp(b.z*(.32+.25*narrow),-3.05,3.05);\n   if(threat&&t>0&&t<2.8){const height=b.y+b.vy*t-7.6*t*t;if(b.vy>1&&height>1.92&&goalDistance>2.2){destX=goalX+inward*1.35;t=predict(destX);predictedZ=t>0?b.z+b.vz*(1-Math.exp(-.18*t))/.18:b.z;}destZ=clamp(predictedZ,-3.50,3.50);}\n   else if(oppHasBall&&ballInBox){const carrier=this.players[b.owner],gap=dist(carrier,b),toward=-inward*carrier.vx;const defenders=this.players.filter(q=>q.team===p.team&&q.index!==0);const cover=defenders.some(q=>(q.x-goalX)*inward<(carrier.x-goalX)*inward&&Math.abs(q.z-carrier.z)<4.0&&dist(q,carrier)<8);const intercept=dist(p,b)/Math.max(6,10.8+(p.info.stats.REF||73)/100*4.4);const carrierTime=goalDistance/Math.max(4,toward+2);if(!cover&&width<8&&goalDistance>5&&goalDistance<17&&gap<1.6&&toward>1.8&&intercept<carrierTime*.88){const rush=clamp(goalDistance*.53,4.0,9.5);destX=goalX+inward*rush;destZ=clamp(carrier.z*.72,-5.5,5.5);}}");
+ replace("if(dx<5.1&&dx>2.45&&p.diveTimer<=0){\n    p.diveTotal=.88;p.diveTimer=.88;p.diveDirection=Math.sign(b.z-p.z)||1;",
+ "const impactTime=dx/Math.max(5,Math.abs(b.vx)),impactZ=b.z+b.vz*impactTime,impactGap=Math.abs(impactZ-p.z);\n   if(dx<4.2&&dx>1.1&&p.diveTimer<=0&&impactGap>.47&&impactGap<1.45){\n    p.diveTotal=.88;p.diveTimer=.88;p.diveDirection=Math.sign(impactZ-p.z)||1;");
+ replace("const success=clamp(.34+reaction*.42-Math.max(0,Math.abs(b.vx)-30)*.0045,.34,.79);",
+ "const success=clamp(.38+reaction*.46-Math.max(0,Math.abs(b.vx)-30)*.005,.34,.84);");
+
  // Open-play dispersion: continuous error around the actual aimed point. Preserve launch
  // power, existing special-shot variants, spin, assist toward the chosen (possibly missed)
  // target, and V46.4 gravity/contact/rolling. Set-piece aim is intentionally unchanged.

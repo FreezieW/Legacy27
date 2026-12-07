@@ -57,6 +57,7 @@
  function handle(m){
   switch(m.type){
    case 'hello':S.connected=true;S.reconnect=1000;S.id=m.id;S.name=m.name;S.config=m.config;send({type:'parity'});notice('');if(S.match&&!m.resume){const mode=matchMenu(S.match.room.mode);stopMatch();if(mode!=='connect')open(mode);else close();notice('Das vorherige Match ist beendet. Prüfe deinen Fortschritt.');}send({type:'dashboard'});if(S.open)render();break;
+   case 'pong':if(Number.isFinite(m.stamp)&&S.match?.replica)S.match.replica.noteRTT?.(performance.now()-m.stamp);break;
    case 'dashboard':if(Number.isFinite(m.serverNow))S.serverOffset=m.serverNow-Date.now();S.dash=m.data;if(S.open&&S.tab!=='connect'&&!S.claiming)render();else updateCountdowns();break;
    case 'social':S.friends=m.friends||[];S.invites=m.invites||[];S.recent=m.recent||[];refreshPresence();if(S.open&&S.tab==='connect')render();break;
    case 'presence':for(const p of m.friends||[]){const f=S.friends.find(x=>x.id===p.id);if(f)f.live=p.live;}refreshPresence();break;
@@ -182,6 +183,7 @@
  window.LegacyV40={open:mode=>{if(mode==='rivals'||mode==='champions')open(mode);},syncFriendButton,busy:()=>!!S.match||S.queue||S.preparing||S.claiming||S.invites.some(i=>i.sender===S.id)};
  setInterval(()=>{if(S.connected){const activity=window.LegacyV40Local?.activity();if(activity){send({type:'activity',activity:{...activity,mode:activity.mode==='friendly'?'offlineFriendly':activity.mode}});}else send({type:'activity',activity:null});}},3000);
  setInterval(()=>{if(S.match&&!S.match.ended)S.match.replica?.poll();},35);
+ setInterval(()=>{if(S.connected&&S.match&&!S.match.ended)send({type:'ping',stamp:performance.now()});},3000);
  setInterval(()=>{updateCountdowns();const prev=S.invites.length;S.invites=S.invites.filter(i=>Date.parse(i.expires_at)>Date.now());if(prev!==S.invites.length){refreshPresence();if(S.open&&S.tab==='connect'&&!S.queue&&!S.preparing)render();}syncFriendButton();if(S.open&&S.tab!=='connect'&&S.dash&&!S.queue&&!S.preparing&&!S.claiming&&Date.now()+(S.serverOffset??0)>=Math.min(S.dash.period.nextReset,S.dash.period.finalsOpen?S.dash.period.finalsEnd:S.dash.period.finalsStart)){send({type:'dashboard'});S.dash=null;}},1000);
  connect();
 })();

@@ -31,7 +31,7 @@ const original=await readFile(new URL('../public/index.html',import.meta.url));
 const checksum='bd8bef011952cdfc348526d386e64e4a931fefbc6ef48ade444f72706bfdcf4e';
 if(createHash('sha256').update(original).digest('hex')!==checksum)throw new Error('Original verification failed');
 const basePlayable=repairMatchStart(original.toString('utf8'));
-const playable=decorateCards(gameplayV41Html(basePlayable,'46.6.2'));
+const playable=decorateCards(gameplayV41Html(basePlayable,'46.6.5'));
 const bridge=await readFile(new URL('./bridge.js',import.meta.url));
 const schema=await readFile(new URL('./schema.sql',import.meta.url),'utf8');
 const competitiveSchema=await readFile(new URL('./v40/schema.sql',import.meta.url),'utf8');
@@ -47,7 +47,7 @@ const marketEnabled=process.env.V42_ENABLED==='1'&&!!databaseURL;if(process.env.
 const marketSchema=marketEnabled?(await Promise.all(['schema.sql','ownership.sql','match-proofs.sql','v45.sql'].map(name=>readFile(new URL('./v42/'+name,import.meta.url),'utf8')))).join('\n'):'';
 const marketConfig=marketEnabled?JSON.parse(await readFile(new URL('./v42/config.json',import.meta.url),'utf8')):null;
 const marketAssets=marketEnabled?Object.fromEntries(await Promise.all(['client.mjs','host-client.mjs','client.css','trace.mjs','rules.mjs','config.json','economy-config.mjs'].map(async name=>[name,await readFile(new URL('./v42/'+name,import.meta.url))]))):{};
-const v40Html=competitiveEnabled?gameplayV41Html(decorateParity(decorateV40(basePlayable)),'46.6.2'):null;
+const v40Html=competitiveEnabled?gameplayV41Html(decorateParity(decorateV40(basePlayable)),'46.6.5'):null;
 const v42Html=marketEnabled?decorateV42(v40Html):null;
 const competitiveCardHtml=competitiveEnabled&&!marketEnabled?decorateCards(v40Html):null;
 const v40Assets=competitiveEnabled?Object.fromEntries(await Promise.all(['client.js','client.css','news.svg','parity.js'].map(async name=>[name,await readFile(new URL('./v40/'+name,import.meta.url))]))):{};

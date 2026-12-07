@@ -48,3 +48,9 @@ for(const online of [false,true]){
  const probe={x:k.x,y:2.15,z:k.z,vx:0,vy:0,vz:0};assert(g.v41KeeperContact(k,probe,dt),'translated body physically contacts reachable chip');k.v465JumpY=0;assert(!g.v41KeeperContact(k,probe,dt),'same standing body cannot make high contact');g.startKickoff(1);assert.equal(k.v465JumpY,0);assert.equal(k.v465JumpElapsed,null);
 }
 console.log('V46.5 body jump geometry translated, not enlarged; reachable chip and reset checks passed');
+
+for(const online of [false,true]){
+ const g=create(online);g.half=2;g.seconds=g.halfSeconds*89.8/45;g.score=[2,1];g.highlights=[{team:0,scorer:9,frames:[{},{},{}]}];g.v440ConfirmedGoal(0,9,15);
+ assert.equal(g.goalFlow.phase,'limbs');assert.equal(g.highlights[0].limbs.phase,'limbs');assert.deepEqual(g.highlights[0].limbs.score,[2,1]);assert.equal(g.highlights[0].limbs.duration,10);
+}
+console.log('V46.5 actual late-goal Absolute Limbs metadata recorded');

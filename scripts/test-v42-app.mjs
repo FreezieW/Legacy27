@@ -148,3 +148,10 @@ try{
 }finally{
  await stop();await pool?.end();if(created){await admin.query('DROP SCHEMA "'+schema+'" CASCADE');console.log('V42 isolated application test schema removed');}await admin.end();await readiness?.close();clearTimeout(timer);
 }
+// Successful deployment checks must hand off to the production process even
+// if Node's HTTP/WebSocket client libraries retain idle handles. Only reached
+// after every assertion and all isolated DB/child/readiness cleanup succeeded.
+if(deploy){
+ await new Promise(resolve=>process.stdout.write('V42 deploy verification complete; starting production server\n',resolve));
+ process.exit(0);
+}

@@ -14,6 +14,7 @@ export function patchV4653Engine(source){
  // is less likely to fumble a reachable shot; fast/corner shots remain difficult.
  replace('const success=clamp(.38+reaction*.46-Math.max(0,Math.abs(b.vx)-30)*.005,.34,.84);',
  'const priorSuccess=clamp(.38+reaction*.46-Math.max(0,Math.abs(b.vx)-30)*.005,.34,.84);const prepared=longReady?clamp((longFlight.elapsed-.18)/.5,0,1)*clamp(1-dz/1.35,0,1)*clamp((35-Math.hypot(b.vx,b.vz))/16,0,1):0;const success=clamp(priorSuccess+prepared*(.13+.10*reaction),.34,longReady?.95:.84);');
+ replace('if(Math.abs(b.vx)<27&&dz<.62&&futureY<1.65){','const handling=clamp((p.info.stats.HAN||p.info.stats.REF||72)/100,.25,.99);const secure=longReady?Math.hypot(b.vx,b.vz)<24+5*handling&&dz<.50+.15*handling&&futureY<1.65:Math.abs(b.vx)<27&&dz<.62&&futureY<1.65;if(secure){');
  replace('window.LegacyMatch=MatchGame;',`
  MatchGame.prototype.v4653LongFlight=function(p,b){
   const shot=this.v439Shot,goal=p.team===0?-FIELD_X:FIELD_X;

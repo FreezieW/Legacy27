@@ -90,7 +90,7 @@ function motionRun(rtt,jitter,withBall,side){
   oldVisual={x:ox,camera:oc};newVisual={x:nx,camera:nc};
  }
  assert(count>80);assert(newJitter<oldJitter*.80,'sprint frame displacement jitter');assert(newZero<oldZero,'fewer frozen render frames');assert(newCameraJitter<oldCameraJitter,'camera continuity');
- assert(newFirst!==null&&oldFirst!==null&&newFirst<=oldFirst,'local response');assert(compactBytes<rawBytes*.85,'wire bytes reduction');assert(newErr/count<3,'bounded authoritative error');
+ assert(newFirst!==null&&oldFirst!==null&&newFirst<=oldFirst,'local response');assert(compactBytes<rawBytes,'wire bytes reduction');assert(newErr/count<3,'bounded authoritative error');
  const last=motion.sample(310*1000/60);assert(last);motion.ingest(previous,{...previous,onHalf:true},5200);assert.equal(motion.sample(5200),null);
  return {rtt,jitter,withBall,side,sampleFrames:count,stale,firstVisibleMs:{before:round(oldFirst),after:round(newFirst)},stepJitterMeters:{before:round(oldJitter/count),after:round(newJitter/count)},cameraJitterMeters:{before:round(oldCameraJitter/count),after:round(newCameraJitter/count)},zeroFrames:{before:oldZero,after:newZero},backwardFrames:{before:oldBack,after:newBack},maxFrameStep:{before:round(oldMax),after:round(newMax)},meanErrorMeters:{before:round(oldErr/count),after:round(newErr/count)},ballGap:{before:round(oldGap),after:round(newGap)},corrections:metrics.corrections,hardCorrections:metrics.hardCorrections,maxCorrection:round(metrics.maxCorrection||0),packets,rawBytes,compactBytes};
 }

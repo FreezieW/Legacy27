@@ -14,3 +14,12 @@ CREATE TABLE IF NOT EXISTS legacy_v42_match_proofs (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS legacy_v42_one_active_proof ON legacy_v42_match_proofs(user_id) WHERE status='active';
 CREATE INDEX IF NOT EXISTS legacy_v42_match_owner ON legacy_v42_match_proofs(user_id,started_at DESC);
+
+-- V46.5.2: preserve submitted evidence across retries/restarts; no balance/history reset.
+ALTER TABLE legacy_v42_match_proofs ADD COLUMN IF NOT EXISTS submitted_trace jsonb;
+ALTER TABLE legacy_v42_match_proofs ADD COLUMN IF NOT EXISTS submitted_at timestamptz;
+ALTER TABLE legacy_v42_match_proofs ADD COLUMN IF NOT EXISTS verification_error text;
+-- A receipt and its award are committed in the same transaction. Repair only
+-- contradictory status on rows with an existing durable receipt, never mint again.
+UPDATE legacy_v42_match_proofs SET status='finished' WHERE receipt IS NOT NULL AND status<>'finished';
+CREATE INDEX IF NOT EXISTS legacy_v4652_pending_proofs ON legacy_v42_match_proofs(submitted_at) WHERE status='active' AND submitted_trace IS NOT NULL;

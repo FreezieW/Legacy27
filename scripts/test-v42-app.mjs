@@ -23,10 +23,15 @@ async function start(){
  child=spawn(process.execPath,['server/index.mjs'],{env:{...process.env,NODE_ENV:'test',PORT:'0',V40_ENABLED:'1',V40_PREFLIGHT:'0',V42_ENABLED:'1',V40_TEST_SCHEMA:schema,V46_TEST_NOW:seasonNow===null?'':String(seasonNow),V462_TEST_NOW:pickNow===null?'':String(pickNow),LEGACY_RELEASE_SECRET:secret,LEGACY_RELEASE_CODE:'fixture-only'},stdio:['ignore','pipe','pipe']});
  child.on('exit',()=>dead=true);child.on('error',()=>dead=true);child.stderr.on('data',d=>{console.error('V42 test child stderr: '+(String(d).match(/\b(?:TypeError|SyntaxError|ReferenceError|RangeError|Error|EADDRINUSE|ERR_[A-Z_]+)\b/)?.[0]||'unknown'));});
  child.stdout.on('data',d=>{buffer+=d;let i;while((i=buffer.indexOf('\n'))>=0){const line=buffer.slice(0,i);buffer=buffer.slice(i+1);try{const e=JSON.parse(line);if(e.event==='server_listening')port=e.port;if(['migration_ready','migration_error','v40_ready','v42_market_ready'].includes(e.event))console.log('V42 child: '+e.event+' '+(e.code||''));}catch{}}});
- const until=Date.now()+25000;
- while(!port&&Date.now()<until&&!dead)await sleep(50);assert(port&&!dead,'isolated app port');
+ // Free Render CPU can need >25s to compile and initialize the isolated app,
+ // especially immediately after a replay worker has stopped. Keep all readiness
+ // assertions, but separate bounded port and health deadlines on deployment.
+ const started=Date.now(),until=started+(deploy?90000:25000);
+ while(!port&&Date.now()<until&&!dead)await sleep(50);assert(port&&!dead,'isolated app port (elapsed '+(Date.now()-started)+'ms, exited '+dead+')');
  base='http://127.0.0.1:'+port;
- while(Date.now()<until&&!dead){try{const r=await fetch(base+'/health',{signal:AbortSignal.timeout(2000)});if(r.ok){const h=await r.json();assert.equal(h.version,'V46.2');assert.equal(h.database,true);return;}}catch(e){if(e.name==='AssertionError')throw e;}await sleep(100);}
+ if(deploy)console.log('V42 isolated app port ready in '+(Date.now()-started)+'ms');
+ const healthUntil=deploy?Date.now()+45000:until;
+ while(Date.now()<healthUntil&&!dead){try{const r=await fetch(base+'/health',{signal:AbortSignal.timeout(2000)});if(r.ok){const h=await r.json();assert.equal(h.version,'V46.2');assert.equal(h.database,true);return;}}catch(e){if(e.name==='AssertionError')throw e;}await sleep(100);}
  throw Error('V42 app health did not become ready');
 }
 async function stop(){if(!child)return;const p=child;child=null;if(p.exitCode!==null||p.signalCode!==null)return;p.kill('SIGTERM');await Promise.race([once(p,'exit'),sleep(5000)]);if(p.exitCode===null&&p.signalCode===null){p.kill('SIGKILL');await Promise.race([once(p,'exit'),sleep(1000)]);}}

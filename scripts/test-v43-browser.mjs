@@ -58,6 +58,22 @@ export async function testHotfixBrowser({base,seller,buyer,expectedPrice}){
    assert.equal(checks.large,200);assert(checks.elapsed<4000,'200-card rendering budget');
    console.log('V43.4 12 templates, GK, Henry, two original photo alpha masks, 200-card render and geometry passed '+viewport.width+'x'+viewport.height);
 
+
+   const matchMenus=await page.evaluate(async()=>{
+    const ui=window.LegacyV465UI,root=document.createElement('div'),overlay=document.createElement('div');root.style.cssText='position:fixed;inset:0;z-index:9999;background:#152237;display:flex;align-items:center;justify-content:center';overlay.id='match-overlay';overlay.style.cssText='position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:100%';root.append(overlay);document.body.append(root);
+    const real=window.LegacyV42Host.catalog().find(p=>p.rarity==='gold'),players=Array.from({length:22},(_,i)=>({team:i<11?0:1,index:i%11,info:{...real,last:'Player '+i},homeX:-48+(i%11)*8,homeZ:(i%4-1.5)*15,x:0,z:0}));
+    const game={players,score:[2,1],opts:{formation:'4-3-3',minutes:2,zoom:2.05},ended:false,running:false,ball:{},cameraX:0,cameraZ:0,render(){},applyReplayFrame(){replayCalls++;}};
+    const data={score:[2,1],possession:[60,40],passes:[21,20],successfulPasses:[18,15],shots:[7,3],fouls:[1,0],saves:[1,4],v465MatchStats:{shotsOnTarget:[4,2],tackles:[3,2],interceptions:[1,2],corners:[2,1],offsides:[0,1]},playerMetrics:players.map(()=>({goals:0,completedPasses:2})),highlights:[{kind:'save',minute:42,scorerName:'Fixture',duration:.04,frames:[{},{},{}]}]};
+    let audio=true,action=null,replayCalls=0;const c={game,names:['OWN CLUB','OTHER CLUB'],kind:'halftime',mode:'RIVALS',time:'45:00 +2',data,online:true,halfStatus:{remainingMs:30000,ready:[false,false]},audio:{get:()=>audio,set:v=>audio=v},action:a=>action=a};
+    const click=a=>overlay.querySelector('[data-v465-action="'+a+'"]').click();const geometry=()=>{const p=overlay.querySelector('.v465'),r=p.getBoundingClientRect();return {width:r.width,height:r.height,scroll:p.scrollHeight,client:p.clientHeight,overflow:p.scrollWidth-p.clientWidth};};
+    try{ui.render(overlay,c);const half=geometry(),count=overlay.querySelectorAll('.v465-pos').length;click('facts');const facts=overlay.textContent.includes('Schüsse aufs Tor')&&overlay.textContent.includes('Abseits');ui.updateReady(overlay,{remainingMs:12000,ready:[true,false]});click('overview');const ready=overlay.querySelector('[data-v465-action="continue"]').disabled&&overlay.textContent.includes('12 s');click('settings');click('audio');click('zoom:1');const settings=!audio&&game.opts.zoom>2.05;click('overview');click('quit');const quit=action==='quit';
+     game.ended=true;ui.render(overlay,{...c,kind:'end',online:false,halfStatus:null,rewards:{'Match-Coins':150,'Season-XP':50}});const end=geometry(),result=overlay.textContent.includes('SIEG')&&overlay.textContent.includes('FORTFAHREN');click('rewards');const rewards=overlay.textContent.includes('150')&&overlay.textContent.includes('50');click('overview');click('players');const perf=overlay.querySelectorAll('.v465-rating').length;click('overview');click('highlights');click('clip:0');await new Promise(r=>setTimeout(r,160));const replay=replayCalls>0&&overlay.textContent.includes('SPIELHIGHLIGHTS');return {half,end,count,facts,ready,settings,quit,result,rewards,perf,replay};
+    }finally{root.remove();}
+   });
+   assert.equal(matchMenus.count,11);assert.equal(matchMenus.perf,22);for(const key of ['facts','ready','settings','quit','result','rewards','replay'])assert(matchMenus[key],key+' '+JSON.stringify(matchMenus));
+   for(const g of [matchMenus.half,matchMenus.end]){assert(g.width<=viewport.width+1&&g.height<=viewport.height+1);assert(g.overflow<4,JSON.stringify(g));}
+   console.log('V46.5 actual shared menu DOM, responsive geometry, readiness, settings, receipt and replay navigation passed '+viewport.width+'x'+viewport.height);
+
    let requests=0;
    // Shorten the first displayed deadline only; the server's real five-minute cycle is unchanged.
    await page.route(/\/api\/v42\/offline(?:\?|$)/,async route=>{

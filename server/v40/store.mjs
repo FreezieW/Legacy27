@@ -140,6 +140,7 @@ export class CompetitiveStore{
         const side=ids.indexOf(forfeit);if(side<0)throw Error('Unknown forfeiter');
         score[1-side]=Math.max(score[1-side],score[side]+1);shootout=null;
       }
+      const progress=[null,null];
       if(!abandon){
         const results=ids.map((_,side)=>R.outcome(shootout??score,side));
         if((match.mode==='playoffs'||match.mode==='finals')&&results[0]==='draw')throw Error('Champions result must be decisive');
@@ -148,13 +149,13 @@ export class CompetitiveStore{
           for(let side=0;side<2;side++){
             const id=ids[side],p=profiles[side],w=await this.week(c,id,match.week,p);
             const next=R.rivalsResult(p,w,results[side],profiles[1-side].rating,this.config);
-            await this.writeProfile(c,id,next.profile);await this.writeWeek(c,id,match.week,next.week);
+            await this.writeProfile(c,id,next.profile);await this.writeWeek(c,id,match.week,next.week);progress[side]={mode:'rivals',division:next.profile.division,stage:next.profile.stage,qualification:next.profile.qualification-p.qualification,rating:next.profile.rating,weeklyWins:next.week.wins};
           }
         }else if(match.mode==='playoffs'||match.mode==='finals'){
           for(let side=0;side<2;side++){
             const id=ids[side],e=await this.entry(c,id,match.weekend);
             const next=R.championsResult(e,match.mode,results[side],this.config);
-            await this.writeEntry(c,id,match.weekend,next);
+            await this.writeEntry(c,id,match.weekend,next);progress[side]={mode:match.mode,games:next[match.mode].games,points:next[match.mode].points,earned:next[match.mode].points-e[match.mode].points,finished:next[match.mode].finished};
             await this.grant(c,id,match.mode,match.weekend,R.championsReward(next,match.mode,this.config));
           }
         }
@@ -177,7 +178,7 @@ export class CompetitiveStore{
       const decisiveScore=shootout??score;const winner=abandon||decisiveScore[0]===decisiveScore[1]?null:ids[decisiveScore[0]>decisiveScore[1]?0:1];
       await c.query('UPDATE legacy_v40_matches SET status=$2,score_home=$3,score_away=$4,winner=$5,shootout_home=$6,shootout_away=$7,finished_at=now(),completion_kind=$8 WHERE id=$1',[matchId,abandon?'abandoned':'finished',score[0],score[1],winner,shootout?.[0]??null,shootout?.[1]??null,abandon?'abandoned':forfeit?'forfeit':'regular']);
       await c.query('UPDATE legacy_v40_participants SET active=false WHERE match_id=$1',[matchId]);
-      const receipt={duplicate:false,score,shootout,winner,abandon,...(rewards?{rewards,season}:{})};if(this.economyRewards)await c.query('UPDATE legacy_v40_matches SET economy_receipt=$2::jsonb WHERE id=$1',[matchId,JSON.stringify(receipt)]);return receipt;
+      const receipt={duplicate:false,score,shootout,winner,abandon,...(rewards?{rewards,season,progress}:{})};if(this.economyRewards)await c.query('UPDATE legacy_v40_matches SET economy_receipt=$2::jsonb WHERE id=$1',[matchId,JSON.stringify(receipt)]);return receipt;
     });
   }
   async claim(id,kind,key,expectedRevision){

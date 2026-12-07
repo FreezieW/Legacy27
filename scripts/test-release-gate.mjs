@@ -3,7 +3,7 @@ import http from 'node:http';
 import {once} from 'node:events';
 import {randomBytes} from 'node:crypto';
 import {createReleaseGate,RELEASE_AT} from '../server/release-gate.mjs';
-assert.equal(new Date(RELEASE_AT).toISOString(),'2026-12-07T08:35:00.000Z');
+assert.equal(new Date(RELEASE_AT).toISOString(),'2026-12-07T10:20:00.000Z');
 let time=RELEASE_AT-86400000;
 const code=randomBytes(8).toString('hex'),secret=randomBytes(32).toString('hex');
 let gate=createReleaseGate({clock:()=>time,code,secret,secure:false});
@@ -13,7 +13,7 @@ const base='http://127.0.0.1:'+server.address().port;
 const get=(p,headers={})=>fetch(base+p,{headers,redirect:'manual'});
 const post=(value,headers={})=>fetch(base+'/release/unlock',{method:'POST',body:new URLSearchParams({code:value}),headers,redirect:'manual'});
 try{
- const page=await get('/');assert.equal(page.status,200);const markup=await page.text();assert(markup.includes('THE GAME FELL.')&&markup.includes('THE LEGACY NEVER DIED.')&&markup.includes('DECEMBER 7, 2026'));assert(!markup.includes(code)&&!markup.includes(secret));assert(markup.includes('@media(max-width:780px)')&&markup.includes('viewport-fit=cover'));assert(markup.includes('performance.now()'));assert(!markup.includes('Date.now()'));new Function(markup.match(/<script>([\s\S]*?)<\/script>/)[1]);
+ const page=await get('/');assert.equal(page.status,200);const markup=await page.text();assert(markup.includes('THE GAME FELL.')&&markup.includes('THE LEGACY NEVER DIED.')&&markup.includes('DECEMBER 7, 2026'));assert(!markup.includes(code)&&!markup.includes(secret));assert(markup.includes('@media(max-width:780px)')&&markup.includes('viewport-fit=cover'));assert(markup.includes('performance.now()'));assert(markup.includes('11:20 CET')&&markup.includes('A NEW ERA BEGINS.')&&markup.includes('prefers-reduced-motion')&&markup.includes('5200'));assert(!markup.includes('Date.now()'));new Function(markup.match(/<script>([\s\S]*?)<\/script>/)[1]);
  for(const path of ['/game','/offline','/account'])assert((await (await get(path)).text()).includes('THE GAME FELL.'));
  for(const path of ['/bridge.js','/v40/client.js','/api/save','/v40/ws'])assert.equal((await get(path)).status,423);
  assert.equal((await fetch(base+'/api/save',{method:'PUT',body:'{}'})).status,423);
@@ -56,6 +56,7 @@ try{
  assert.equal(unsupported.status,415);assert((await unsupported.text()).includes('THE GAME FELL.'));
  console.log('V40.2.1 proxy and CSRF regression: public origin accepted independently of proxy Host; null, forged and cross-site origins rejected; HTML errors and secure session cookie verified');
  // The actual deadline is fixed; only the injected test clock advances.
+ for(const seconds of [121,120,119,60,11,10,9,1]){time=RELEASE_AT-seconds*1000;const status=await (await get('/release/status')).json();assert.deepEqual(status,{now:time,releaseAt:RELEASE_AT,allowed:false});assert.equal((await get('/api/save')).status,423);assert((await (await get('/')).text()).includes('11:20 CET'));}
  time=RELEASE_AT-1;assert.equal((await get('/api/save')).status,423);
  time=RELEASE_AT;assert.equal(await (await get('/game')).text(),'GAME');assert.equal((await (await get('/release/status')).json()).allowed,true);
  gate=createReleaseGate({clock:()=>time,code,secret,secure:false});assert.equal(await (await get('/')).text(),'GAME');assert.equal((await post('incorrect')).status,303);

@@ -1,13 +1,13 @@
 // Shared deterministic gameplay decisions; no movement or contact geometry changes.
 function tactics(){
- MatchGame.prototype.v4662Open=function(b){return !this.restart&&!this.goalFlow&&!this.penaltyFlight&&!this.wallContext?.active&&!this.onlineShootout&&!['penalty','freekick'].includes(b.shotPhysics?.variant);};
+ MatchGame.prototype.v4662Open=function(b){return !this.restart&&!this.goalFlow&&!this.penaltyFlight&&!this.wallContext?.active&&!this.onlineShootout&&!(b.shotPhysics&&(this.v4662Setpiece||b.shotPhysics.variant==='penalty'||b.shotPhysics.variant==='freekick'));};
  MatchGame.prototype.v4662Loose=function(b){return b.passFromTeam??b.v41Loose?.team??this.players[b.from]?.team;};
  MatchGame.prototype.v4662Human=function(q){return this.controllers?this.controllers[q.team].active===q.team*11+q.index:q.team===0&&this.active===q.index;};
  MatchGame.prototype.v4662Plan=function(team,b,own=b.owner===null?-1:this.players[b.owner]?.team){
   const side=team===0?1:-1,start=team*11,ax=b.x*side,bz=b.z,car=b.owner===null?null:this.players[b.owner],enemy=own!==team;
   const incoming=enemy?(car?car.vx:b.vx)*side:0,focus=clamp(ax+clamp(incoming*.70,-7,4),-FIELD_X+4,FIELD_X-4),deep=clamp((-ax-18)/30,0,1);
   let line=own===team?clamp(ax-27,-43,3):clamp(focus-(14+4*deep+(incoming<-3?4:0)),-50,0);
-  const runners=[];for(let i=(1-team)*11+1;i<(2-team)*11;i++){const q=this.players[i];if(!q||q===car)continue;const x=q.x*side;if(x<ax+8&&x>line-13&&Math.abs(q.z-bz)<28){const projected=x+clamp(q.vx*side*.70,-5,2);runners.push({q,x:projected,z:q.z+clamp(q.vz*.55,-4,4),threat:Math.max(0,ax-projected)+Math.max(0,-projected)*.2-Math.abs(q.z)*.26});if(enemy&&q.vx*side<-1.5&&projected<line+2)line=Math.max(-50,Math.min(line,projected-2));}}
+  const runners=[];if(enemy)for(let i=(1-team)*11+1;i<(2-team)*11;i++){const q=this.players[i];if(!q||q===car)continue;const x=q.x*side;if(x<ax+8&&x>line-13&&Math.abs(q.z-bz)<28){const projected=x+clamp(q.vx*side*.70,-5,2);runners.push({q,x:projected,z:q.z+clamp(q.vz*.55,-4,4),threat:Math.max(0,ax-projected)+Math.max(0,-projected)*.2-Math.abs(q.z)*.26});if(enemy&&q.vx*side<-1.5&&projected<line+2)line=Math.max(-50,Math.min(line,projected-2));}}
   const plans=new Array(11),middle=clamp(line+10,-43,12),shift=clamp(bz*.36,-10,10);
   for(let i=1;i<11;i++){const q=this.players[start+i],r=i<=4?'back':q.homeX*side<6?'mid':'forward',full=i===1||i===4,near=q.homeZ*bz>=0;let x,z;
    if(r==='back'){x=line+(full?1.5:0);z=full?q.homeZ*(near?.78:.51)+shift:q.homeZ*.66+shift*.55;}
@@ -25,7 +25,7 @@ function tactics(){
    const cb=i===2||i===3,partner=this.players[start+(i===2?3:2)],cover=cb&&(tx-partner.x*side)>2&&Math.abs(partner.z-tz)<15;
    if(d>(vulnerable?24:20)||dx<-8||cb&&!cover&&ax>-34)continue;
    const wide=Math.abs(tz)>17,centralPenalty=cb&&!cover?5:cb&&wide?4:0;
-   const score=d/(.88+.12*pace)+Math.max(0,-dx)*.85+centralPenalty+(r==='forward'&&ax<-15?4:0)+(1-q.stamina)*5+(1-def)*2.8+(1-phy)*.6+(r==='mid'&&!wide?-1.5:0);
+   const level=clamp((this.difficulty||3)/6,0,1);const score=d/(.88+.12*pace)+Math.max(0,-dx)*.85+centralPenalty+(r==='forward'&&ax<-15?4:0)+(1-q.stamina)*5+(1-def)*(1.9+level*1.1)+(1-phy)*.6+(r==='mid'&&!wide?-1.5:0);
    if(score<best){best=score;primary=i;}
   }
   if(primary>=0){const plan=plans[primary];plan.x=side*clamp(tx-(vulnerable?.78:1.55),-FIELD_X+2,FIELD_X-2);plan.z=tz;plan.chase=true;plan.assignment='press';}
@@ -45,6 +45,7 @@ function tactics(){
   }
   return plans;
  };
+ const release=MatchGame.prototype.releaseShot;MatchGame.prototype.releaseShot=function(i,power,variant){const p=this.players[i],wasSetpiece=Number.isFinite(p?.setpieceAim)||Number.isFinite(p?.penaltyAim)||variant==='penalty'||variant==='freekick',n=p?this.shots[p.team]:0;const r=release.call(this,i,power,variant);if(p&&this.shots[p.team]!==n)this.v4662Setpiece=wasSetpiece;return r;};
  const previousShape=MatchGame.prototype.defensiveShape;
  MatchGame.prototype.defensiveShape=function(p,b){if(!this.v4662Open(b))return previousShape.call(this,p,b);return this.v4662Plan(p.team,b)[p.index];};
  MatchGame.prototype.v4662KeeperTarget=function(p,b,prior,opp,box){

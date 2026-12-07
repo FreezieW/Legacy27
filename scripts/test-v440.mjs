@@ -56,11 +56,11 @@ const packet=selectionPacket(makeSelection([a,b],0),5000);assert.deepEqual(packe
 // Local geometry is bounded, all event switches/colours used, no simulation actors added.
 for(const software of [true,false])for(const quality of ['low','high']){
  const c=scenario(false,0,91),g=c.g;g.software=software;g.opts.quality=quality;g.opts.visualUltras=structuredClone(packet.ultras);g.r={draw(){},layer:0};
- g.v440Crowd({x:-30,y:20,z:25});assert(g.v440Stats.blocks>0);assert(g.v440Stats.flags>0);assert.equal(g.v440Stats.fans,0);assert.equal(g.v440Stats.pyro,0);
+ g.v440Crowd({x:-30,y:20,z:25});assert(g.v440Stats.blocks>0);assert(g.v440Stats.flags>0);assert.equal(g.v440Stats.fans,0);assert.equal(g.v440Stats.pyro,0);assert.equal(g.v440BannerPoints.length,0);assert(g.v440Stats.people>=60);
  const config=g.opts.visualUltras[0];g.v440Intro={elapsed:1,duration:2.6};g.v440Crowd({x:-30,y:20,z:25});assert(g.v440Stats.pyro>0&&g.v440Stats.smoke>0&&g.v440Stats.choreography>0);
- g.v440Intro=null;goal(c);g.goalFlow.elapsed=6;g.v440Crowd({x:0,y:10,z:15});assert(g.v440Stats.fans>0&&g.v440Stats.fans<=g.v440Budget().fans);assert(g.v440Stats.draws<850);assert.equal(g.players.length,22);
+ g.v440Intro=null;goal(c);g.goalFlow.elapsed=6;g.v440Crowd({x:0,y:10,z:15});assert(g.v440Stats.fans>0&&g.v440Stats.fans<=g.v440Budget().fans);assert(g.v440Stats.drawCalls<850);assert(g.v440Stats.people>g.v440Stats.fans);assert(g.v440Stats.particles<=160);assert.equal(g.players.length,22);
  config.events.late.pyro=false;config.events.late.smoke=false;config.flags='none';config.choreography='none';assert.equal(g.v440Mood(0).pyro,false);assert.equal(g.v440Mood(0).smoke,false);assert.equal(g.v440Mood(0).flags,false);assert.equal(g.v440Mood(0).choreo,false);
- g.finishGoalReplay();g.v440Crowd({x:0,y:10,z:15});assert.equal(g.v440Stats.fans,0);
+ g.finishGoalReplay();g.v440Crowd({x:0,y:10,z:15});assert.equal(g.v440Stats.fans,0);assert.equal(g.v464SmokeParticles.length,0);assert.equal(g.v440BannerPoints.length,0);
 }
 console.log('V44.0 confirmed late leader only, both teams/modes, fixed 10s ceremony, no clock/physics/stats mutation, intro, regular goals, invalid goals, repeated goals, config compatibility and bounded local crowd budgets passed');
 

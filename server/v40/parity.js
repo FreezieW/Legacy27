@@ -38,6 +38,7 @@ function controls(game,side){
 function createReplica(game,room,send,ui){
  const $=id=>document.getElementById(id),root=$('match-root'),overlay=$('match-overlay'),side=room.side;
  let lastSeq=0,lastEvent=0,previous=null,localPause=false,disconnected=false,finished=false,lastMove=0,lastPayload='',lastKeep=0,intro=!!room.waiting,disposed=false;
+ const metrics={rttMs:null,packetIntervalMs:null,jitterMs:0,frames:0,frameMs:null,lastPacket:0,lastFrame:0,corrections:0};let interpolation=null;
  const mode={rivals:'DIVISION RIVALS',playoffs:'CHAMPIONS PLAY-OFFS',finals:'CHAMPIONS FINALS',friendly:'ONLINE-FREUNDSCHAFTSSPIEL'}[room.mode]||'ONLINE';
  const own=room.names[side],opponent=room.names[1-side];
  const homeLabel=root.querySelector('.hud-home'),awayLabel=root.querySelector('.hud-away');
@@ -76,6 +77,8 @@ function createReplica(game,room,send,ui){
  }
  const api={
   opponentName:opponent,
+  noteRTT(ms){if(Number.isFinite(ms)&&ms>=0)metrics.rttMs=ms;},
+  performance(){return {...metrics,fps:metrics.frameMs?1000/metrics.frameMs:null};},
   ready(){if(disposed||finished)return;intro=false;send({type:'ready'});updatePaused();},
   quit(){if(finished){ui.returnMenu();return;}if(confirm('Online-Match wirklich aufgeben?')){ui.reset();send({type:'forfeit'});}},
   pause(toggle){if(disposed||finished||intro||previous?.paused)return;if(toggle===true)return;localPause=toggle===undefined?!localPause:!!toggle;if(localPause){ui.reset();pushInput(true);panel('pause');}else hidePanel();updatePaused();},
@@ -85,7 +88,9 @@ function createReplica(game,room,send,ui){
   poll(){pushInput();},
   apply(s){
    if(disposed||finished||!s||!Array.isArray(s.players)||s.players.length!==22||s.seq<=lastSeq)return;
-   const first=!previous,old=previous,v=project(s,side);lastSeq=s.seq;previous=v;
+   const first=!previous,old=previous,v=project(s,side),now=performance.now();if(metrics.lastPacket){const dt=now-metrics.lastPacket,prior=metrics.packetIntervalMs??dt;metrics.jitterMs=.90*metrics.jitterMs+.10*Math.abs(dt-prior);metrics.packetIntervalMs=.9*prior+.1*dt;}metrics.lastPacket=now;lastSeq=s.seq;previous=v;
+   const normal=old&&!v.paused&&!old.paused&&!v.restart&&!old.restart&&!v.goalFlow&&!old.goalFlow&&!v.offside&&!old.offside&&!v.waiting&&!old.waiting&&v.half===old.half;
+   if(normal){const oldVisual=interpolation?sample(now,interpolation):{players:old.players,ball:old.ball};interpolation={from:oldVisual,to:{players:v.players,ball:v.ball},start:now,duration:clamp(metrics.packetIntervalMs||50,30,85),active:v.active,ballSmooth:v.ball.owner===old.ball.owner&&v.ball.from===old.ball.from};}else interpolation=null;
    if(!v.waiting&&intro){intro=false;ui.stopLineupIntro(false);}
    game.seconds=v.time;game.halfSeconds=v.maxTime/2;game.half=v.half;game.v440Intro=v.stadium?.intro??null;game.v440Reaction=v.stadium?.reaction??null;game.v439Clock=v.addedTime;game.v439Drama=v.drama;game.onlineShootout=!!v.shootout;if(v.drama?.id!==old?.drama?.id)game.callbacks.onDrama?.(!!v.drama,v.drama);game.score=v.score;game.onHalf=!!v.onHalf;
    Object.assign(game.ball,v.ball);
@@ -125,6 +130,10 @@ function createReplica(game,room,send,ui){
  game.__legacyOnline=api;
  // Original frame, renderer, HUD, joystick and action handlers remain in place. Never tick client physics.
  game.tick=()=>{};
+ // Rendering only: the real game object is restored after every frame; authoritative
+ // gameplay, input and score never consume interpolated coordinates.
+ function sample(now,i){const t=clamp((now-i.start)/i.duration,0,1),blend=(a,b,keys,limit)=>{const dist=Math.hypot((a?.x??0)-(b?.x??0),(a?.z??0)-(b?.z??0));if(!a||!b||dist>limit)return b;const o={...b};for(const k of keys)if(Number.isFinite(a[k])&&Number.isFinite(b[k]))o[k]=a[k]+(b[k]-a[k])*t;return o;};return {players:i.to.players.map((p,j)=>j===i.active?p:blend(i.from.players[j],p,['x','z'],4)),ball:i.ballSmooth?blend(i.from.ball,i.to.ball,['x','y','z'],6):i.to.ball};}
+ const render=game.render.bind(game);game.render=function(...args){const now=performance.now();if(metrics.lastFrame){const dt=now-metrics.lastFrame;if(dt>0&&dt<500)metrics.frameMs=metrics.frameMs==null?dt:.9*metrics.frameMs+.1*dt;}metrics.lastFrame=now;metrics.frames++;if(!interpolation||game.paused||game.ended)return render(...args);const visual=sample(now,interpolation),saveP=game.players.map(p=>[p.x,p.z]),saveB=[game.ball.x,game.ball.y,game.ball.z];try{for(let j=0;j<game.players.length;j++){game.players[j].x=visual.players[j].x;game.players[j].z=visual.players[j].z;}[game.ball.x,game.ball.y,game.ball.z]=[visual.ball.x,visual.ball.y,visual.ball.z];return render(...args);}finally{for(let j=0;j<game.players.length;j++){[game.players[j].x,game.players[j].z]=saveP[j];}[game.ball.x,game.ball.y,game.ball.z]=saveB;}};
  game.action=(act,power=.5,swipe='')=>{if(game.paused||game.v438Replay||game.v440Intro||game.goalFlow?.phase==='limbs'||finished||disconnected)return;if(act==='second')game.secondDefender=true;if(act==='sprint')game.sprint=true;pushInput(true);send({type:'action',action:act,power,swipe});};
  game.pause=toggle=>api.pause(toggle);
  game.skipGoalReplay=()=>{if(game.goalFlow?.phase==='replay')send({type:'skipReplay'});};

@@ -29,6 +29,7 @@ function test(A,source,assert){
  for(let i=0;i<3600&&!another.result;i++){
    const k=another.game.restart;
    if(k)another.input(k.team,{type:'action',action:k.type==='penalty'?'shoot':'pass',power:.6});
+   if(another.game.onHalf){another.readyHalf(0);another.readyHalf(1);}
    another.tick();
  }
  assert(another.result&&another.game.seconds>=another.game.halfSeconds*2,'full shortened simulation and authoritative result');

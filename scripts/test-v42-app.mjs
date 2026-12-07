@@ -55,6 +55,7 @@ try{
  step('start real application with additive migrations');await start();
  const original=readFileSync(new URL('../public/index.html',import.meta.url),'utf8'),economy=compileLegacyEconomy(original);
  const a=await reg('LegacyFixture'),b=await reg('BuyerFixture');
+ if(!deploy&&process.argv.includes('--menu-only')){await req(b,'club');const {testMenuPolishBrowser}=await import('./test-v4663-browser.mjs');await testMenuPolishBrowser({base,buyer:b});console.log('V4663 focused isolated browser suite passed');}else{
  const old=economy.prepare(null),star=economy.catalog.players.find(p=>p.ovr>=90&&p.rarity!=='pro');assert(star);
  old.cards.push({id:'old-high-rated',playerId:star.id,type:star.type||'common',tradeable:true,games:7,goals:4,assists:1});old.coins=20000000;
  const buyer=economy.prepare(null);buyer.coins=20000000;
@@ -150,6 +151,7 @@ try{
  if(!deploy){const {testSeason46}=await import('./test-v46-integration.mjs');await testSeason46({pool,req,reg,economy,startAt:async now=>{await stop();seasonNow=now;await start();}});}
  if(!deploy){const {testPicks462}=await import('./test-v462-integration.mjs');await testPicks462({pool,req,reg,getBase:()=>base,startAt:async now=>{await stop();pickNow=now;await start();}});}
  console.log('V42 actual HTTP/PostgreSQL app integration passed: migration, save guard, economy, auctions, verified full match, process restart, expiry');
+ }
 }finally{
  await stop();await pool?.end();if(created){await admin.query('DROP SCHEMA "'+schema+'" CASCADE');console.log('V42 isolated application test schema removed');}await admin.end();await readiness?.close();clearTimeout(timer);
 }

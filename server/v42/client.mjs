@@ -40,7 +40,7 @@ export function createMarketApi({fetcher=globalThis.fetch,flush,refreshClub,base
 }
 export function mountMarket(root,{api,card,player,catalog,onBack=()=>{}}){
  if(!root||!api||typeof card!=='function'||typeof player!=='function'||!Array.isArray(catalog))throw Error('Missing market host');
- const size=20,s={mode:'online',section:'home',filters:{},sort:'price',page:0,category:'active',data:{rows:[],count:0},selected:0,notice:'',readFailures:0,busy:false,details:false,offset:0,inventory:[],query:'',listing:null,coins:null,disposed:false,nextRefresh:0};
+ const size=20,s={mode:'online',section:'home',filters:{},sort:'price',page:0,category:'active',data:{rows:[],count:0},selected:0,notice:'',readFailures:0,busy:false,details:false,offset:0,inventory:[],query:'',listing:null,coins:null,disposed:false,nextRefresh:0,queuedNav:null};
  root.classList.add('m42');
  const current=()=>s.data.rows?.[s.selected];
  const nav=()=>'<div class="m42-nav">'+(s.mode==='offline'?btn('home','‹ Märkte'):s.section==='onlineHome'?btn('home','‹ Märkte'):s.section==='inventory'?btn('transfers','‹ Transferliste'):s.section==='results'?btn('filters','‹ Transfersuche'):btn('online-home','‹ Online-Transfermarkt'))+'</div>';
@@ -93,7 +93,7 @@ export function mountMarket(root,{api,card,player,catalog,onBack=()=>{}}){
  }
  async function inventory(){const d=await api.get('inventory');s.inventory=d.cards||[];s.coins=d.coins;s.page=0;s.listing=null;s.section='inventory';render();}
  const handle=async (a,background=false)=>{
-  if(s.busy||s.disposed)return;s.busy=true;const previousNotice=s.notice;s.notice='';
+  if(s.disposed)return;if(s.busy){if(!background&&['home','online-home','filters','back','transfers','candidates','offline-home','inventory'].includes(a))s.queuedNav=a;return;}s.busy=true;const previousNotice=s.notice;s.notice='';
   try{
    const r=current();
    if(a==='offline-home'){s.mode='offline';s.section='results';s.filters={};s.sort='price';s.page=0;s.details=false;s.data={rows:[],count:0};s.selected=0;render();await load();}
@@ -119,7 +119,7 @@ export function mountMarket(root,{api,card,player,catalog,onBack=()=>{}}){
     else await api.post(a,{id:r.id});
     s.notice='Aktion erfolgreich.';await load();
    }
-  }catch(e){if(s.disposed||!root.isConnected)return;if(background){s.readFailures++;s.notice=s.readFailures<2?previousNotice:'Angebote konnten nicht aktualisiert werden. Die letzte bestätigte Ansicht bleibt sichtbar.';}else{s.notice=e.message||'Aktion fehlgeschlagen';}render();}finally{s.busy=false;}
+  }catch(e){if(s.disposed||!root.isConnected)return;if(background){s.readFailures++;s.notice=s.readFailures<2?previousNotice:'Angebote konnten nicht aktualisiert werden. Die letzte bestätigte Ansicht bleibt sichtbar.';}else{s.notice=e.message||'Aktion fehlgeschlagen';}render();}finally{s.busy=false;const next=s.queuedNav;s.queuedNav=null;if(next&&!s.disposed&&root.isConnected)void handle(next);}
  };
  const click=e=>{const b=e.target.closest?.('[data-action42]');if(!b||!root.contains(b)||b.disabled)return;e.preventDefault();e.stopPropagation();void handle(b.dataset.action42);};
  const input=e=>{const el=e.target;if(el.dataset?.filter42){s.filters[el.dataset.filter42]=el.value;if(el.dataset.filter42==='name')delete s.filters.playerId;}if(el.matches?.('#m42-buy')){const n=root.querySelector('#m42-net');if(n)n.textContent=fmt(Math.floor(num(el.value)*.95));}if(el.hasAttribute?.('data-inventory42')){s.query=el.value;s.page=0;s.listing=null;const pos=el.selectionStart;render();const n=root.querySelector('[data-inventory42]');n?.focus();n?.setSelectionRange(pos,pos);}};

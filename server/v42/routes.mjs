@@ -55,7 +55,7 @@ export function createMarketRouter({store,authenticate,publicOrigin,log=()=>{}})
    return send(res,200,{...result,serverNow:['season','picks'].includes(action)?result.serverNow:Date.now()});
   }catch(e){
    if(e?.code==='23505')return send(res,409,{error:'Offer already purchased or listed'});
-   if(errors.has(e.message))return send(res,409,{error:e.message});
+   if(e.name==='LineupError'||errors.has(e.message))return send(res,409,{error:e.message});
    // Route and error class only, no SQL parameters, user IDs, credentials or payloads.
    const routeName=/^(search|offline|inventory|club|season|picks|pack-odds|candidates|transfers|list|bid|buy|cancel|watch|hide|offline-buy|quicksell|economy|match-start|match-finish|match-status|reconcile)$/.test(action)?action:'unknown';
    const kind=['ReferenceError','TypeError','RangeError','SyntaxError'].includes(e?.name)?e.name:'Error';

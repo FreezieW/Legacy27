@@ -51,7 +51,7 @@ const METHODS=String.raw`// Visual procedures have their own hash; never consume
   return out;
  };
  for(const k of ['action','takeRestart'])proto[k]=function(...args){if(ensureIntro(this)||isLimbs(this))return;return old[k].apply(this,args);};
- proto.finishGoalReplay=function(...args){const was=isLimbs(this);const result=old.finishGoalReplay.apply(this,args);if(was){this.v440Reaction=null;this.v440Visual=null;this.v440Cam=null;}return result;};
+ proto.finishGoalReplay=function(...args){const was=isLimbs(this);const result=old.finishGoalReplay.apply(this,args);if(was){this.v440Reaction=null;this.v440Visual=null;this.v440Cam=null;this.v464SmokeParticles=[];const smoke=document.getElementById?.('v440-stadium-overlay')?.querySelector?.('.v464-smoke');if(smoke){smoke.hidden=true;smoke.getContext('2d')?.clearRect(0,0,smoke.width,smoke.height);}}return result;};
  proto.v440Mood=function(team){
   const u=cfg(this,team),f=this.goalFlow,r=this.v440Reaction,initial=!!this.v440Intro;
   const goal=f?.team===team||r?.kind==='goal'&&r.team===team,late=isLimbs(this)&&f.team===team,against=!!f&&f.team!==team;
@@ -68,7 +68,7 @@ const METHODS=String.raw`// Visual procedures have their own hash; never consume
    support:late?!!e.volume:goal?!!e.cheer:initial||!!u.events.during.support};
  };
  // Bounded LOD budgets for the existing immediate-mode WebGL / Canvas world renderer.
- proto.v440Budget=function(){return this.software?{rows:2,cols:8,flags:3,smoke:3,fans:20,detail:0}:this.opts?.quality==='low'||this.v440Perf?.reduced?{rows:2,cols:10,flags:3,smoke:4,fans:28,detail:0}:this.opts?.quality==='high'?{rows:3,cols:18,flags:7,smoke:9,fans:76,detail:2}:{rows:2,cols:13,flags:5,smoke:5,fans:42,detail:1};};
+ proto.v440Budget=function(){const instanced=!!(!this.software&&this.r.gl&&instancer(this.r));if(!instanced)return {rows:2,cols:10,sideRows:2,sideCols:12,flags:3,smoke:4,fans:20,detail:0,instanced:false};if(this.opts?.quality==='low'||this.v440Perf?.reduced)return {rows:2,cols:24,sideRows:2,sideCols:28,flags:4,smoke:5,fans:28,detail:0,instanced:true};return this.opts?.quality==='high'?{rows:4,cols:44,sideRows:3,sideCols:44,flags:7,smoke:9,fans:76,detail:2,instanced:true}:{rows:3,cols:36,sideRows:3,sideCols:36,flags:5,smoke:7,fans:42,detail:1,instanced:true};};
  const draw=(g,mesh,x,y,z,sx,sy,sz,c,rot=0)=>{const a=[mesh,x,y,z,sx,sy,sz,c,rot];if(g.v440Batch)g.v440Batch.push(a);else g.r.draw(...a);g.v440Stats.draws++;};
  // ANGLE_instanced_arrays can reuse the renderer's three primitive meshes,
  // while its original program, bindings and shader stay unchanged.
@@ -121,45 +121,81 @@ const METHODS=String.raw`// Visual procedures have their own hash; never consume
   }
   g.v440Stats.flags++;
  }
+ // Render-only soft smoke: bounded, deterministic emitter particles; no simulation RNG.
  function flare(g,x,y,z,m,t,i,cap){
   const u=m.u,r=.85+.15*Math.sin(t*21+i*3),age=clamp((m.effectAge-hash(i,8)*.45)/Math.max(1,m.effectLife),0,1),fade=clamp((1-age)*3.1,0,1);
-  if(m.pyro&&fade>.015){draw(g,'sphere',x,y+.23,z,.24*r,.38*r,.24*r,rgba('#fff2c3',fade));draw(g,'sphere',x,y+.12,z,.70*r,.78*r,.70*r,rgba(u.pyroColor,.84*fade));draw(g,'sphere',x,y,z,1.8*r,1.0*r,1.8*r,rgba(u.pyroColor,.18*fade));g.v440Stats.pyro++;}
-  if(m.smoke&&i<cap&&fade>.015){const s=1.5+age*3.1,drift=-Math.sign(x)*age*5.8;draw(g,'sphere',x+drift,y+1.6+age*4.2,z+Math.sin(i*2+t*.8)*age*2.7,s,s*.66,s*.85,rgba(u.smokeColor,(.20*(1-age)+.035)*fade));g.v440Stats.smoke++;}
- }
- function person(g,x,y,z,u,t,i,detail,energy,heading=0,run=false){
-  const bob=(run?.14:.24*energy)*Math.abs(Math.sin(t*(run?8:4.8)+hash(i,21)*6.28)),s=run?1:1.04,c=rgba(hash(i,7)<.68?u.primary:u.secondary),skin=rgba(['#dba77d','#8f6045','#f0c49f','#b17c58'][i%4]);
-  const dx=Math.sin(heading),dz=Math.cos(heading),stride=run?Math.sin(t*8+i*1.17)*.23:0;
-  if(detail===0){draw(g,'cube',x,y+.68+bob,z,.53,1.24,.48,c,heading);draw(g,'sphere',x,y+1.42+bob,z,.37,.38,.37,skin);return;}
-  draw(g,'cube',x,y+1.00+bob,z,.54,.66,.36,c,heading);
-  draw(g,'sphere',x,y+1.52+bob,z,.35,.40,.35,skin);
-  for(const a of [-1,1]){
-   draw(g,'cube',x+dz*a*.15+dx*stride*a,y+.34+bob,z-dx*a*.15+dz*stride*a,.22,.68,.26,rgba('#24313e'),heading);
-   if(detail>1||run)draw(g,'cube',x+dz*a*.37,y+1.11+bob+energy*.33,z-dx*a*.37,.16,.54,.19,c,heading);
+  if(m.pyro&&fade>.015){draw(g,'sphere',x,y+.23,z,.24*r,.38*r,.24*r,rgba('#fff2c3',fade));draw(g,'sphere',x,y+.12,z,.54*r,.66*r,.54*r,rgba(u.pyroColor,.84*fade));g.v440Stats.pyro++;}
+  // Every active flare produces smoke, including when a separate smoke-only effect is off.
+  if((m.pyro||m.smoke)&&fade>.015){
+   const list=g.v464SmokeParticles,max=g.software?80:160,life=3.0,amount=g.software?3:5;
+   for(let j=0;j<amount&&list.length<max;j++){
+    const seed=i*31+j,offset=j*life/amount+hash(seed,14)*.18,elapsed=m.effectAge-offset;if(elapsed<0)continue;
+    const a=elapsed%life,k=a/life,drift=(.45+hash(seed,21)*.45)*a;
+    list.push({x:x-.45*drift,y:y+.24+a*1.35,z:z+drift+Math.sin(k*3+seed)*k*.55,size:.20+k*1.65,color:rgba(u.smokeColor,.19*(1-k)*fade)});
+   }
+   if(m.pyro&&list.length<max)list.push({x,y:y+.10,z,size:.85,color:rgba(u.pyroColor,.16*fade)});
+   g.v440Stats.smoke++;
   }
+ }
+ function person(g,x,y,z,u,t,i,detail,energy,heading=0,run=false,shirtOverride=null){
+  const size=.82+hash(i,29)*.30,phase=t*(run?8:3.1+hash(i,30)*2.2)+hash(i,21)*6.28,mode=i%5;
+  const bob=(run?.14:mode===0?.32:.08)*energy*Math.abs(Math.sin(phase)),s=size,c=rgba(shirtOverride||(hash(i,7)<.68?u.primary:hash(i,13)<.7?u.secondary:'#263445')),skin=rgba(['#dba77d','#8f6045','#f0c49f','#b17c58'][i%4]);
+  const dx=Math.sin(heading),dz=Math.cos(heading),stride=run?Math.sin(phase)*.24:0,stance=(hash(i,11)-.5)*.11;
+  const at=(side,forward)=>({x:x+(dz*side+dx*forward)*s,z:z+(-dx*side+dz*forward)*s});
+  draw(g,'cube',x,y+1.00*s+bob,z,.48*s,.63*s,.29*s,c,heading);
+  draw(g,'sphere',x,y+1.47*s+bob,z,.32*s,.37*s,.33*s,skin);
+  for(const a of [-1,1]){
+   const foot=at(a*(.13+stance),stride*a);
+   draw(g,'cube',foot.x,y+.34*s+bob,foot.z,.18*s,.68*s,.22*s,rgba(i%3?'#293540':'#4a515e'),heading);
+   const lift=mode===0||mode===1?Math.max(0,Math.sin(phase+a*.5))*energy:mode===2?(.5+.5*Math.sin(phase*1.3))*energy:0;
+   const arm=at(a*(.31+lift*.07),mode===2?.18+Math.abs(Math.sin(phase))*.12:0);
+   draw(g,'cube',arm.x,y+(1.02+lift*.49)*s+bob,arm.z,.15*s,(.45+lift*.14)*s,.16*s,mode===2?skin:c,heading);
+  }
+  g.v440Stats.people++;
+ }
+ // Projection-based soft particles, clipped by the match container. A single
+ // low-resolution canvas is reused; no per-particle DOM nodes or geometry.
+ function smokeOverlay(g,el){
+  let canvas=el.querySelector('.v464-smoke');
+  const list=g.v464SmokeParticles||[],matrix=g.r.pv,w=g.canvas.clientWidth,h=g.canvas.clientHeight;
+  if(!list.length||!matrix||!w||!h){if(canvas){canvas.hidden=true;canvas.getContext('2d')?.clearRect(0,0,canvas.width,canvas.height);}return;}
+  if(!canvas){canvas=document.createElement('canvas');canvas.className='v464-smoke';canvas.setAttribute('aria-hidden','true');canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1';el.prepend(canvas);}
+  canvas.hidden=false;const scale=Math.min(1,720/w),cw=Math.max(1,Math.round(w*scale)),ch=Math.max(1,Math.round(h*scale));
+  if(canvas.width!==cw)canvas.width=cw;if(canvas.height!==ch)canvas.height=ch;
+  const ctx=canvas.getContext('2d');if(!ctx)return;ctx.clearRect(0,0,cw,ch);
+  const projected=[];
+  for(const p of list){const {x,y,z}=p,q=matrix[3]*x+matrix[7]*y+matrix[11]*z+matrix[15];if(q<.5)continue;
+   const sx=(matrix[0]*x+matrix[4]*y+matrix[8]*z+matrix[12])/q,sy=(matrix[1]*x+matrix[5]*y+matrix[9]*z+matrix[13])/q;
+   const radius=clamp(p.size*ch*1.05/q,1,Math.min(cw,ch)*.20);if(Math.abs(sx)>1.3||Math.abs(sy)>1.3)continue;
+   projected.push({x:(sx+1)*cw/2,y:(1-sy)*ch/2,radius,q,color:p.color});
+  }
+  projected.sort((a,b)=>b.q-a.q);
+  for(const p of projected){const [r,g,b,a]=p.color.map((v,i)=>i===3?v:Math.round(v*255)),gradient=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.radius);gradient.addColorStop(0,'rgba('+[r,g,b,a].join(',')+')');gradient.addColorStop(.5,'rgba('+[r,g,b,a*.52].join(',')+')');gradient.addColorStop(1,'rgba('+[r,g,b,0].join(',')+')');ctx.fillStyle=gradient;ctx.fillRect(p.x-p.radius,p.y-p.radius,p.radius*2,p.radius*2);}
  }
  proto.v440Crowd=function(camera){
   // Headless authority/trace never renders. Renderer owns the entire effect.
   const budget=this.v440Budget(),f=isLimbs(this)?this.goalFlow:null,intro=this.v440Intro,now=performance.now()/1000;
   const t=f?f.elapsed:intro?intro.elapsed:now;
-  this.v440Stats={draws:0,batches:0,flags:0,pyro:0,smoke:0,fans:0,blocks:0,choreography:0};this.v440BannerPoints=[];this.v440Batch=!this.software&&this.r.gl?[]:null;
+  this.v440Stats={draws:0,batches:0,flags:0,pyro:0,smoke:0,fans:0,blocks:0,choreography:0,people:0,particles:0};this.v464SmokeParticles=[];this.v440BannerPoints=[];this.v440Batch=budget.instanced?[]:null;
   const r=this.r;r.layer=3;
   if(f&&this.software&&camera.y<17){r.layer=1;for(let x=Math.max(-FIELD_X,Math.floor((camera.x-27)/6)*6);x<Math.min(FIELD_X,camera.x+27);x+=6)for(let z=-FIELD_Z;z<FIELD_Z;z+=7){const sx=Math.min(6,FIELD_X-x),sz=Math.min(7,FIELD_Z-z);draw(this,'cube',x+sx/2,-.008,z+sz/2,sx,.02,sz,rgba(Math.floor((x+FIELD_X)/7.5)%2?'#146141':'#166747'));}r.layer=3;}
   for(let team=0;team<2;team++){
    const m=this.v440Mood(team),u=m.u,s=side(team),distance=Math.abs(camera.x-s*(FIELD_X+12)),near=distance<78||!!f||!!intro;
-   const cols=near?budget.cols:Math.max(5,Math.floor(budget.cols*.55)),rows=near?budget.rows:1;
+   const cols=near?budget.cols:Math.max(6,Math.floor(budget.cols*.62)),rows=near?budget.rows:Math.max(1,budget.rows-1);
    if(m.blocks)for(let row=0;row<rows;row++)for(let j=0;j<cols;j++){
-    const i=row*cols+j,z=-33+(j+.5)*66/cols,x=s*(FIELD_X+12+row*2.7),y=8+row*2.02;
-    const wave=Math.sin(t*(2+3*m.energy)+j*.66+row*.7),lift=Math.max(0,wave)*m.energy*.45;
+    const i=team*10000+row*cols+j,z=-47+(j+.5)*94/cols+(hash(i,3)-.5)*.22,x=s*(FIELD_X+(row<3?8.3+row*3.1:17.5)),y=row<3?7.5:11.5;
     let c=hash(i,team)<.66?u.primary:u.secondary;
     if(m.choreo){if(u.choreography==='stripes')c=j%4<2?u.primary:u.secondary;else if(u.choreography==='mosaic')c=(j+row)%2?u.primary:u.secondary;else c=Math.abs(j-(cols-1)/2)<cols*.26?u.secondary:u.primary;this.v440Stats.choreography++;}
-    draw(this,'cube',x,y+lift,z,1.05,.85,Math.min(2.2,42/cols),rgba(c),0);
-    if(near&&j%2===0){for(let k=0;k<(budget.detail?2:1);k++)draw(this,'sphere',x,y+.64+lift,z+(k-.5)*.8,.34,.39,.34,rgba('#c69572'));if(m.choreo||wave>.40)draw(this,'cube',x-s*.42,y+.80+lift,z,.10,.19,1.35,rgba(u.secondary));if(m.flags&&j%4===0)flag(this,x-s*.6,y-.15,z+.5,u,t*(2+3*m.energy)+j,.70,s*PI/2);}
-    this.v440Stats.blocks++;
+    person(this,x,y,z,u,t,i,budget.detail,m.energy,-s*PI/2,false,c);this.v440Stats.blocks++;
    }
-   if(u.banner){draw(this,'cube',s*(FIELD_X+6.6),2.15,0,.24,1.45,Math.min(31,Math.max(9,u.banner.length*.85)),rgba(u.primary));this.v440BannerPoints.push({team,x:s*(FIELD_X+6.44),y:2.15,z:0,text:u.banner,color:u.secondary,bg:u.primary});}
+   // The former camera-facing HTML banners are hidden during live play.
+   // Cinematic banner board sits flush against the front end-stand wall.
+   if(u.banner&&(intro||f&&f.elapsed<1.6)){draw(this,'cube',s*(FIELD_X+6.94),4.1,0,.12,1.35,Math.min(31,Math.max(9,u.banner.length*.85)),rgba(u.primary));this.v440BannerPoints.push({team,x:s*(FIELD_X+6.86),y:4.1,z:0,text:u.banner,color:u.secondary,bg:u.primary});}
    if(m.flags){const n=near?Math.max(1,Math.round(budget.flags*(.4+u.intensity/100*.6))):2;for(let i=0;i<n;i++)flag(this,s*(FIELD_X+10+(i%2)*2),8.2,-28+(i+.5)*56/n,u,t*(2+4*m.energy)+i*1.4,i%3===0?3.5:2.0,s*PI/2);}
    const n=Math.min(budget.smoke,Math.ceil(budget.smoke*(.4+.6*u.intensity/100)));if(m.pyro||m.smoke)for(let i=0;i<n;i++)flare(this,s*(FIELD_X+9+(i%2)*2.8),8.9,-28+(i+.5)*56/n,m,t,i,n);
   }
+  // Side terraces: reusable silhouettes follow the existing three stand levels.
+  for(const edge of [-1,1])for(let row=0;row<budget.sideRows;row++){const m=this.v440Mood(edge<0?0:1),u=m.u;if(!m.blocks)continue;const n=budget.sideCols;for(let j=0;j<n;j++){const i=30000+(edge+1)*10000+row*n+j,x=-FIELD_X+(j+.5)*PITCH.length/n,z=edge*(FIELD_Z+7+row*6),y=[5.1,8.6,12.8][row];person(this,x,y,z,u,t,i,budget.detail,m.energy,edge<0?0:PI);this.v440Stats.blocks++;}}
   if(f){
    const m=this.v440Mood(f.team),u=m.u,s=side(f.team),count=Math.round(budget.fans*(.65+.35*u.intensity/100)*(m.u.events.late.intense?1:.7));
    r.layer=4;
@@ -175,10 +211,10 @@ const METHODS=String.raw`// Visual procedures have their own hash; never consume
     const close=Math.hypot(x-camera.x,z-camera.z)<23,detail=close?budget.detail:0;
     person(this,x,0,z,u,t,seed,detail,m.energy,heading,run<.98);this.v440Stats.fans++;
     if(m.flags&&i%9===0)flag(this,x,0,z,u,t*6+i,1.25,heading);
-    if(i%13===0&&(m.pyro||m.smoke)&&this.v440Stats.smoke<budget.smoke*3)flare(this,x,1.4,z,m,t,i%budget.smoke,budget.smoke);
+    if(i%13===0&&(m.pyro||m.smoke))flare(this,x,1.4,z,m,t,i+100,budget.smoke);
    }
   }
-  flushCrowd(this,camera);r.layer=4;
+  this.v440Stats.particles=this.v464SmokeParticles.length;flushCrowd(this,camera);r.layer=4;
  };
  proto.v440View=function(view){
   const f=isLimbs(this)?this.goalFlow:null,intro=this.v440Intro,now=performance.now();
@@ -221,9 +257,10 @@ const METHODS=String.raw`// Visual procedures have their own hash; never consume
   const el=dom(this);if(!el)return;const f=isLimbs(this)?this.goalFlow:null,intro=this.v440Intro;
   const title=el.querySelector('.v440-title');title.hidden=!(intro||f&&f.elapsed>=7.4);
   if(!title.hidden){title.querySelector('strong').textContent=f?'ABSOLUTE LIMBS':'THE STADIUM IS ALIVE';const p=f?this.players[f.scorer]:null;title.querySelector('span').textContent=f?((p?.info?.last||'SPIELER')+' · '+f.minute+"′ · "+this.score.join(' : ')):'LEGACY 27 · MATCHDAY';}
+  smokeOverlay(this,el);
   const matrix=this.r.pv,w=this.canvas.clientWidth,h=this.canvas.clientHeight;
   for(const b of el.querySelectorAll('.v440-banner')){
-   const p=this.v440BannerPoints?.find(x=>x.team===Number(b.dataset.team));if(!p||!matrix){b.hidden=true;continue;}
+   const p=this.v440BannerPoints?.find(x=>x.team===Number(b.dataset.team));if(!(intro||f&&f.elapsed<1.6)||!p||!matrix){b.hidden=true;continue;}
    const q=matrix[3]*p.x+matrix[7]*p.y+matrix[11]*p.z+matrix[15],x=(matrix[0]*p.x+matrix[4]*p.y+matrix[8]*p.z+matrix[12])/q,y=(matrix[1]*p.x+matrix[5]*p.y+matrix[9]*p.z+matrix[13])/q;
    b.hidden=!(q>0&&Math.abs(x)<.90&&Math.abs(y)<.88);if(!b.hidden){b.textContent=p.text;b.style.left=((x+1)*w/2)+'px';b.style.top=((1-y)*h/2)+'px';b.style.color=p.color;b.style.background=p.bg;b.style.fontSize=clamp(480/q,7,17)+'px';}
   }
@@ -254,7 +291,7 @@ const METHODS=String.raw`// Visual procedures have their own hash; never consume
  };
  proto.stop=function(...args){
   const el=document.getElementById?.('v440-stadium-overlay');el?.remove?.();const a=this.v440Audio;if(a){window.removeEventListener?.('pointerdown',a.resume);void a.ctx.close().catch(()=>{});this.v440Audio=null;}
-  const inst=this.r?.v440Instance;if(inst&&this.r.gl){try{this.r.gl.deleteBuffer(inst.buffer);this.r.gl.deleteProgram(inst.p);}catch{}this.r.v440Instance=undefined;}this.v440Cam=null;this.v440Visual=null;this.v440Perf=null;this.v440AudioState=null;this.v440Batch=null;this.v440Stats=null;this.v440BannerPoints=[];return old.stop.apply(this,args);
+  const inst=this.r?.v440Instance;if(inst&&this.r.gl){try{this.r.gl.deleteBuffer(inst.buffer);this.r.gl.deleteProgram(inst.p);}catch{}this.r.v440Instance=undefined;}this.v440Cam=null;this.v440Visual=null;this.v440Perf=null;this.v440AudioState=null;this.v440Batch=null;this.v440Stats=null;this.v440BannerPoints=[];this.v464SmokeParticles=[];return old.stop.apply(this,args);
  };
 }
 `;

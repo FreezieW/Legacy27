@@ -68,7 +68,7 @@ const METHODS=String.raw`// Visual procedures have their own hash; never consume
    support:late?!!e.volume:goal?!!e.cheer:initial||!!u.events.during.support};
  };
  // Bounded LOD budgets for the existing immediate-mode WebGL / Canvas world renderer.
- proto.v440Budget=function(){const instanced=!!(!this.software&&this.r.gl&&instancer(this.r));if(!instanced)return {rows:2,cols:10,sideRows:2,sideCols:12,flags:3,smoke:4,fans:20,detail:0,instanced:false};if(this.opts?.quality==='low'||this.v440Perf?.reduced)return {rows:2,cols:24,sideRows:2,sideCols:28,flags:4,smoke:5,fans:28,detail:0,instanced:true};return this.opts?.quality==='high'?{rows:4,cols:44,sideRows:3,sideCols:44,flags:7,smoke:9,fans:76,detail:2,instanced:true}:{rows:3,cols:36,sideRows:3,sideCols:36,flags:5,smoke:7,fans:42,detail:1,instanced:true};};
+ proto.v440Budget=function(){const instanced=!!(!this.software&&this.r.gl&&instancer(this.r));if(!instanced)return {rows:2,cols:10,sideRows:2,sideCols:12,flags:3,smoke:4,fans:20,detail:0,instanced:false};if(this.opts?.quality==='low'||this.v440Perf?.reduced)return {rows:2,cols:32,sideRows:2,sideCols:34,flags:4,smoke:5,fans:28,detail:0,instanced:true};return this.opts?.quality==='high'?{rows:4,cols:64,sideRows:3,sideCols:64,flags:7,smoke:9,fans:76,detail:2,instanced:true}:{rows:3,cols:48,sideRows:3,sideCols:48,flags:5,smoke:7,fans:42,detail:1,instanced:true};};
  const draw=(g,mesh,x,y,z,sx,sy,sz,c,rot=0)=>{const a=[mesh,x,y,z,sx,sy,sz,c,rot];if(g.v440Batch)g.v440Batch.push(a);else g.r.draw(...a);g.v440Stats.draws++;};
  // ANGLE_instanced_arrays can reuse the renderer's three primitive meshes,
  // while its original program, bindings and shader stay unchanged.
@@ -129,7 +129,7 @@ const METHODS=String.raw`// Visual procedures have their own hash; never consume
   if((m.pyro||m.smoke)&&fade>.015){
    const list=g.v464SmokeParticles,max=g.software?80:160,life=3.0,amount=g.software?3:5;
    for(let j=0;j<amount&&list.length<max;j++){
-    const seed=i*31+j,offset=j*life/amount+hash(seed,14)*.18,elapsed=m.effectAge-offset;if(elapsed<0)continue;
+    const seed=i*31+j,offset=j===0?0:j*life/amount+hash(seed,14)*.18,elapsed=m.effectAge-offset;if(elapsed<0)continue;
     const a=elapsed%life,k=a/life,drift=(.45+hash(seed,21)*.45)*a;
     list.push({x:x-.45*drift,y:y+.24+a*1.35,z:z+drift+Math.sin(k*3+seed)*k*.55,size:.20+k*1.65,color:rgba(u.smokeColor,.19*(1-k)*fade)});
    }

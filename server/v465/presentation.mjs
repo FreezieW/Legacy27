@@ -28,7 +28,7 @@ function browser(){
  }
  const initials=n=>String(n||'LEG').split(/\s+/).map(w=>w[0]).join('').slice(0,3).toUpperCase();
  function render(overlay,c,tab='overview'){
-  if(tab==='overview')overlay.__v465HalfStatus=c.halfStatus||null;const {game,names,kind,mode,data}=c,end=kind==='end',s=data.score||game.score,perf=performers(game,data),best=perf.find(p=>p.p?.team===0);
+  if(overlay.__v465Context!==c){overlay.__v465Context=c;overlay.__v465HalfStatus=c.halfStatus||null;}const {game,names,kind,mode,data}=c,end=kind==='end',s=data.score||game.score,perf=performers(game,data),best=perf.find(p=>p.p?.team===0);
   const win=data.abandon?'ABGEBROCHEN':data.shootout?(data.shootout[0]>data.shootout[1]?'SIEG':'NIEDERLAGE'):s[0]===s[1]?'UNENTSCHIEDEN':s[0]>s[1]?'SIEG':'NIEDERLAGE';
   const mark=n=>'<span class="v465-mark">'+esc(initials(n))+'</span>';
   const header='<header><div class="v465-meta">'+esc(c.stadium||'LEGACY 27 STADION')+' · '+esc(mode||'MATCH')+' · '+(end?'SPIELENDE':'HALBZEIT')+'</div><div class="v465-team">'+mark(names[0])+esc(names[0])+'</div><div class="v465-score"><small>'+esc(c.time||'')+'</small>'+s[0]+' – '+s[1]+'</div><div class="v465-team">'+esc(names[1])+mark(names[1])+'</div></header>';

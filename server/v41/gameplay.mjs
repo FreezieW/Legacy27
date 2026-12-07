@@ -1,3 +1,4 @@
+import {patchV4664Graphics} from '../v4664/graphics.mjs';
 // V41 patch of the archived V39 engine, used by offline and online.
 import {patchV437Engine,patchV437UI} from '../v437/gameplay.mjs';
 import {patchV438Engine,patchV438UI} from '../v438/gameplay.mjs';
@@ -42,7 +43,8 @@ export function patchV41Engine(source,version='46.5.2'){
 export function gameplayV41Html(html,version='46.5.2'){
  const start=html.indexOf('/* LEGACY 27 — self-contained WebGL'),end=html.indexOf('</script>',start);
  if(start<0||end<=start)throw Error('Missing original V41 engine');
- html=html.slice(0,start)+patchV41Engine(html.slice(start,end),version)+html.slice(end);
+ const engine=patchV41Engine(html.slice(start,end),version);
+ html=html.slice(0,start)+(version==='46.6.2'?patchV4664Graphics(engine):engine)+html.slice(end);
  const replace=(a,b)=>{if(html.split(a).length!==2)throw Error('V41 UI anchor mismatch: '+a.slice(0,100));html=html.replace(a,b);};
  replace('.act-shoot[data-action="shoot"]::before,.act-shoot[data-action="shoot"]::after{','.act-pass[data-action="pass"]::after,.act-through[data-action="through"]::after,.act-shoot[data-action="shoot"]::before,.act-shoot[data-action="shoot"]::after{');
  replace('.act-shoot[data-action="shoot"]::after{top:-13px;','.act-pass[data-action="pass"]::after,.act-through[data-action="through"]::after,.act-shoot[data-action="shoot"]::after{top:-13px;');

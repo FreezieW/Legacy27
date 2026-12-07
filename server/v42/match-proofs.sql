@@ -28,3 +28,6 @@ ALTER TABLE legacy_v42_match_proofs ADD COLUMN IF NOT EXISTS verified_result jso
 -- Keep rejected evidence for future investigation without awarding a claimed score.
 ALTER TABLE legacy_v42_match_proofs DROP CONSTRAINT IF EXISTS legacy_v42_match_proofs_status_check;
 ALTER TABLE legacy_v42_match_proofs ADD CONSTRAINT legacy_v42_match_proofs_status_check CHECK(status IN ('active','finished','abandoned','review'));
+
+ALTER TABLE legacy_v42_match_proofs ADD COLUMN IF NOT EXISTS engine_version text;
+ALTER TABLE legacy_v42_match_proofs ADD COLUMN IF NOT EXISTS recovery_attempted_at timestamptz;

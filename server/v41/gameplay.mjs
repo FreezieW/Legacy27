@@ -3,6 +3,7 @@ import {patchV437Engine,patchV437UI} from '../v437/gameplay.mjs';
 import {patchV438Engine,patchV438UI} from '../v438/gameplay.mjs';
 import {patchV439Engine,patchV439UI} from '../v439/gameplay.mjs';
 import {patchV440Engine,patchV440UI} from '../v440/gameplay.mjs';
+import {patchV464Engine} from '../v464/gameplay.mjs';
 export function patchV41Engine(source){
  const replace=(a,b,count=1)=>{if(source.split(a).length!==count+1)throw Error('V41 engine anchor mismatch: '+a.slice(0,100));source=source.split(a).join(b);};
  replace('const skillBurst=(p.skillCooldown||0)>0?1.055:1;','p.v41Sprint=isSprinting&&length>.45;const skillBurst=(p.skillCooldown||0)>0?1.055:1;');
@@ -29,7 +30,7 @@ export function patchV41Engine(source){
  replace('b.owner=null;b.vx=b.vz=b.vy=0;\n  this.cameraX=','b.owner=null;b.vx=b.vz=b.vy=0;b.v41Rotation=lerp(a.ball.v41Rotation||0,c.ball.v41Rotation||0,f);\n  this.cameraX=');
  replace("||(this.ball.owner!==null&&this.players[this.ball.owner].team===0),stamina:","||(this.ball.owner!==null&&this.players[this.ball.owner].team===0)||this.v41AttackingHUD(),stamina:");
  replace('window.LegacyMatch=MatchGame;',V41_METHODS+'\nwindow.LegacyMatch=MatchGame;');
- return patchV440Engine(patchV439Engine(patchV438Engine(patchV437Engine(source))));
+ return patchV464Engine(patchV440Engine(patchV439Engine(patchV438Engine(patchV437Engine(source)))));
 }
 export function gameplayV41Html(html){
  const start=html.indexOf('/* LEGACY 27 — self-contained WebGL'),end=html.indexOf('</script>',start);

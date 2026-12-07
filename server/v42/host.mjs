@@ -8,6 +8,7 @@ import {matchReward} from './economy-config.mjs';
 import {seasonAction,seasonView,recordSeasonMatch} from '../v46/store.mjs';
 import {pickView,redeemPick} from '../v462/picks.mjs';
 import {friendlyEligible,noReward} from './friendly-rewards.mjs';
+export const MATCH_ENGINE_VERSION='46.5.1';
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const fail=m=>{throw Error(m);};
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -76,9 +77,9 @@ export class MarketHost extends MarketStore{
    const pending=(await c.query("SELECT id FROM legacy_v42_match_proofs WHERE user_id=$1 AND status='active' AND submitted_trace IS NOT NULL FOR UPDATE",[user])).rows[0];
    if(pending)fail('Match reward processing; retry saved trace');
    await c.query("UPDATE legacy_v42_match_proofs SET status='abandoned' WHERE user_id=$1 AND status='active' AND submitted_trace IS NULL",[user]);
-   const row=(await c.query('INSERT INTO legacy_v42_match_proofs(id,user_id,mode,seed,options,bench,battle,squad) VALUES($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb) RETURNING started_at',[id,user,mode,seed,JSON.stringify(opts),JSON.stringify(bench),JSON.stringify(r.battle),JSON.stringify(s.squad)])).rows[0];
+   const row=(await c.query('INSERT INTO legacy_v42_match_proofs(id,user_id,mode,seed,options,bench,battle,squad,engine_version) VALUES($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb,$9) RETURNING started_at',[id,user,mode,seed,JSON.stringify(opts),JSON.stringify(bench),JSON.stringify(r.battle),JSON.stringify(s.squad),MATCH_ENGINE_VERSION])).rows[0];
    if(!same(s,r.state)){clubs.set(user,r.state);await this.persist(c,clubs);}
-   return {id,seed,options:opts,battle:r.battle,startedAt:row.started_at.toISOString()};
+   return {id,seed,options:opts,battle:r.battle,engineVersion:MATCH_ENGINE_VERSION,startedAt:row.started_at.toISOString()};
   });
  }
  async replay(ticket,trace,elapsed){
@@ -86,8 +87,8 @@ export class MarketHost extends MarketStore{
   this.verifying=true;
   let worker,timer;
   try{return await new Promise((resolve,reject)=>{
-   worker=new Worker(this.workerUrl,{workerData:{options:ticket.options,seed:Number(ticket.seed),trace,bench:ticket.bench,elapsed},resourceLimits:{maxOldGenerationSizeMb:128}});
-   timer=setTimeout(()=>reject(Error('Match verification timed out; retry saved trace')),60000);
+   worker=new Worker(this.workerUrl,{workerData:{options:ticket.options,seed:Number(ticket.seed),trace,bench:ticket.bench,elapsed,version:ticket.engine_version,startedAt:new Date(ticket.started_at).getTime()},resourceLimits:{maxOldGenerationSizeMb:128}});
+   timer=setTimeout(()=>reject(Error('Match verification timed out; retry saved trace')),120000);
    worker.once('message',m=>m.ok?resolve(m.value):reject(Error(m.error||'Match verification failed')));
    worker.once('error',()=>reject(Error('Match verifier failed; retry saved trace')));
    worker.once('exit',code=>{if(code!==0)reject(Error('Match verifier exited; retry saved trace'));});
@@ -105,7 +106,7 @@ export class MarketHost extends MarketStore{
   return {status:row.status==='active'&&row.submitted_at?'processing':row.status==='active'&&!row.open?'expired':row.status,error:row.verification_error||null};
  }
  async matchFinish(user,id,trace){
-  if(!uuid.test(id||'')||!trace||!Array.isArray(trace.events)||trace.events.length>MAX_EVENTS||!Number.isInteger(trace.ticks)||trace.ticks>MAX_TICKS||trace.ticks<1)fail('Invalid match trace');
+  if(!uuid.test(id||''))fail('Unknown match proof');
   const ticket=await this.tx(async c=>{
    await this.lock(c);
    const row=(await c.query("SELECT *,extract(epoch FROM clock_timestamp()-started_at)*1000 AS elapsed,expires_at>clock_timestamp() AS open FROM legacy_v42_match_proofs WHERE id=$1 AND user_id=$2 FOR UPDATE",[id,user])).rows[0];
@@ -113,6 +114,7 @@ export class MarketHost extends MarketStore{
    if(row.status==='review')fail('Match proof could not be verified');
    if(row.status!=='active'||(!row.open&&!row.submitted_trace))fail('Match proof expired or abandoned');
    if(!row.submitted_trace){
+    if(!trace||!Array.isArray(trace.events)||trace.events.length>MAX_EVENTS||!Number.isInteger(trace.ticks)||trace.ticks>MAX_TICKS||trace.ticks<1)fail('Invalid match trace');
     if(trace.ticks*1000/60>Number(row.elapsed)+2000)fail('Invalid match trace length or elapsed time');
     const saved=(await c.query("UPDATE legacy_v42_match_proofs SET submitted_trace=$2::jsonb,submitted_at=clock_timestamp(),verification_error=NULL WHERE id=$1 RETURNING submitted_at",[id,JSON.stringify(trace)])).rows[0];
     row.submitted_trace=trace;row.submitted_at=saved.submitted_at;
@@ -168,8 +170,8 @@ export class MarketHost extends MarketStore{
   if(this.closed||this.proofRecoveryBusy||this.verifying)return;
   this.proofRecoveryBusy=true;
   try{
-   const ticket=(await this.pool.query("SELECT * FROM legacy_v42_match_proofs WHERE status='active' AND submitted_trace IS NOT NULL ORDER BY submitted_at LIMIT 1")).rows[0];
-   if(ticket)try{await this.completeSubmitted(ticket);this.log('v4652_proof_recovered');}catch(e){this.log('v4652_recovery_retry',{kind:e.name==='Error'?'Error':'other'});}
+   const ticket=(await this.pool.query("SELECT * FROM legacy_v42_match_proofs WHERE status='active' AND submitted_trace IS NOT NULL ORDER BY recovery_attempted_at NULLS FIRST,submitted_at LIMIT 1")).rows[0];
+   if(ticket)try{await this.pool.query('UPDATE legacy_v42_match_proofs SET recovery_attempted_at=clock_timestamp() WHERE id=$1',[ticket.id]);await this.completeSubmitted(ticket);this.log('v4652_proof_recovered');}catch(e){this.log('v4652_recovery_retry',{kind:e.name==='Error'?'Error':'other'});}
   }catch(e){this.log('v4652_recovery_unavailable',{code:e.code||'unknown'});}finally{this.proofRecoveryBusy=false;}
  }
  async startProofRecovery(){

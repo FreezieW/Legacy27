@@ -60,5 +60,6 @@ export function patchV465Engine(source){
  // Collective pressing: faster decision response, not an artificial speed boost.
  replace("(chase?1.13:.86);","(chase?(defending&&p.stamina>.30?1.32:1.13):.86);");
  replace("p.vz=lerp(p.vz,d>.22?dz/d*targetSpeed*move:0,Math.min(1,dt*aiResponse));","p.vz=lerp(p.vz,d>.22?dz/d*targetSpeed*move:0,Math.min(1,dt*aiResponse));if(!isKeeper){const pressing=chase&&own!==-1&&own!==p.team;const phy=statUnit(p,'PHY');p.stamina=clamp(p.stamina+(pressing?-(.018-.009*phy):.003+.004*phy)*dt,.22,1);}");
+ replace('window.LegacyMatch=MatchGame;',`for(const k of ['startKickoff','beginRestart']){const old=MatchGame.prototype[k];MatchGame.prototype[k]=function(...args){for(const p of this.players||[]){p.v465JumpY=0;p.v465JumpElapsed=null;}return old.apply(this,args);};}\nwindow.LegacyMatch=MatchGame;`);
  return source;
 }

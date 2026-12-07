@@ -8,11 +8,11 @@ async function readJson(req,limit=16384){
 export function createMarketRouter({store,authenticate,publicOrigin,log=()=>{}}){
  if(!store||typeof authenticate!=='function'||!['string','function'].includes(typeof publicOrigin))throw Error('Missing market host');
  const budgets=new Map();
- function rate(user,write){
-  const key=user+(write?':w':':r'),now=Date.now();
+ function rate(user,write,checkpoint=false){
+  const key=user+(checkpoint?':checkpoint':write?':w':':r'),now=Date.now();
   if(budgets.size>2000)for(const [k,v] of budgets)if(v.until<=now)budgets.delete(k);
   let b=budgets.get(key);if(!b||b.until<=now){if(budgets.size>=4000)return false;b={until:now+60000,count:0};budgets.set(key,b);}
-  return ++b.count<=(write?30:90);
+  return ++b.count<=(checkpoint?20:write?30:90);
  }
  const send=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));return true;};
  return async function route(req,res){
@@ -22,7 +22,7 @@ export function createMarketRouter({store,authenticate,publicOrigin,log=()=>{}})
    if(!write&&req.method!=='GET')return send(res,405,{error:'Method not allowed'});
    if(write&&(req.headers.origin!==(typeof publicOrigin==='function'?publicOrigin(req):publicOrigin)||req.headers['sec-fetch-site']==='cross-site'||!String(req.headers['content-type']||'').startsWith('application/json')))return send(res,403,{error:'Forbidden origin'});
    const user=await authenticate(req);if(!idPattern.test(user||''))return send(res,401,{error:'Login required'});
-   if(!rate(user,write))return send(res,429,{error:'Too many requests'});
+   if(!rate(user,write,action==='match-checkpoint'))return send(res,429,{error:'Too many requests'});
    let result;
    if(!write){
     const params=Object.fromEntries(url.searchParams),page=Number(params.page||0),sort=params.sort||'price';

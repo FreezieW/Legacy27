@@ -194,7 +194,7 @@ export class MarketHost extends MarketStore{
    await persistEconomyDelta(c,user,before,r.state,locked);
    const rev=Number((await c.query('UPDATE legacy_clubs SET state=$2::jsonb,revision=revision+1,updated_at=clock_timestamp() WHERE user_id=$1 RETURNING revision',[user,JSON.stringify(r.state)])).rows[0].revision);
    const [a,b]=proof.result.score,season=await recordSeasonMatch(c,user,{id,mode:row.mode,regular:true,result:a>b?'win':a===b?'draw':'loss',goals:a,against:b,stats:proof.seasonStats?.[0],startedAt:new Date(row.started_at).getTime()},this.seasonClock());
-   const receipt={score:proof.result.score,reward,coinsAward:r.coinsAward,xpAward:r.xpAward,matchAward:r.matchAward,season,clubPatch:clubPatch(before,r.state,rev,locked),verifiedStats:proof.result};
+   const receipt=JSON.parse(JSON.stringify({score:proof.result.score,reward,coinsAward:r.coinsAward,xpAward:r.xpAward,matchAward:r.matchAward,season,clubPatch:clubPatch(before,r.state,rev,locked),verifiedStats:proof.result}));
    await c.query("UPDATE legacy_v42_match_proofs SET status='finished',receipt=$2::jsonb,submitted_trace=NULL,verified_result=NULL,verification_error=NULL WHERE id=$1",[id,JSON.stringify(receipt)]);return receipt;
   });
   this.log('v4661_settlement',{mode:ticket.mode,replayMs:Math.round(replayMs),transactionMs:Math.round(performance.now()-settleStart),totalMs:Math.round(performance.now()-totalStart),queries});return receipt;

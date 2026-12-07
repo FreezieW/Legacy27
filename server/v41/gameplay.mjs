@@ -5,9 +5,10 @@ import {patchV439Engine,patchV439UI} from '../v439/gameplay.mjs';
 import {patchV440Engine,patchV440UI} from '../v440/gameplay.mjs';
 import {patchV464Engine} from '../v464/gameplay.mjs';
 import {patchV465Engine} from '../v465/gameplay.mjs';
+import {patchV4652Engine} from '../v4652/gameplay.mjs';
 import {patchV465Stats} from '../v465/stats.mjs';
 import {patchV465UI} from '../v465/presentation.mjs';
-export function patchV41Engine(source){
+export function patchV41Engine(source,version='46.5.2'){
  const replace=(a,b,count=1)=>{if(source.split(a).length!==count+1)throw Error('V41 engine anchor mismatch: '+a.slice(0,100));source=source.split(a).join(b);};
  replace('const skillBurst=(p.skillCooldown||0)>0?1.055:1;','p.v41Sprint=isSprinting&&length>.45;const skillBurst=(p.skillCooldown||0)>0?1.055:1;');
  replace('const backLine=clamp(ballAx-29,-42,-29);','const carrier=b.owner==null?null:this.players[b.owner],counter=carrier&&carrier.team!==p.team&&carrier.vx*side<-5;const backLine=clamp(ballAx-(counter?31:22),-42,-8);');
@@ -33,12 +34,13 @@ export function patchV41Engine(source){
  replace('b.owner=null;b.vx=b.vz=b.vy=0;\n  this.cameraX=','b.owner=null;b.vx=b.vz=b.vy=0;b.v41Rotation=lerp(a.ball.v41Rotation||0,c.ball.v41Rotation||0,f);\n  this.cameraX=');
  replace("||(this.ball.owner!==null&&this.players[this.ball.owner].team===0),stamina:","||(this.ball.owner!==null&&this.players[this.ball.owner].team===0)||this.v41AttackingHUD(),stamina:");
  replace('window.LegacyMatch=MatchGame;',V41_METHODS+'\nwindow.LegacyMatch=MatchGame;');
- return patchV465Stats(patchV465Engine(patchV464Engine(patchV440Engine(patchV439Engine(patchV438Engine(patchV437Engine(source)))))));
+ const base=patchV465Stats(patchV465Engine(patchV464Engine(patchV440Engine(patchV439Engine(patchV438Engine(patchV437Engine(source)))))));
+ return version==='46.5.2'?patchV4652Engine(base):base;
 }
-export function gameplayV41Html(html){
+export function gameplayV41Html(html,version='46.5.2'){
  const start=html.indexOf('/* LEGACY 27 — self-contained WebGL'),end=html.indexOf('</script>',start);
  if(start<0||end<=start)throw Error('Missing original V41 engine');
- html=html.slice(0,start)+patchV41Engine(html.slice(start,end))+html.slice(end);
+ html=html.slice(0,start)+patchV41Engine(html.slice(start,end),version)+html.slice(end);
  const replace=(a,b)=>{if(html.split(a).length!==2)throw Error('V41 UI anchor mismatch: '+a.slice(0,100));html=html.replace(a,b);};
  replace('.act-shoot[data-action="shoot"]::before,.act-shoot[data-action="shoot"]::after{','.act-pass[data-action="pass"]::after,.act-through[data-action="through"]::after,.act-shoot[data-action="shoot"]::before,.act-shoot[data-action="shoot"]::after{');
  replace('.act-shoot[data-action="shoot"]::after{top:-13px;','.act-pass[data-action="pass"]::after,.act-through[data-action="through"]::after,.act-shoot[data-action="shoot"]::after{top:-13px;');

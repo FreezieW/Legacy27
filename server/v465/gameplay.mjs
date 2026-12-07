@@ -1,13 +1,13 @@
 // V46.5 candidate: shared, anchor-checked gameplay changes; no economy or physics edits.
 export function patchV465Engine(source){
  const replace=(a,b,count=1)=>{if(source.split(a).length!==count+1)throw Error('V46.5 anchor mismatch: '+a.slice(0,100));source=source.split(a).join(b);};
- // Preserve the established 80 PAC pace, increase the gradient around it, cap the fastest.
+ // V46.5.1: halve the previous increase around 80 PAC; preserve original floor and stamina.
  replace('const pace=3.70+4.65*Math.pow(t,1.42); // PAC 70 ≈5.2; PAC 90 ≈7.2',
- 'const pace=Math.min(8.95,Math.max(3.70,(3.70+4.65*Math.pow(t,1.42))*(1+.30*(t-35/54))));');
+ 'const pace=Math.min(8.65,Math.max(3.70,(3.70+4.65*Math.pow(t,1.42))*(1+.15*(t-35/54))));');
  replace("2.5+5.8*statUnit(p,'DRI')+2.2*statUnit(p,'PAC')",
- "2.5+5.8*statUnit(p,'DRI')+4.0*statUnit(p,'PAC')-1.8*35/54");
+ "2.5+5.8*statUnit(p,'DRI')+3.1*statUnit(p,'PAC')-.9*35/54");
  replace("2.0+4.2*statUnit(p,'DRI')+1.7*statUnit(p,'PAC')",
- "2.0+4.2*statUnit(p,'DRI')+3.1*statUnit(p,'PAC')-1.4*35/54");
+ "2.0+4.2*statUnit(p,'DRI')+2.4*statUnit(p,'PAC')-.7*35/54");
  // Same gate for manual input, AI, and the canonical server action. No queued slide.
  replace('  // Prefer the ball carrier, then the loose ball, using analogue direction when given.',
  "  if(!Number.isFinite(b.x)||!Number.isFinite(b.z)||dist(p,b)>2.85||b.y>.95||(b.owner!==null&&this.players[b.owner]?.team===p.team))return false;\n  // Prefer the ball carrier, then the loose ball, using analogue direction when given.");
@@ -61,5 +61,15 @@ export function patchV465Engine(source){
  replace("(chase?1.13:.86);","(chase?(defending&&p.stamina>.30?1.32:1.13):.86);");
  replace("p.vz=lerp(p.vz,d>.22?dz/d*targetSpeed*move:0,Math.min(1,dt*aiResponse));","p.vz=lerp(p.vz,d>.22?dz/d*targetSpeed*move:0,Math.min(1,dt*aiResponse));if(!isKeeper){const pressing=chase&&own!==-1&&own!==p.team;const phy=statUnit(p,'PHY');p.stamina=clamp(p.stamina+(pressing?-(.018-.009*phy):.003+.004*phy)*dt,.22,1);}");
  replace('window.LegacyMatch=MatchGame;',`for(const k of ['startKickoff','beginRestart']){const old=MatchGame.prototype[k];MatchGame.prototype[k]=function(...args){for(const p of this.players||[]){p.v465JumpY=0;p.v465JumpElapsed=null;}return old.apply(this,args);};}\nwindow.LegacyMatch=MatchGame;`);
+ // V46.5.1: share the unchanged position/heading/animation integration with the visual predictor.
+ replace("p.x=clamp(p.x+p.vx*dt,-FIELD_X+1.4,FIELD_X-1.4);p.z=clamp(p.z+p.vz*dt,-FIELD_Z+1.6,FIELD_Z-1.6);let speed=Math.hypot(p.vx,p.vz);if(speed>.4){let heading=Math.atan2(p.vx,p.vz),delta=Math.atan2(Math.sin(heading-p.face),Math.cos(heading-p.face));const turnRate=2.8+3.0*statUnit(p,'DRI');p.face+=clamp(delta,-turnRate*dt,turnRate*dt);}p.anim+=speed*dt*3.2;",'this.v4651IntegratePlayer(p,dt);');
+ replace('window.LegacyMatch=MatchGame;',String.raw`
+ MatchGame.prototype.v4651IntegratePlayer=function(p,dt){p.x=clamp(p.x+p.vx*dt,-FIELD_X+1.4,FIELD_X-1.4);p.z=clamp(p.z+p.vz*dt,-FIELD_Z+1.6,FIELD_Z-1.6);let speed=Math.hypot(p.vx,p.vz);if(speed>.4){let heading=Math.atan2(p.vx,p.vz),delta=Math.atan2(Math.sin(heading-p.face),Math.cos(heading-p.face));const turnRate=2.8+3.0*statUnit(p,'DRI');p.face+=clamp(delta,-turnRate*dt,turnRate*dt);}p.anim+=speed*dt*3.2;};
+ MatchGame.prototype.v4651PredictPlayer=function(player,input,seconds,chem){
+  const p={...player};if(!p.info||p.slide||p.standTackle||p.stumbleTimer>0||p.skill||p.v41Pose||p.diveTimer>0)return p;
+  const proto=MatchGame.prototype,shadow={players:[p],active:0,stick:input.stick,keys:input.keys,sprint:input.sprint,teamChem:Number.isFinite(chem)?chem:this.teamChem};
+  let left=clamp(seconds,0,.12);while(left>1e-7){const dt=Math.min(1/60,left);proto.updateUser.call(shadow,dt);proto.v4651IntegratePlayer.call(shadow,p,dt);left-=dt;}return p;
+ };
+ window.LegacyMatch=MatchGame;`);
  return source;
 }

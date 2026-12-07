@@ -21,7 +21,7 @@ function spatial(obj,side){
 }
 function project(s,side){
  const players=Array.from({length:22},(_,i)=>spatial(s.players[swapIndex(i,side)],side));
- return {...s,players,ball:spatial(s.ball,side),score:swapPair(s.score,side),active:swapIndex(s.active[side],side),
+ return {...s,players,ball:spatial(s.ball,side),score:swapPair(s.score,side),active:swapIndex(s.active[side],side),halfStatus:s.halfStatus?{...s.halfStatus,ready:swapPair(s.halfStatus.ready,side)}:null,
   stadium:s.stadium?{intro:s.stadium.intro,reaction:spatial(s.stadium.reaction,side)}:null,drama:s.drama?spatial(s.drama,side):null,offside:s.offside?{...spatial(s.offside,side),lineX:side?-s.offside.lineX:s.offside.lineX,attackerX:side?-s.offside.attackerX:s.offside.attackerX,centerZ:side?-s.offside.centerZ:s.offside.centerZ}:null,
   restart:spatial(s.restart,side),goalFlow:spatial(s.goalFlow,side),lastGoalScorer:swapIndex(s.lastGoalScorer,side),lastGoalTeam:swapTeam(s.lastGoalTeam,side),
   cameraX:side?-s.cameraX:s.cameraX,cameraZ:side?-s.cameraZ:s.cameraZ,
@@ -50,6 +50,7 @@ function createReplica(game,room,send,ui){
  function panel(kind,data={}){
   const half=kind==='half',end=kind==='end',title=end?(data.abandon?'MATCH ABGEBROCHEN':'ABPFIFF'):half?'HALBZEIT':'MATCHMENÜ';
   const score=data.score||game.score;
+  if((half||end)&&global.LegacyV465UI){const rr=data.rewards?.[side],sr=data.season?.[side];const rewards=end&&(rr||sr)?{'Match-Coins':rr?.total,'Grundbelohnung':rr?.base,'Torbonus':rr?.goalBonus,'Season-XP':sr?.xp,'Objectives':sr?.completed?.length?sr.completed.join(' · '):undefined}:null;const current={...data,score,shots:game.shots,passes:game.passes,successfulPasses:game.successfulPasses,possession:game.possession,fouls:game.fouls,saves:game.saves,v465MatchStats:game.v465MatchStats,playerMetrics:game.playerMetrics,highlights:game.highlights||[]};global.LegacyV465UI.render(overlay,{game,names:[own,opponent],kind:end?'end':'halftime',mode,time:game.v439TimeLabel?.()||$('match-time').textContent,formation:game.opts.formation,data:current,rewards,online:true,halfStatus:previous?.halfStatus,action:a=>{if(a==='continue'){if(end)ui.returnMenu();else game.continueHalf();}else if(a==='quit')api.quit();}});overlay.classList.remove('hidden');root.classList.add('match-menu-open');return;}
   overlay.replaceChildren();
   const el=document.createElement('div');el.className='overlay-panel match-hub';
   const header=document.createElement('header');header.className='mh-scoreboard';
@@ -67,7 +68,7 @@ function createReplica(game,room,send,ui){
  function hidePanel(){overlay.classList.add('hidden');root.classList.remove('match-menu-open');}
  function updatePaused(){game.paused=finished||disconnected||localPause||intro||!!previous?.paused||!!previous?.waiting;}
  function pushInput(force=false){
-  if(disposed||finished||disconnected)return;
+  if(disposed||finished||disconnected||previous?.onHalf)return;
   const now=performance.now(),packet=controls(game,side),encoded=JSON.stringify(packet);
   if(!force&&now-lastMove<35)return;
   if(!force&&encoded===lastPayload&&now-lastKeep<250)return;
@@ -92,6 +93,8 @@ function createReplica(game,room,send,ui){
    game.active=v.active;game.restart=v.restart;game.v438Replay=v.offside;game.goalFlow=v.goalFlow;game.celebrationTimer=v.celebrationTimer;game.lastGoalScorer=v.lastGoalScorer;game.lastGoalTeam=v.lastGoalTeam;game.goalStyle=v.goalStyle;game.replayData=v.replay;game.setpieceFlightCam=v.setpieceFlightCam;game.goalNetTarget=v.goalNetTarget;game.finesseTrail=v.finesseTrail;
    if(Number.isFinite(v.cameraX))game.cameraX=v.cameraX;if(Number.isFinite(v.cameraZ))game.cameraZ=v.cameraZ;
    if(v.stats)for(const [k,value] of Object.entries(v.stats))game[k]=side&&Array.isArray(value)&&value.length===2?swapPair(value,side):value;
+   if(v.matchFacts)game.v465MatchStats=Object.fromEntries(Object.entries(v.matchFacts).map(([k,a])=>[k,swapPair(a,side)]));
+   if(v.matchPlayerMetrics)game.playerMetrics=Array.from({length:22},(_,i)=>v.matchPlayerMetrics[swapIndex(i,side)]);
    // Snapshot transitions recover UI on reconnect without replaying duplicate events.
    const oldPhase=old?.goalFlow?.phase,newPhase=v.goalFlow?.phase;
    if(oldPhase&&!newPhase){ui.endGoalCelebration();ui.endGoalReplay();}
@@ -103,6 +106,7 @@ function createReplica(game,room,send,ui){
    if(first||!!v.offside!==!!old?.offside||restartKey(v.restart)!==restartKey(old?.restart)){game.callbacks.onRestart?.(v.offside?null:v.restart?.indirect?'indirect':v.restart?.type??null,v.restart?.team??0);}
    if(v.restart&&!v.restart.indirect&&!v.offside&&['freekick','penalty'].includes(v.restart.type))game.callbacks.onSetpieceAim?.(v.restart.aimZ||0);
    if(v.onHalf&&!old?.onHalf)game.callbacks.onHalf?.(v.score);
+   if(v.onHalf)global.LegacyV465UI?.updateReady(overlay,v.halfStatus);
    if(old?.onHalf&&!v.onHalf&&!localPause)hidePanel();
    for(const event of s.events||[]){
     if(!Number.isInteger(event.id)||event.id<=lastEvent)continue;lastEvent=event.id;if(first)continue;
@@ -115,7 +119,7 @@ function createReplica(game,room,send,ui){
    if(v.shootout)$('match-score').textContent=v.score.join(' - ')+' ('+v.shootout.score.join(':')+')';
    status.textContent=disconnected?'VERBINDUNG GETRENNT · WIEDERVERBINDUNG':v.waiting?'ONLINE · WARTE AUF GEGNER':v.shootout?'ONLINE · ELFMETERSCHIESSEN':v.phase?.startsWith('extra')?'ONLINE · VERLÄNGERUNG':'ONLINE · '+opponent;
   },
-  finish(result){if(finished||disposed)return;finished=true;ui.reset();ui.endGoalCelebration();ui.endGoalReplay();ui.stopLineupIntro(false);game.ended=true;game.paused=true;game.stop();const data={...result,score:result.score?swapPair(result.score,side):game.score,shootout:result.shootout?swapPair(result.shootout,side):null};game.score=data.score;game.updateHUD();panel('end',data);},
+  finish(result){if(finished||disposed)return;finished=true;ui.reset();ui.endGoalCelebration();ui.endGoalReplay();ui.stopLineupIntro(false);game.ended=true;game.paused=true;game.stop();const data={...result,score:result.score?swapPair(result.score,side):game.score,shootout:result.shootout?swapPair(result.shootout,side):null};game.score=data.score;if(result.presentation){const p=result.presentation;for(const [k,v] of Object.entries(p.base||{}))game[k]=swapPair(v,side);if(p.facts)game.v465MatchStats=Object.fromEntries(Object.entries(p.facts).map(([k,v])=>[k,swapPair(v,side)]));if(p.metrics)game.playerMetrics=Array.from({length:22},(_,i)=>p.metrics[swapIndex(i,side)]);}game.updateHUD();panel('end',data);},
   dispose(){if(disposed)return;disposed=true;ui.reset();status.remove();homeLabel.textContent=initial.home;awayLabel.textContent=initial.away;homeLabel.title=initial.homeTitle;awayLabel.title=initial.awayTitle;$('match-home-v37').textContent=initial.button;hidePanel();}
  };
  game.__legacyOnline=api;
@@ -124,7 +128,7 @@ function createReplica(game,room,send,ui){
  game.action=(act,power=.5,swipe='')=>{if(game.paused||game.v438Replay||game.v440Intro||game.goalFlow?.phase==='limbs'||finished||disconnected)return;if(act==='second')game.secondDefender=true;if(act==='sprint')game.sprint=true;pushInput(true);send({type:'action',action:act,power,swipe});};
  game.pause=toggle=>api.pause(toggle);
  game.skipGoalReplay=()=>{if(game.goalFlow?.phase==='replay')send({type:'skipReplay'});};
- game.continueHalf=()=>{};
+ game.continueHalf=()=>{if(previous?.onHalf&&!previous.halfStatus?.ready?.[0]&&!finished&&!disconnected)send({type:'half-ready'});};
  return api;
 }
 global.LegacyParity={project,controls,createReplica};

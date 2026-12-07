@@ -131,7 +131,7 @@ window.LegacyV42={
   adoptProof();if(proofTask)await proofTask;
   if(proof&&!await finishProof())throw Error('Matchbelohnung wird noch automatisch geprüft. Bitte versuche den Matchstart erneut.');
   const state=await read('match-status');if(state.status==='processing')throw Error('Matchbelohnung wird serverseitig verarbeitet. Bitte erneut versuchen.');
-  return post('match-start',{mode,club:club??null});
+  return post('match-start',{mode,club:club??null,engineVersion:'46.5.2'});
  },
  attachTrace:(game,ticket)=>{game.__legacyV42Trace=attachTraceRecorder(game);},
  finishMatch:async(game,ticket,result)=>{

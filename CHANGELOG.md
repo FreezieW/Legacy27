@@ -1,4 +1,4 @@
-> **V46.5.2 – Match Reward Hotfix (Teil 1), CANDIDATE:** durable owner-scoped match proof recovery, atomic receipt, automatic retry, historical replay compatibility and stale client lock recovery. Gameplay balancing is separate. See [V46.5.2](docs/V46.5.2.md).
+> **V46.5.2 – Match Reward Hotfix (Teil 1), LIVE 07.12.2026 13:00:06 CET:** Full CI 47813219280 passed; Render dep-dcb9tbe7bikc73d09rmg confirmed live on 138cee54c8ff26e627e19bb224562948e35165e6. Gameplay candidate remains separate. See [V46.5.2](docs/V46.5.2.md) for audit, test limitations and recovery details.
 
 > **V46.5.1 – Pace Balance & Online Smoothness (07.12.2026), LIVE 11:52:36 CET:** Full CI 47802319066 passed; Render deployment dep-dcb8tnh7lnhs73e0p9v0 confirmed live on ad9526920b715f20e07a4dfd0c2cb58223bfb8b5. See docs/V46.5.1.md for measured comparisons and limitations.
 

@@ -8,7 +8,7 @@ import {matchReward} from './economy-config.mjs';
 import {seasonAction,seasonView,recordSeasonMatch} from '../v46/store.mjs';
 import {pickView,redeemPick} from '../v462/picks.mjs';
 import {friendlyEligible,noReward} from './friendly-rewards.mjs';
-export const MATCH_ENGINE_VERSION='46.5.1';
+export const MATCH_ENGINE_VERSION='46.5.2';
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const fail=m=>{throw Error(m);};
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);

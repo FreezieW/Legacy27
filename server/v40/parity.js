@@ -9,7 +9,7 @@ const swapPair=(a,side)=>side?[a[1],a[0]]:[...a];
 function spatial(obj,side){
  if(!obj)return obj;
  const o={...obj};if(!side)return o;
- for(const k of ['x','z','vx','vz','dx','dz','aimZ','skillOffsetX','skillOffsetZ','diveDirection'])if(Number.isFinite(o[k]))o[k]=-o[k];
+ for(const k of ['x','z','vx','vz','dx','dz','aimZ','keeperChoice','skillOffsetX','skillOffsetZ','diveDirection'])if(Number.isFinite(o[k]))o[k]=-o[k];
  if(Number.isFinite(o.face))o.face+=Math.PI;
  for(const k of ['index','owner','from','scorer','target'])if(Number.isInteger(o[k]))o[k]=swapIndex(o[k],side);
  if(Number.isInteger(o.team))o.team=swapTeam(o.team,side);
@@ -191,7 +191,7 @@ function createReplica(game,room,send,ui){
    if(newPhase==='replay')game.callbacks.onReplayProgress?.(clamp(v.goalFlow.elapsed/(v.replay?.duration||1),0,1));
    const restartKey=r=>r?r.type+':'+r.team+':'+r.index:'';
    if(first||!!v.offside!==!!old?.offside||restartKey(v.restart)!==restartKey(old?.restart)){game.callbacks.onRestart?.(v.offside?null:v.restart?.indirect?'indirect':v.restart?.type??null,v.restart?.team??0);}
-   if(v.restart&&!v.restart.indirect&&!v.offside&&['freekick','penalty'].includes(v.restart.type))game.callbacks.onSetpieceAim?.(v.restart.aimZ||0);
+   if(v.restart&&!v.restart.indirect&&!v.offside&&['freekick','penalty'].includes(v.restart.type))game.callbacks.onSetpieceAim?.(v.restart.team===0?v.restart.aimZ||0:v.restart.keeperChoice||0,v.restart.team===0?v.restart.aimY||0:0);
    if(v.onHalf&&!old?.onHalf)game.callbacks.onHalf?.(v.score);
    if(v.onHalf)global.LegacyV465UI?.updateReady(overlay,v.halfStatus);
    if(old?.onHalf&&!v.onHalf&&!localPause)hidePanel();

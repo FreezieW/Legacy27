@@ -6,6 +6,7 @@ import {rosterFromState} from './roster.mjs';
 import * as R from './competitive.mjs';
 import {makeSelection,choose,selectionPacket} from '../v436/rules.mjs';
 // Round only transport floats, never the canonical simulation, rules or result.
+export function snapshotFor(s,side){const r=s.restart;if(!r||r.indirect||!['penalty','freekick'].includes(r.type))return s;const restart={...r};if(side!==r.team){delete restart.aimZ;delete restart.aimY;}else delete restart.keeperChoice;return {...s,restart};}
 export const snapshotPayload=packet=>JSON.stringify(packet,(_key,value)=>typeof value==='number'&&Number.isFinite(value)&&!Number.isInteger(value)?Math.round(value*1000)/1000:value);
 const freshMetrics=()=>({snapshots:0,bytes:0,sentBytes:0,dropped:0,serializedMs:0,ticks:0,tickMs:0,maxTickMs:0,ticksOver16ms:0,inputs:0,schedulerMaxGapMs:0,burstTicks:0,discardedWallMs:0});
 const MODES=new Set(['rivals','playoffs','finals']);
@@ -33,7 +34,7 @@ export class CompetitiveGateway{
   socket.on('close',()=>{if(this.clients.get(c.id)===c){this.clients.delete(c.id);this.registry.disconnect(c.id);const r=this.rooms.get(this.registry.byAccount.get(c.id));if(r){const side=r.record.users.indexOf(c.id);r.authority.input(side,{type:'move',x:0,z:0,sprint:false});}}});
   socket.on('error',()=>{try{socket.close()}catch{}});
   this.send(c,{type:'hello',id:c.id,name:c.name,resume:matchId||null,config:{rivals:this.config.rivals,champions:this.config.champions}});
-  if(matchId){const room=this.rooms.get(matchId);if(room){this.startPacket(c,room);if(room.lastSnapshot)this.send(c,{type:'snapshot',data:room.lastSnapshot});}}
+  if(matchId){const room=this.rooms.get(matchId);if(room){this.startPacket(c,room);if(room.lastSnapshot)this.send(c,{type:'snapshot',data:snapshotFor(room.lastSnapshot,room.record.users.indexOf(c.id))});}}
   void this.social(c).catch(()=>this.fail(c,Error('Friend data unavailable')));
   return c;
  }
@@ -138,7 +139,7 @@ export class CompetitiveGateway{
  snapshot(room){
   const s=room.authority.snapshot();s.waiting=!room.started;room.lastSnapshot=s;room.lastSnapshotFrame=this.frame;
   this.registry.update(room.record.id,s.score,Math.min(120,s.time/s.maxTime*90));
-  this.broadcast(room,{type:'snapshot',data:s},true);
+  if(s.restart&&!s.restart.indirect&&['penalty','freekick'].includes(s.restart.type)){const start=performance.now();this.transportMetrics.snapshots++;for(let side=0;side<2;side++){const packet={type:'snapshot',data:snapshotFor(s,side)},payload=snapshotPayload(packet);this.transportMetrics.bytes+=Buffer.byteLength(payload);this.send(this.clients.get(room.record.users[side]),packet,true,payload);}this.transportMetrics.serializedMs+=performance.now()-start;}else this.broadcast(room,{type:'snapshot',data:s},true);
  }
  finish(room,options={}){
   if(room.finishing)return;room.finishing=true;

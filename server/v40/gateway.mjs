@@ -1,24 +1,27 @@
 // Authenticated WebSocket transport-independent coordinator.
 // Only AuthorityMatch generates snapshots and final scores. User messages cannot supply results.
-import {MatchRegistry,validateInput} from './match-registry.mjs';
+import {MatchRegistry} from './match-registry.mjs';
 import {AuthorityMatch} from './authority.mjs';
 import {rosterFromState} from './roster.mjs';
 import * as R from './competitive.mjs';
 import {makeSelection,choose,selectionPacket} from '../v436/rules.mjs';
+// Round only transport floats, never the canonical simulation, rules or result.
+export const snapshotPayload=packet=>JSON.stringify(packet,(_key,value)=>typeof value==='number'&&Number.isFinite(value)&&!Number.isInteger(value)?Math.round(value*1000)/1000:value);
+const freshMetrics=()=>({snapshots:0,bytes:0,sentBytes:0,dropped:0,serializedMs:0,ticks:0,tickMs:0,maxTickMs:0,ticksOver16ms:0,inputs:0,schedulerMaxGapMs:0,burstTicks:0,discardedWallMs:0});
 const MODES=new Set(['rivals','playoffs','finals']);
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export class CompetitiveGateway{
  constructor({store,make,catalog,config,clock=()=>Date.now(),log=()=>{},minutes=2,customization=null}){
   this.customization=customization;this.store=store;this.make=make;this.catalog=catalog;this.config=config;this.clock=clock;this.log=log;this.minutes=minutes;
-  this.registry=new MatchRegistry(config.matchmaking,clock);this.clients=new Map();this.rooms=new Map();this.pumping=false;this.sweepBusy=false;this.frame=0;this.closed=false;this.transportMetrics={snapshots:0,bytes:0,dropped:0,serializedMs:0,ticks:0,tickMs:0,maxTickMs:0};
+  this.registry=new MatchRegistry(config.matchmaking,clock);this.clients=new Map();this.rooms=new Map();this.pumping=false;this.sweepBusy=false;this.frame=0;this.closed=false;this.transportMetrics=freshMetrics();
  }
  send(client,data,ephemeral=false,encoded=null){
   if(!client||client.socket.readyState!==1)return false;
   const queued=client.socket.bufferedAmount||0;if(queued>1024*1024){if(!ephemeral)client.socket.close(1013,'Backpressure');else this.transportMetrics.dropped++;return false;}
-  const payload=encoded??JSON.stringify(data);if(ephemeral&&data.type==='snapshot'&&queued>Math.max(32768,2*Buffer.byteLength(payload))){this.transportMetrics.dropped++;return false;}
-  try{client.socket.send(payload);return true;}catch{return false;}
+  const payload=encoded??(data.type==='snapshot'?snapshotPayload(data):JSON.stringify(data));if(ephemeral&&data.type==='snapshot'&&queued>Math.max(32768,2*Buffer.byteLength(payload))){this.transportMetrics.dropped++;return false;}
+  try{client.socket.send(payload);if(data.type==='snapshot')this.transportMetrics.sentBytes+=Buffer.byteLength(payload);return true;}catch{return false;}
  }
- broadcast(room,data,ephemeral=false){const start=performance.now(),payload=JSON.stringify(data);if(data.type==='snapshot'){this.transportMetrics.snapshots++;this.transportMetrics.bytes+=Buffer.byteLength(payload);this.transportMetrics.serializedMs+=performance.now()-start;}for(const id of room.record.users)this.send(this.clients.get(id),data,ephemeral,payload);}
+ broadcast(room,data,ephemeral=false){const start=performance.now(),payload=data.type==='snapshot'?snapshotPayload(data):JSON.stringify(data);if(data.type==='snapshot'){this.transportMetrics.snapshots++;this.transportMetrics.bytes+=Buffer.byteLength(payload);this.transportMetrics.serializedMs+=performance.now()-start;}for(const id of room.record.users)this.send(this.clients.get(id),data,ephemeral,payload);}
  fail(c,error){this.send(c,{type:'error',message:String(error?.message||error).slice(0,160)});}
  connect(user,socket,verify=async()=>true){
   if(this.closed||!uuid.test(user.id)||this.clients.size>=100&&!this.clients.has(user.id)){socket.close(1013,'Unavailable');return null;}
@@ -57,7 +60,7 @@ export class CompetitiveGateway{
   if(m.type==='move'||m.type==='controls'||m.type==='action'){
    const r=this.rooms.get(this.registry.byAccount.get(c.id));if(!r||r.finishing||!r.started)return;
    if(m.type==='action'){if(now-c.actionAt>=1000){c.actionAt=now;c.actions=0;}if(++c.actions>14)return;}
-   try{r.authority.input(r.record.users.indexOf(c.id),validateInput(m));}catch(e){this.fail(c,e);}return;
+   try{this.transportMetrics.inputs++;r.authority.input(r.record.users.indexOf(c.id),m);}catch(e){this.fail(c,e);}return;
   }
   if(m.type==='forfeit'){
    const r=this.rooms.get(this.registry.byAccount.get(c.id));if(r&&!r.finishing)this.finish(r,{forfeit:c.id});return;
@@ -132,7 +135,7 @@ export class CompetitiveGateway{
   }catch(e){await this.store.settle(record.id,[0,0],{abandon:true});this.registry.finish(record.id);throw e;}
  }
  snapshot(room){
-  const s=room.authority.snapshot();s.waiting=!room.started;room.lastSnapshot=s;
+  const s=room.authority.snapshot();s.waiting=!room.started;room.lastSnapshot=s;room.lastSnapshotFrame=this.frame;
   this.registry.update(room.record.id,s.score,Math.min(120,s.time/s.maxTime*90));
   this.broadcast(room,{type:'snapshot',data:s},true);
  }
@@ -152,7 +155,8 @@ export class CompetitiveGateway{
   }catch(e){room.retryAt=this.clock()+3000;this.log('v40_settlement_retry',{code:e.code||'unknown'});}
   finally{room.saving=false;}
  }
- tick(){
+ noteScheduler(gapMs,steps,discardedMs){if(!this.rooms.size)return;const m=this.transportMetrics;m.schedulerMaxGapMs=Math.max(m.schedulerMaxGapMs,gapMs);m.burstTicks+=Math.max(0,steps-1);m.discardedWallMs+=discardedMs;}
+ tick(emit=true){
   if(this.closed)return;
   this.frame++;const started=performance.now();
   const now=this.clock();
@@ -164,12 +168,12 @@ export class CompetitiveGateway{
    if(this.registry.matches.get(room.record.id)?.disconnected.size)continue;
    if(!room.started){if(room.ready.size===2||now-room.created>=15000){room.started=true;this.snapshot(room);}else{if(this.frame%6===0)this.snapshot(room);continue;}}
    try{
-    room.authority.tick(now);
-    if(this.frame%3===0||room.authority.result)this.snapshot(room);
+    const wasHalf=room.authority.game.onHalf;room.authority.tick(now);
+    if(room.authority.result||wasHalf!==room.authority.game.onHalf||(emit&&this.frame-(room.lastSnapshotFrame??0)>=(room.authority.game.onHalf?12:3)))this.snapshot(room);
     if(room.authority.result)this.finish(room);
    }catch(e){this.log('v40_engine_error',{code:e.name||'error'});this.finish(room,{abandon:true});}
   }
-  const elapsed=performance.now()-started,m=this.transportMetrics;m.ticks++;m.tickMs+=elapsed;m.maxTickMs=Math.max(m.maxTickMs,elapsed);if(this.frame%3600===0&&m.snapshots){this.log('v465_transport',{...m,rooms:this.rooms.size,meanSnapshotBytes:Math.round(m.bytes/m.snapshots),meanTickMs:m.tickMs/m.ticks});this.transportMetrics={snapshots:0,bytes:0,dropped:0,serializedMs:0,ticks:0,tickMs:0,maxTickMs:0};}
+  const elapsed=performance.now()-started,m=this.transportMetrics;m.ticks++;m.tickMs+=elapsed;m.maxTickMs=Math.max(m.maxTickMs,elapsed);if(elapsed>16.667)m.ticksOver16ms++;if(this.frame%3600===0&&m.snapshots){this.log('v4651_transport',{...m,rooms:this.rooms.size,meanSnapshotBytes:Math.round(m.bytes/m.snapshots),meanTickMs:m.tickMs/m.ticks});this.transportMetrics=freshMetrics();}
  }
  async sweep(){
   if(this.sweepBusy||this.closed)return;this.sweepBusy=true;

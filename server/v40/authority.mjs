@@ -81,7 +81,7 @@ export class AuthorityMatch{
       onHalf:()=>this.event('halftime',{}),
       onEnd:r=>{this.result={score:[...r.score]};this.event('end',this.result);}
     });
-    this.seasonObserver=observeMatch(this.game,opts);this.halfWait=0;
+    this.seasonObserver=observeMatch(this.game,opts);this.halfDeadline=null;this.halfReady=new Set();this.halfNow=0;
     const g=this.game,normalEnd=g.endGame.bind(g);g.endGame=()=>this.finishPeriod(normalEnd);
   }
   finishPeriod(normalEnd){
@@ -127,7 +127,7 @@ export class AuthorityMatch{
   event(kind,data){this.events.push({id:++this.eventId,kind,...data});if(this.events.length>16)this.events.shift();}
   input(side,message){
     if(side!==0&&side!==1)throw Error('Invalid side');
-    if(this.game.ended||this.result)return false;
+    if(this.game.ended||this.result||this.game.onHalf)return false;
     const m=validateInput(message),g=this.game;
     if(m.type==='move'||m.type==='controls'){
       const c=g.controllers[side];c.stick={x:m.x,z:m.z};c.sprint=m.sprint;c.secondDefender=m.second;
@@ -136,19 +136,22 @@ export class AuthorityMatch{
     return true;
   }
   skipReplay(side){if(side!==0&&side!==1)return false;if(this.game.goalFlow?.phase!=='replay')return false;this.skipVotes.add(side);if(this.skipVotes.size===2){this.game.skipGoalReplay();this.skipVotes.clear();}return true;}
-  tick(){
-    const g=this.game;if(g.ended)return;
+  readyHalf(side){if(!this.game.onHalf||this.result||(side!==0&&side!==1))return false;this.halfReady.add(side);return true;}
+  initHalf(now){if(this.halfDeadline!==null)return;this.halfDeadline=now+30000;this.halfReady.clear();for(const c of this.game.controllers){c.stick={x:0,z:0};c.keys={};c.sprint=false;c.secondDefender=false;c.inputBuffer=null;c.shotCharging=0;c.shotAimZ=null;}}
+  tick(now=Date.now()){
+    const g=this.game;if(g.ended)return;this.halfNow=now;
     if(g.onHalf){
-      if(++this.halfWait>=180){g.continueHalf();this.halfWait=0;}
+      this.initHalf(now);
+      if(this.halfReady.size===2||now>=this.halfDeadline){g.continueHalf();this.halfDeadline=null;this.halfReady.clear();}
       return;
     }
     if(g.restart?.elapsed>15&&['freekick','penalty'].includes(g.restart.type))g.withTeam(g.restart.team,()=>g.takeRestart(false,.6,true));
-    if(!g.paused)g.v439WallStep();
+    if(!g.paused)g.v439WallStep();if(g.onHalf)this.initHalf(now);
     if(this.shootout&&!this.result){const s=this.shootout;if(!s.shot&&!g.restart)s.shot=true;if(s.shot){s.flight+=1/60;if(s.scored||g.goalFlow||g.restart||g.ball.owner!==null||s.flight>=4)this.finishPenalty();}}
     if(!g.players.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.z))||!Number.isFinite(g.ball.x)||!Number.isFinite(g.ball.z))throw Error('Non-finite authoritative state');
   }
   snapshot(){
     const g=this.game;
-    return {seq:++this.sequence,time:g.seconds,maxTime:g.halfSeconds*2,score:this.shootout?[...this.shootout.regularScore]:[...g.score],phase:this.phase,shootout:this.shootout?{score:[...this.shootout.score],attempts:[...this.shootout.attempts],turn:this.shootout.turn}:null,half:g.half,onHalf:g.onHalf,paused:g.paused,active:g.controllers.map(c=>c.active),stadium:g.v440Packet(),addedTime:g.v439ClockPacket(),drama:g.v439DramaPacket(),offside:g.v438ReplayPacket(),ball:copy(g.v438VisualBall(),['x','y','z','vx','vy','vz','spin','owner','from','v41Flight','v41Loose','v41Rotation']),players:g.players.map((p,i)=>copy(g.v438VisualPlayer(i),visualPlayerKeys)),restart:g.restart?copy(g.restart,['type','team','index','x','z','elapsed','aimZ','indirect']):null,goalFlow:g.goalFlow?copy(g.goalFlow,['phase','team','scorer','metres','elapsed','duration','minute','id','x','z']):null,celebrationTimer:g.celebrationTimer,lastGoalScorer:g.lastGoalScorer,lastGoalTeam:g.lastGoalTeam,goalStyle:g.goalStyle,cameraX:g.cameraX,cameraZ:g.cameraZ,replayTeam:g.replayData?.team??null,replay:g.replayData?copy(g.replayData,['team','scorer','metres','speedKmh','simChance','variant','duration']):null,stats:copy(g,['shots','passes','successfulPasses','possession','fouls','saves','distanceCovered']),setpieceFlightCam:g.setpieceFlightCam?copy(g.setpieceFlightCam,['type','team','x','z','aimZ','remaining']):null,goalNetTarget:g.goalNetTarget,finesseTrail:g.finesseTrail,events:this.events.map(e=>({...e}))};
+    return {seq:++this.sequence,time:g.seconds,maxTime:g.halfSeconds*2,score:this.shootout?[...this.shootout.regularScore]:[...g.score],phase:this.phase,shootout:this.shootout?{score:[...this.shootout.score],attempts:[...this.shootout.attempts],turn:this.shootout.turn}:null,half:g.half,onHalf:g.onHalf,halfStatus:g.onHalf?{remainingMs:Math.max(0,(this.halfDeadline??this.halfNow+30000)-this.halfNow),ready:[0,1].map(i=>this.halfReady.has(i))}:null,paused:g.paused,active:g.controllers.map(c=>c.active),stadium:g.v440Packet(),addedTime:g.v439ClockPacket(),drama:g.v439DramaPacket(),offside:g.v438ReplayPacket(),ball:copy(g.v438VisualBall(),['x','y','z','vx','vy','vz','spin','owner','from','v41Flight','v41Loose','v41Rotation']),players:g.players.map((p,i)=>copy(g.v438VisualPlayer(i),visualPlayerKeys)),restart:g.restart?copy(g.restart,['type','team','index','x','z','elapsed','aimZ','indirect']):null,goalFlow:g.goalFlow?copy(g.goalFlow,['phase','team','scorer','metres','elapsed','duration','minute','id','x','z']):null,celebrationTimer:g.celebrationTimer,lastGoalScorer:g.lastGoalScorer,lastGoalTeam:g.lastGoalTeam,goalStyle:g.goalStyle,cameraX:g.cameraX,cameraZ:g.cameraZ,replayTeam:g.replayData?.team??null,replay:g.replayData?copy(g.replayData,['team','scorer','metres','speedKmh','simChance','variant','duration']):null,stats:copy(g,['shots','passes','successfulPasses','possession','fouls','saves','distanceCovered']),setpieceFlightCam:g.setpieceFlightCam?copy(g.setpieceFlightCam,['type','team','x','z','aimZ','remaining']):null,goalNetTarget:g.goalNetTarget,finesseTrail:g.finesseTrail,events:this.events.map(e=>({...e}))};
   }
 }

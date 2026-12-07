@@ -27,7 +27,7 @@ export function installCompetitive({server,pool,tx,ready,authenticate,sameOrigin
   })().catch(()=>reject(socket,'503 Service Unavailable'));
  });
  let last=performance.now(),acc=0;
- const timer=setInterval(()=>{const now=performance.now();acc=Math.min(.1,acc+(now-last)/1000);last=now;let count=0;while(acc>=1/60&&count++<5){gateway.tick();acc-=1/60;}},16);
+ const timer=setInterval(()=>{const now=performance.now(),gap=now-last,total=acc+gap/1000;acc=Math.min(.1,total);last=now;const steps=Math.min(5,Math.floor(acc*60+1e-9));gateway.noteScheduler(gap,steps,Math.max(0,total-.1)*1000);for(let n=0;n<steps;n++){gateway.tick(n===steps-1);acc=Math.max(0,acc-1/60);}},16);
  const sweep=setInterval(()=>void gateway.sweep().catch(()=>log('v40_sweep_error')),1500);
  timer.unref();sweep.unref();
  return {gateway,initialize,close(){clearInterval(timer);clearInterval(sweep);gateway.close();wss.close();}};

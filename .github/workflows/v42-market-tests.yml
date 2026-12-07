@@ -1,7 +1,7 @@
 name: V42 isolated market tests
 on:
   push:
-    branches: [v42-transfer-market-overhaul, v43-1-ui-hotfix, v43-2-action-match-fix, v43-3-competitive-menu, v43-3-1-menu-isolation, v43-4-card-design, v43-5-leaderboards, v43-6-club-customization, v43-7-low-driven-ball-control, v43-8-offside-system, v43-9-added-time-drama, v44-ultras-absolute-limbs, v45-economy-overhaul, v451-icons-heroes, v46-1-totw-candidate, v46-season1-candidate, v462-founding-picks, v463-final-countdown, v464-stadium-polish, v465-match-experience, v4651-pace-smoothness]
+    branches: [v42-transfer-market-overhaul, v43-1-ui-hotfix, v43-2-action-match-fix, v43-3-competitive-menu, v43-3-1-menu-isolation, v43-4-card-design, v43-5-leaderboards, v43-6-club-customization, v43-7-low-driven-ball-control, v43-8-offside-system, v43-9-added-time-drama, v44-ultras-absolute-limbs, v45-economy-overhaul, v451-icons-heroes, v46-1-totw-candidate, v46-season1-candidate, v462-founding-picks, v463-final-countdown, v464-stadium-polish, v465-match-experience, v4651-pace-smoothness, v4652-reward-recovery]
   workflow_dispatch:
 permissions:
   contents: read
@@ -41,6 +41,7 @@ jobs:
       - run: node scripts/test-v42-ui.mjs
       - run: node scripts/test-v42-economy.mjs
       - run: node scripts/test-v42-replay.mjs
+      - run: node scripts/test-v4652-rewards.mjs
       - run: npm install --no-save --package-lock=false playwright@1.56.1
       - run: npx playwright install chromium --with-deps
       - run: node scripts/test-v463-browser.mjs

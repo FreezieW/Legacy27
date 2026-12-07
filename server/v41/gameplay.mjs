@@ -6,6 +6,7 @@ import {patchV440Engine,patchV440UI} from '../v440/gameplay.mjs';
 import {patchV464Engine} from '../v464/gameplay.mjs';
 import {patchV465Engine} from '../v465/gameplay.mjs';
 import {patchV4652Engine} from '../v4652/gameplay.mjs';
+import {patchV4653Engine} from '../v4653/gameplay.mjs';
 import {patchV465Stats} from '../v465/stats.mjs';
 import {patchV465UI} from '../v465/presentation.mjs';
 export function patchV41Engine(source,version='46.5.2'){
@@ -35,7 +36,7 @@ export function patchV41Engine(source,version='46.5.2'){
  replace("||(this.ball.owner!==null&&this.players[this.ball.owner].team===0),stamina:","||(this.ball.owner!==null&&this.players[this.ball.owner].team===0)||this.v41AttackingHUD(),stamina:");
  replace('window.LegacyMatch=MatchGame;',V41_METHODS+'\nwindow.LegacyMatch=MatchGame;');
  const base=patchV465Stats(patchV465Engine(patchV464Engine(patchV440Engine(patchV439Engine(patchV438Engine(patchV437Engine(source)))))));
- return version==='46.5.2'?patchV4652Engine(base):base;
+ return version==='46.5.3'?patchV4653Engine(patchV4652Engine(base)):version==='46.5.2'?patchV4652Engine(base):base;
 }
 export function gameplayV41Html(html,version='46.5.2'){
  const start=html.indexOf('/* LEGACY 27 — self-contained WebGL'),end=html.indexOf('</script>',start);

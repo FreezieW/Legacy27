@@ -58,7 +58,7 @@ try{
  const base='http://127.0.0.1:'+port,wsURL='ws://127.0.0.1:'+port+'/v40/ws';
  await waitFor(async()=>{try{const r=await fetch(base+'/health',{signal:AbortSignal.timeout(2000)});if(!r.ok)return false;const h=await r.json();return h.database&&h.version==='V41';}catch{return false;}});
  step('verify shared V41 offline response');
- assert.equal(await (await fetch(base+'/offline',{signal:AbortSignal.timeout(10000)})).text(),(await import('../server/v434/presentation.mjs')).decorateCards((await import('../server/v41/gameplay.mjs')).gameplayV41Html((await import('../server/match-start-fix.mjs')).repairMatchStart(source))),'offline exact shared V41 HTML with V43.4 visual adapter');
+ assert.equal(await (await fetch(base+'/offline',{signal:AbortSignal.timeout(10000)})).text(),(await import('../server/v434/presentation.mjs')).decorateCards((await import('../server/v41/gameplay.mjs')).gameplayV41Html((await import('../server/match-start-fix.mjs')).repairMatchStart(source),'46.5.3')),'offline exact shared V41 HTML with V43.4 visual adapter');
  const accounts=[];
  step('real registration, save, authentication, news and assets');
  for(let i=0;i<4;i++){

@@ -7,7 +7,8 @@ import {gameplayV41Html} from '../server/v41/gameplay.mjs';
 import {onlineEngineSource,compileOnlineEngine,AuthorityMatch} from '../server/v40/authority.mjs';
 import {snapshotPayload,CompetitiveGateway} from '../server/v40/gateway.mjs';
 import '../server/v40/parity.js';
-const source=readFileSync(new URL('../public/index.html',import.meta.url),'utf8'),html=gameplayV41Html(repairMatchStart(source),'46.5.1');
+const candidate=process.argv.includes('--v4653'),engineVersion=candidate?'46.5.3':'46.5.1';
+const source=readFileSync(new URL('../public/index.html',import.meta.url),'utf8'),html=gameplayV41Html(repairMatchStart(source),engineVersion);
 const start=html.indexOf('/* LEGACY 27 — self-contained WebGL'),end=html.indexOf('</script>',start);
 const canvas={clientWidth:960,clientHeight:540,width:960,height:540,getContext:k=>k==='2d'?{}:null},dt=1/60;
 function compile(code){const win={devicePixelRatio:1};new Function('window','document','GameData','performance','requestAnimationFrame','console',code)(win,{getElementById:()=>canvas},{players:[]},{now:()=>0},()=>{}, {warn(){},log(){},error(){}});return (opts,callbacks={})=>new win.LegacyMatch(canvas,opts,callbacks);}
@@ -18,7 +19,7 @@ function oldPace(code){
  ["2.0+4.2*statUnit(p,'DRI')+2.4*statUnit(p,'PAC')-.7*35/54","2.0+4.2*statUnit(p,'DRI')+3.1*statUnit(p,'PAC')-1.4*35/54"]];
  for(const [a,b] of pairs){assert.equal(code.split(a).length,2,'pace baseline anchor '+a);code=code.replace(a,b);}return code;
 }
-const currentOffline=compile(html.slice(start,end)),currentOnline=compileOnlineEngine(source,'46.5.1'),previousOffline=compile(oldPace(html.slice(start,end))),previousOnline=compile(oldPace(onlineEngineSource(source,'46.5.1'))),P=globalThis.LegacyParity;
+const currentOffline=compile(html.slice(start,end)),currentOnline=compileOnlineEngine(source,engineVersion),previousOffline=candidate?compile(onlineEngineSource(source,'46.5.2')):compile(oldPace(html.slice(start,end))),previousOnline=candidate?compileOnlineEngine(source,'46.5.2'):compile(oldPace(onlineEngineSource(source,'46.5.1'))),P=globalThis.LegacyParity;
 const opts=()=>{const roster=Array.from({length:22},(_,i)=>({id:'V4651'+i,first:'Test',last:'Player'+i,pos:i%11===0?'TW':'ZM',stats:{PAC:80,SHO:84,PAS:82,DRI:80,DEF:79,PHY:83,REF:80},ovr:81,height:182,skills:4}));return {home:roster.slice(0,11),away:roster.slice(11),formation:'4-3-3',awayFormation:'4-3-3',minutes:2,difficulty:3};};
 function setup(g){g.restart=null;g.goalFlow=null;g.paused=false;g.v440Intro=null;g.v440IntroDone=true;g.lastTouchPlayer=9;g.lastTouchTeam=0;
  for(let i=0;i<22;i++)Object.assign(g.players[i],{x:i<11?-48:48,z:26+i%11*.8,vx:0,vz:0});
@@ -29,7 +30,7 @@ function pace(make,withBall){return [60,70,80,90,99].map(pac=>{const g=setup(mak
  for(let n=0;n<600&&p.x<20;n++){g.updateUser(dt);g.movePlayers(dt);if(withBall){g.moveBall(dt);g.checkPossession(dt);if(g.ball.owner===9)touches++;maxGap=Math.max(maxGap,Math.hypot(p.x-g.ball.x,p.z-g.ball.z));}t+=dt;if(first5===null&&p.x>=5)first5=t;}
  assert(t<10&&first5!==null);if(withBall)assert(touches>0&&maxGap<5,'genuine possession/free touches retained '+maxGap);
  return {pac,seconds:+t.toFixed(3),first5:+first5.toFixed(3),speed:+p.vx.toFixed(3),...(withBall?{maxBallGap:+maxGap.toFixed(3)}:{})};});}
-for(const withBall of [false,true]){
+if(!candidate)for(const withBall of [false,true]){
  const seeded=(make)=>{const saved=Math.random;let seed=4651;try{Math.random=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296;};return pace(make,withBall);}finally{Math.random=saved;}};
  const before=seeded(previousOffline),after=seeded(currentOffline),beforeOnline=seeded(previousOnline),afterOnline=seeded(currentOnline);
  const timing=rows=>rows.map(({maxBallGap,...r})=>r);
@@ -52,8 +53,8 @@ for(const make of [currentOffline,currentOnline]){
 // Reproduce the live 20Hz snapshot/60Hz renderer path with actual two-controller
 // server movement and deterministic delayed, jittered, lost and reordered packets.
 const round=n=>+n.toFixed(4);
-function motionRun(rtt,jitter,withBall,side){
- const m=new AuthorityMatch(currentOnline,opts()),g=setup(m.game),view=setup(currentOffline(opts())),idx=side?20:9;
+function motionRun(rtt,jitter,withBall,side,makeOnline=currentOnline,makeOffline=currentOffline){
+ const m=new AuthorityMatch(makeOnline,opts()),g=setup(m.game),view=setup(makeOffline(opts())),idx=side?20:9;
  Object.assign(g.players[9],{x:-43,z:-9,face:Math.PI/2});Object.assign(g.players[20],{x:43,z:9,face:-Math.PI/2});
  g.controllers[0].active=9;g.controllers[1].active=20;g.players[9].info.stats.PAC=90;g.players[20].info.stats.PAC=90;view.players[9].info.stats.PAC=90;
  setBall(g,withBall?{owner:idx,from:idx,x:g.players[idx].x+(side?-.6:.6),z:g.players[idx].z}:{x:0,z:-25});
@@ -94,12 +95,22 @@ function motionRun(rtt,jitter,withBall,side){
  const last=motion.sample(310*1000/60);assert(last);motion.ingest(previous,{...previous,onHalf:true},5200);assert.equal(motion.sample(5200),null);
  return {rtt,jitter,withBall,side,sampleFrames:count,stale,firstVisibleMs:{before:round(oldFirst),after:round(newFirst)},stepJitterMeters:{before:round(oldJitter/count),after:round(newJitter/count)},cameraJitterMeters:{before:round(oldCameraJitter/count),after:round(newCameraJitter/count)},zeroFrames:{before:oldZero,after:newZero},backwardFrames:{before:oldBack,after:newBack},maxFrameStep:{before:round(oldMax),after:round(newMax)},meanErrorMeters:{before:round(oldErr/count),after:round(newErr/count)},ballGap:{before:round(oldGap),after:round(newGap)},corrections:metrics.corrections,hardCorrections:metrics.hardCorrections,maxCorrection:round(metrics.maxCorrection||0),packets,rawBytes,compactBytes};
 }
-for(const rtt of [40,100,180])for(const withBall of [false,true])for(const side of [0,1])console.log('V46.5.1 delayed motion '+JSON.stringify(motionRun(rtt,rtt===40?0:25,withBall,side)));
+for(const rtt of [40,100,180])for(const withBall of [false,true])for(const side of [0,1]){
+ const now=motionRun(rtt,rtt===40?0:25,withBall,side);
+ if(candidate){
+  const priorHtml=gameplayV41Html(repairMatchStart(source),'46.5.2'),a=priorHtml.indexOf('/* LEGACY 27 — self-contained WebGL'),b=priorHtml.indexOf('</script>',a);
+  const old=motionRun(rtt,rtt===40?0:25,withBall,side,previousOnline,compile(priorHtml.slice(a,b)));
+  assert(now.stepJitterMeters.after<=old.stepJitterMeters.after+.025,'no material added sprint jitter');
+  assert(now.meanErrorMeters.after<=old.meanErrorMeters.after+.35,'bounded additional prediction error');
+  assert(now.hardCorrections<=old.hardCorrections+1,'no material additional hard correction');
+  console.log('V46.5.3 delayed motion '+JSON.stringify({old,now}));
+ }else console.log('V46.5.1 delayed motion '+JSON.stringify(now));
+}
 // Packet precision and time/identity preservation, plus real multi-match engine workload.
 const matches=Array.from({length:3},()=>new AuthorityMatch(currentOnline,opts()));
 for(const m of matches){setup(m.game);m.game.controllers[0].active=9;m.game.controllers[1].active=20;m.input(0,{type:'move',x:1,z:0,sprint:true});m.input(1,{type:'move',x:-1,z:0,sprint:true});}
 const packets=[];let tickMs=0,maxTickMs=0,over16=0;for(let n=0;n<180;n++){const started=performance.now();for(const m of matches){m.tick(n*1000/60);if(n%3===0)packets.push({type:'snapshot',data:m.snapshot()});}const cost=performance.now()-started;tickMs+=cost;maxTickMs=Math.max(maxTickMs,cost);if(cost>16.667)over16++;}
 let rawBytes=0,compactBytes=0,rawMs=0,compactMs=0;for(let rep=0;rep<12;rep++){let t=performance.now();for(const p of packets)rawBytes+=Buffer.byteLength(JSON.stringify(p));rawMs+=performance.now()-t;t=performance.now();for(const p of packets)compactBytes+=Buffer.byteLength(snapshotPayload(p));compactMs+=performance.now()-t;}
 const sample=packets.at(-1),decoded=JSON.parse(snapshotPayload(sample));assert.equal(decoded.data.seq,sample.data.seq);assert.deepEqual(decoded.data.score,sample.data.score);for(let i=0;i<22;i++)for(const k of ['x','z','vx','vz','anim'])assert(Math.abs(decoded.data.players[i][k]-sample.data.players[i][k])<=.00051);
-console.log('V46.5.1 transport and 3-room isolated load '+JSON.stringify({snapshots:packets.length,rounds:12,rawBytes,compactBytes,rawMs:round(rawMs),compactMs:round(compactMs),meanThreeRoomTickMs:round(tickMs/180),maxThreeRoomTickMs:round(maxTickMs),over16}));
-console.log('V46.5.1 shared speed, authority-safe prediction, delayed snapshot flow and bounded precision passed');
+console.log('V'+engineVersion+' transport and 3-room isolated load '+JSON.stringify({snapshots:packets.length,rounds:12,rawBytes,compactBytes,rawMs:round(rawMs),compactMs:round(compactMs),meanThreeRoomTickMs:round(tickMs/180),maxThreeRoomTickMs:round(maxTickMs),over16}));
+console.log('V'+engineVersion+' shared speed, authority-safe prediction, delayed snapshot flow and bounded precision passed');

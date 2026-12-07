@@ -22,7 +22,7 @@
  function syncFriendButton(){ $('v40-connect').hidden=!!S.match||!!window.LegacyV40Local?.inMatch()||S.open||!homeView(); }
  function hideSurfaces(){for(const v of Object.values(surfaces)){v.backdrop.hidden=true;v.content.replaceChildren();v.message.textContent='';}syncFriendButton();}
  function matchMenu(mode){return mode==='rivals'?'rivals':mode==='friendly'?'connect':'champions';}
- function send(data){if(!S.connected||S.ws?.readyState!==1){notice('Online-Verbindung wird hergestellt.');return false;}S.ws.send(JSON.stringify(data));return true;}
+ function send(data,force=false){if(!S.connected||S.ws?.readyState!==1){notice('Online-Verbindung wird hergestellt.');return false;}if(data.type==='controls'&&!force&&S.ws.bufferedAmount>2048)return false;S.ws.send(JSON.stringify(data));return true;}
  function notice(s){S.notice=String(s||'');if(S.open)surfaces[S.tab].message.textContent=S.notice;}
  function open(tab='rivals',socialTab){
   if(S.match)return;

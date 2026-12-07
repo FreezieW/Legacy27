@@ -89,7 +89,7 @@ const METHODS=String.raw`// Visual procedures have their own hash; never consume
  }
  function flushCrowd(game,camera){
   const r=game.r,commands=game.v440Batch;game.v440Batch=null;if(!commands)return;
-  const state=instancer(r);if(!state){for(const a of commands)r.draw(...a);return;}
+  const state=instancer(r);if(!state){for(const a of commands)r.draw(...a);game.v440Stats.drawCalls=commands.length;return;}
   const g=r.gl,{ext,p,loc,buffer,pv}=state,transparent=commands.filter(a=>a[7][3]!==1);
   let completed=false;
   try{
@@ -105,8 +105,8 @@ const METHODS=String.raw`// Visual procedures have their own hash; never consume
    completed=true;
   }catch{r.v440Instance=null;try{g.deleteProgram(p);g.deleteBuffer(buffer);}catch{}}
   finally{for(const i of Object.values(loc)){try{ext.vertexAttribDivisorANGLE(i,0);g.disableVertexAttribArray(i);}catch{}}g.useProgram(r.prog);}
-  if(!completed){for(const a of commands)r.draw(...a);return;}
-  transparent.sort((a,b)=>Math.hypot(b[1]-camera.x,b[2]-camera.y,b[3]-camera.z)-Math.hypot(a[1]-camera.x,a[2]-camera.y,a[3]-camera.z));for(const a of transparent)r.draw(...a);
+  if(!completed){for(const a of commands)r.draw(...a);game.v440Stats.drawCalls=commands.length;return;}
+  transparent.sort((a,b)=>Math.hypot(b[1]-camera.x,b[2]-camera.y,b[3]-camera.z)-Math.hypot(a[1]-camera.x,a[2]-camera.y,a[3]-camera.z));for(const a of transparent)r.draw(...a);game.v440Stats.drawCalls=game.v440Stats.batches+transparent.length;
  }
  const rgba=(c,a=1)=>color(c,a);
  function flag(g,x,y,z,u,phase,size,heading=0){
@@ -214,7 +214,7 @@ const METHODS=String.raw`// Visual procedures have their own hash; never consume
     if(i%13===0&&(m.pyro||m.smoke))flare(this,x,1.4,z,m,t,i+100,budget.smoke);
    }
   }
-  this.v440Stats.particles=this.v464SmokeParticles.length;flushCrowd(this,camera);r.layer=4;
+  this.v440Stats.particles=this.v464SmokeParticles.length;this.v440Stats.drawCalls=this.v440Stats.draws;flushCrowd(this,camera);r.layer=4;
  };
  proto.v440View=function(view){
   const f=isLimbs(this)?this.goalFlow:null,intro=this.v440Intro,now=performance.now();

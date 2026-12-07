@@ -30,3 +30,13 @@ for(const ready of [true,false]){
  const before=snapshot();m.tick(1000);assert.equal(m.snapshot().halfStatus.remainingMs,30000);assert.equal(m.input(0,{type:'move',x:1,z:0,sprint:true}),false);assert(m.readyHalf(0));m.tick(30999);assert.equal(snapshot(),before);assert(g.onHalf);if(ready){m.readyHalf(1);m.tick(30999);}else m.tick(31000);assert.equal(g.half,2);assert.equal(g.restart.team,1);assert(!g.onHalf);assert.equal(m.snapshot().halfStatus,null);
 }
 console.log('V46.5 shared slide/keeper/pace, observed facts, shot parity and ready/timeout pause passed');
+
+for(const online of [false,true]){
+ const g=create(online);for(let n=0;n<36;n++){g.seconds=n*.05;g.ball.x=n*.1;g.captureReplayFrame(.05,true);}
+ const shot={when:1,team:0,player:9,distance:23,speedKmh:86};
+ for(const kind of ['save','post','bar','chance']){g.v465RecordHighlight(kind,0,9,shot);assert.equal(g.highlights.at(-1).kind,kind);assert(g.highlights.at(-1).frames.length>=3);}
+ const count=g.highlights.length;g.v465RecordHighlight('chance',0,9,shot);assert.equal(g.highlights.length,count);
+ const m=new AuthorityMatch(make,options());m.game.highlights=g.highlights;const p=m.matchPresentation();assert.equal(p.highlights.length,count);assert(p.highlights.every(h=>h.frames.length<=24&&h.frames.every(f=>f.p.length===22&&f.b.length===4)));assert(Buffer.byteLength(JSON.stringify(p))<600000);
+ const prior=structuredClone(p);m.regulationPresentation=p;m.game.shots[0]+=9;assert.deepEqual(m.matchPresentation(),prior);
+}
+console.log('V46.5 actual recorded highlight events, bounded final replay transport and shootout separation passed');

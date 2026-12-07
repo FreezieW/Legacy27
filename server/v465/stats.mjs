@@ -18,5 +18,22 @@ export function patchV465Stats(source){
  if(source.includes("for(let side=0;side<2;side++)this.controllers[side].active=team===side?idx:this.closestHomeToBall(side);"))
  replace("for(let side=0;side<2;side++)this.controllers[side].active=team===side?idx:this.closestHomeToBall(side);","this.v465LastPass=null;for(let side=0;side<2;side++)this.controllers[side].active=team===side?idx:this.closestHomeToBall(side);");
  replace("highlights:[...this.highlights]});}","highlights:[...this.highlights],v465MatchStats:JSON.parse(JSON.stringify(this.v465MatchStats))});}");
+ // Use the existing rolling replay buffer for actual non-goal highlights.
+ replace("this.lastTouchTeam=p.team;this.lastTouchPlayer=i;this.saves[p.team]++;if(this.playerMetrics[i])this.playerMetrics[i].saves++;",
+ "this.lastTouchTeam=p.team;this.lastTouchPlayer=i;this.saves[p.team]++;if(this.playerMetrics[i])this.playerMetrics[i].saves++;if(!this.__v46PenaltyShootout)this.v465RecordHighlight('save',p.team,i,shot);");
+ replace("const h=best,nx=h.x||0,ny=h.y||0,nz=h.z||0,t=h.t;",
+ "const h=best,nx=h.x||0,ny=h.y||0,nz=h.z||0,t=h.t;if(h.kind!=='player'&&this.lastShotData&&!this.__v46PenaltyShootout)this.v465RecordHighlight(h.kind,this.lastShotData.team,this.lastShotData.player,this.lastShotData);");
+ replace("const defendingTeam=endSide>0?1:0;","const chance=this.lastShotData;if(chance&&Math.abs(b.z)<5.2&&b.y<3.6&&!this.__v46PenaltyShootout)this.v465RecordHighlight('chance',chance.team,chance.player,chance);const defendingTeam=endSide>0?1:0;");
+ replace("window.LegacyMatch=MatchGame;",String.raw`
+ MatchGame.prototype.v465RecordHighlight=function(kind,team,actor,shot){
+  const key=kind+':'+team+':'+actor+':'+(shot?.when??Math.floor(this.seconds));
+  if(this.v465HighlightKey===key||!this.replayHistory?.length||this.goalFlow||this.restart)return;
+  this.v465HighlightKey=key;this.captureReplayFrame(0,true);
+  const frames=this.replayHistory.slice(-65);if(frames.length<3)return;
+  const p=this.players[actor];
+  this.highlights.push({kind,team,scorer:actor,scorerName:p?.info?.last||'SPIELER',minute:Math.max(1,Math.floor(this.seconds/this.halfSeconds*45)),metres:shot?.distance??0,speedKmh:shot?.speedKmh??0,duration:Math.min(6,Math.max(2,frames.length*.05/.68)),frames});
+  if(this.highlights.length>14)this.highlights.shift();
+ };
+ window.LegacyMatch=MatchGame;`);
  return source;
 }

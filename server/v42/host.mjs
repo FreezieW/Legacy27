@@ -36,7 +36,7 @@ const compact=p=>Object.fromEntries(playerKeys.filter(k=>p[k]!==undefined).map(k
 export class MarketHost extends MarketStore{
  constructor({pool,tx,source,config,secret,authority,log=()=>{},seasonClock=Date.now,pickClock=Date.now,workerUrl=new URL('./replay-worker.mjs',import.meta.url)}){
   const economy=compileLegacyEconomy(source);
-  super({pool,tx,catalog:economy.catalog,config,secret,authority});Object.assign(this,{economy,log,workerUrl,seasonClock,pickClock});this.verifying=false;this.expiryTimer=null;this.expiryGeneration=0;this.closed=false;
+  super({pool,tx,catalog:economy.catalog,config,secret,authority});Object.assign(this,{economy,log,workerUrl,seasonClock,pickClock});this.verifying=false;this.proofRecoveryBusy=false;this.proofRecoveryTimer=null;this.expiryTimer=null;this.expiryGeneration=0;this.closed=false;
  }
  async ensureClub(user){
   return this.tx(async c=>{
@@ -72,7 +72,10 @@ export class MarketHost extends MarketStore{
    const r=this.economy.matchOptions(s,{mode,club},locked),id=randomUUID(),seed=randomBytes(4).readUInt32LE();
    const opts={...r.options,home:r.options.home.map(compact),away:r.options.away.map(compact)};
    const bench=[...new Map(s.cards.filter(x=>!locked.has(x.id)&&this.catalog.byId.has(x.playerId)).map(x=>[x.playerId,compact(this.catalog.byId.get(x.playerId))])).values()];
-   await c.query("UPDATE legacy_v42_match_proofs SET status='abandoned' WHERE user_id=$1 AND status='active'",[user]);
+   // Submitted evidence must be settled, not abandoned by a second tab or match start.
+   const pending=(await c.query("SELECT id FROM legacy_v42_match_proofs WHERE user_id=$1 AND status='active' AND submitted_trace IS NOT NULL FOR UPDATE",[user])).rows[0];
+   if(pending)fail('Match reward processing; retry saved trace');
+   await c.query("UPDATE legacy_v42_match_proofs SET status='abandoned' WHERE user_id=$1 AND status='active' AND submitted_trace IS NULL",[user]);
    const row=(await c.query('INSERT INTO legacy_v42_match_proofs(id,user_id,mode,seed,options,bench,battle,squad) VALUES($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb) RETURNING started_at',[id,user,mode,seed,JSON.stringify(opts),JSON.stringify(bench),JSON.stringify(r.battle),JSON.stringify(s.squad)])).rows[0];
    if(!same(s,r.state)){clubs.set(user,r.state);await this.persist(c,clubs);}
    return {id,seed,options:opts,battle:r.battle,startedAt:row.started_at.toISOString()};
@@ -90,15 +93,62 @@ export class MarketHost extends MarketStore{
    worker.once('exit',code=>{if(code!==0)reject(Error('Match verifier exited; retry saved trace'));});
   });}finally{clearTimeout(timer);await worker?.terminate().catch(()=>{});this.verifying=false;}
  }
+ async matchStatus(user,id){
+  if(id==null){
+   const row=(await this.pool.query("SELECT id FROM legacy_v42_match_proofs WHERE user_id=$1 AND status='active' AND submitted_trace IS NOT NULL",[user])).rows[0];
+   return row?{status:'processing',id:row.id}:{status:'clear'};
+  }
+  if(!uuid.test(id||''))fail('Unknown match proof');
+  const row=(await this.pool.query("SELECT status,receipt,submitted_at,verification_error,expires_at>clock_timestamp() AS open FROM legacy_v42_match_proofs WHERE id=$1 AND user_id=$2",[id,user])).rows[0];
+  if(!row)return {status:'unknown'};
+  if(row.receipt)return {status:'finished',receipt:row.receipt};
+  return {status:row.status==='active'&&row.submitted_at?'processing':row.status==='active'&&!row.open?'expired':row.status,error:row.verification_error||null};
+ }
  async matchFinish(user,id,trace){
   if(!uuid.test(id||'')||!trace||!Array.isArray(trace.events)||trace.events.length>MAX_EVENTS||!Number.isInteger(trace.ticks)||trace.ticks>MAX_TICKS||trace.ticks<1)fail('Invalid match trace');
-  const ticket=(await this.pool.query("SELECT *,extract(epoch FROM clock_timestamp()-started_at)*1000 AS elapsed,expires_at>clock_timestamp() AS open FROM legacy_v42_match_proofs WHERE id=$1 AND user_id=$2",[id,user])).rows[0];
-  if(!ticket)fail('Unknown match proof');if(ticket.status==='finished')return ticket.receipt;if(ticket.status!=='active'||!ticket.open)fail('Match proof expired or abandoned');
-  const proof=await this.replay(ticket,trace,Number(ticket.elapsed));
+  const ticket=await this.tx(async c=>{
+   await this.lock(c);
+   const row=(await c.query("SELECT *,extract(epoch FROM clock_timestamp()-started_at)*1000 AS elapsed,expires_at>clock_timestamp() AS open FROM legacy_v42_match_proofs WHERE id=$1 AND user_id=$2 FOR UPDATE",[id,user])).rows[0];
+   if(!row)fail('Unknown match proof');if(row.receipt)return row;
+   if(row.status==='review')fail('Match proof could not be verified');
+   if(row.status!=='active'||(!row.open&&!row.submitted_trace))fail('Match proof expired or abandoned');
+   if(!row.submitted_trace){
+    if(trace.ticks*1000/60>Number(row.elapsed)+2000)fail('Invalid match trace length or elapsed time');
+    const saved=(await c.query("UPDATE legacy_v42_match_proofs SET submitted_trace=$2::jsonb,submitted_at=clock_timestamp(),verification_error=NULL WHERE id=$1 RETURNING submitted_at",[id,JSON.stringify(trace)])).rows[0];
+    row.submitted_trace=trace;row.submitted_at=saved.submitted_at;
+   }
+   return row;
+  });
+  if(ticket.receipt)return ticket.receipt;
+  return this.completeSubmitted(ticket);
+ }
+ async completeSubmitted(ticket){
+  const {id,user_id:user}=ticket;
+  if(ticket.receipt)return ticket.receipt;
+  const elapsed=new Date(ticket.submitted_at).getTime()-new Date(ticket.started_at).getTime();
+  let proof=ticket.verified_result;
+  if(!proof){
+   try{proof=await this.replay(ticket,ticket.submitted_trace,Math.max(0,elapsed));}
+   catch(e){
+    const reason=String(e.message||'');
+    const invalid=new Set(['Invalid trace controls','Invalid trace action','Invalid post-match trace','Invalid tick batch','Unexpected paused or finished simulation','Invalid action phase','Invalid half transition','Invalid replay skip','Invalid substitution','Unknown trace event','Match did not complete','Invalid match trace length or elapsed time']);
+    if(invalid.has(reason)){
+     const resolved=await this.tx(async c=>{await this.lock(c);const row=(await c.query("SELECT status,receipt,verified_result FROM legacy_v42_match_proofs WHERE id=$1 AND user_id=$2 FOR UPDATE",[id,user])).rows[0];if(row?.receipt)return row.receipt;if(row?.status==='active'&&!row.verified_result)await c.query("UPDATE legacy_v42_match_proofs SET status='review',verification_error=$2 WHERE id=$1",[id,reason]);return null;});
+     if(resolved)return resolved;
+     this.log('v4652_proof_review',{reason});fail('Match proof could not be verified');
+    }
+    this.log('v4652_proof_retry',{reason:/busy/.test(reason)?'busy':/timed out/.test(reason)?'timeout':'verifier_unavailable'});
+    throw e;
+   }
+   // A successful verifier result is server-generated, durable and never
+   // overwritten by an HTTP client. Retry transient settlement errors without re-simulating.
+   await this.pool.query("UPDATE legacy_v42_match_proofs SET verified_result=$2::jsonb WHERE id=$1 AND status='active' AND verified_result IS NULL",[id,JSON.stringify(proof)]);
+  }
   return this.tx(async c=>{
    await this.lock(c);
-   const row=(await c.query("SELECT *,expires_at>clock_timestamp() AS open FROM legacy_v42_match_proofs WHERE id=$1 AND user_id=$2 FOR UPDATE",[id,user])).rows[0];
-   if(!row)fail('Unknown match proof');if(row.status==='finished')return row.receipt;if(row.status!=='active'||!row.open)fail('Match proof expired or abandoned');
+   const row=(await c.query("SELECT * FROM legacy_v42_match_proofs WHERE id=$1 AND user_id=$2 FOR UPDATE",[id,user])).rows[0];
+   if(!row)fail('Unknown match proof');if(row.receipt)return row.receipt;if(row.status!=='active'||!row.submitted_trace||!row.verified_result)fail('Match proof expired or abandoned');
+   proof=row.verified_result;
    const clubs=await this.clubs(c,[user]),before=clubs.get(user),locked=await this.locked(c,user);
    // Original result formula, with the result supplied only by the headless verifier.
    const input={...before,squad:row.squad};
@@ -111,8 +161,22 @@ export class MarketHost extends MarketStore{
    await persistEconomyDelta(c,user,before,r.state,locked);clubs.set(user,r.state);await this.persist(c,clubs);
    const [a,b]=proof.result.score,season=await recordSeasonMatch(c,user,{id,mode:row.mode,regular:true,result:a>b?'win':a===b?'draw':'loss',goals:a,against:b,stats:proof.seasonStats?.[0],startedAt:new Date(row.started_at).getTime()},this.seasonClock());
    const receipt={score:proof.result.score,reward,coinsAward:r.coinsAward,xpAward:r.xpAward,matchAward:r.matchAward,season};
-   await c.query("UPDATE legacy_v42_match_proofs SET status='finished',receipt=$2::jsonb WHERE id=$1",[id,JSON.stringify(receipt)]);return receipt;
+   await c.query("UPDATE legacy_v42_match_proofs SET status='finished',receipt=$2::jsonb,submitted_trace=NULL,verified_result=NULL,verification_error=NULL WHERE id=$1",[id,JSON.stringify(receipt)]);return receipt;
   });
+ }
+ async recoverSubmitted(){
+  if(this.closed||this.proofRecoveryBusy||this.verifying)return;
+  this.proofRecoveryBusy=true;
+  try{
+   const ticket=(await this.pool.query("SELECT * FROM legacy_v42_match_proofs WHERE status='active' AND submitted_trace IS NOT NULL ORDER BY submitted_at LIMIT 1")).rows[0];
+   if(ticket)try{await this.completeSubmitted(ticket);this.log('v4652_proof_recovered');}catch(e){this.log('v4652_recovery_retry',{kind:e.name==='Error'?'Error':'other'});}
+  }catch(e){this.log('v4652_recovery_unavailable',{code:e.code||'unknown'});}finally{this.proofRecoveryBusy=false;}
+ }
+ async startProofRecovery(){
+  const rows=(await this.pool.query("SELECT mode,status,receipt IS NOT NULL AS has_receipt,submitted_trace IS NOT NULL AS submitted,count(*)::int AS matches FROM legacy_v42_match_proofs GROUP BY 1,2,3,4")).rows;
+  this.log('v4652_proof_audit',{rows});
+  if(!this.proofRecoveryTimer){this.proofRecoveryTimer=setInterval(()=>void this.recoverSubmitted(),30000);this.proofRecoveryTimer.unref();}
+  void this.recoverSubmitted();
  }
  async list(...args){const result=await super.list(...args);void this.scheduleExpiry();return result;}
  async scheduleExpiry(){
@@ -123,6 +187,6 @@ export class MarketHost extends MarketStore{
   }catch(e){this.log('v42_expiry_schedule_error',{code:e.code||'unknown'});if(!this.closed&&generation===this.expiryGeneration){this.expiryTimer=setTimeout(()=>void this.sweep(),15000);this.expiryTimer.unref();}}
  }
  async sweep(){if(this.closed)return;try{for(let i=0;i<5;i++)if(await this.expireBatch(20)<20)break;}catch(e){this.log('v42_expiry_error',{code:e.code||'unknown'});}finally{await this.scheduleExpiry();}}
- close(){this.closed=true;clearTimeout(this.expiryTimer);}
+ close(){this.closed=true;clearTimeout(this.expiryTimer);clearInterval(this.proofRecoveryTimer);}
 }
 export function deriveMarketSecret(secret){if(typeof secret!=='string'||secret.length<32)fail('Persistent release secret required');return createHmac('sha256',secret).update('LEGACY27/V42/offline-market/v1').digest('hex');}

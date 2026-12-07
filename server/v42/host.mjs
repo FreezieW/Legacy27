@@ -1,5 +1,6 @@
 import {randomUUID,randomBytes,createHmac} from 'node:crypto';
 import {Worker} from 'node:worker_threads';
+import {verifyOwnedLineup} from '../v40/roster.mjs';
 import {MarketStore} from './store.mjs';
 import {compileLegacyEconomy,persistEconomyDelta,identifyEarnedPacks} from './economy.mjs';
 import {initializeInventory,assertEconomySnapshot} from './ownership.mjs';
@@ -68,7 +69,8 @@ export class MarketHost extends MarketStore{
  }
  async matchStart(user,op,mode,club){
   return this.operation(user,op,['match-start',mode,club??null],async c=>{
-   const clubs=await this.clubs(c,[user]),s=clubs.get(user),locked=await this.locked(c,user);
+   const clubs=await this.clubs(c,[user]),before=clubs.get(user),locked=await this.locked(c,user);
+   const s=await verifyOwnedLineup(c,user,{DATA:this.catalog},before,locked);
    if(!allowedSettings.minutes.includes(s.settings.minutes)||!allowedSettings.difficulty.includes(s.settings.difficulty))fail('Invalid match settings');
    const r=this.economy.matchOptions(s,{mode,club},locked),id=randomUUID(),seed=randomBytes(4).readUInt32LE();
    const opts={...r.options,home:r.options.home.map(compact),away:r.options.away.map(compact)};
@@ -78,7 +80,7 @@ export class MarketHost extends MarketStore{
    if(pending)fail('Match reward processing; retry saved trace');
    await c.query("UPDATE legacy_v42_match_proofs SET status='abandoned' WHERE user_id=$1 AND status='active' AND submitted_trace IS NULL",[user]);
    const row=(await c.query('INSERT INTO legacy_v42_match_proofs(id,user_id,mode,seed,options,bench,battle,squad,engine_version) VALUES($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb,$9) RETURNING started_at',[id,user,mode,seed,JSON.stringify(opts),JSON.stringify(bench),JSON.stringify(r.battle),JSON.stringify(s.squad),MATCH_ENGINE_VERSION])).rows[0];
-   if(!same(s,r.state)){clubs.set(user,r.state);await this.persist(c,clubs);}
+   if(!same(before,r.state)){clubs.set(user,r.state);await this.persist(c,clubs);}
    return {id,seed,options:opts,battle:r.battle,engineVersion:MATCH_ENGINE_VERSION,startedAt:row.started_at.toISOString()};
   });
  }

@@ -100,10 +100,10 @@ export class MarketHost extends MarketStore{
    return row?{status:'processing',id:row.id}:{status:'clear'};
   }
   if(!uuid.test(id||''))fail('Unknown match proof');
-  const row=(await this.pool.query("SELECT status,receipt,submitted_at,verification_error,expires_at>clock_timestamp() AS open FROM legacy_v42_match_proofs WHERE id=$1 AND user_id=$2",[id,user])).rows[0];
+  const row=(await this.pool.query("SELECT status,receipt,submitted_at,verification_error,engine_version,expires_at>clock_timestamp() AS open FROM legacy_v42_match_proofs WHERE id=$1 AND user_id=$2",[id,user])).rows[0];
   if(!row)return {status:'unknown'};
   if(row.receipt)return {status:'finished',receipt:row.receipt};
-  return {status:row.status==='active'&&row.submitted_at?'processing':row.status==='active'&&!row.open?'expired':row.status,error:row.verification_error||null};
+  return {status:row.status==='active'&&row.submitted_at?'processing':row.status==='active'&&!row.open&&row.engine_version!==null?'expired':row.status,error:row.verification_error||null};
  }
  async matchFinish(user,id,trace){
   if(!uuid.test(id||''))fail('Unknown match proof');
@@ -112,10 +112,10 @@ export class MarketHost extends MarketStore{
    const row=(await c.query("SELECT *,extract(epoch FROM clock_timestamp()-started_at)*1000 AS elapsed,expires_at>clock_timestamp() AS open FROM legacy_v42_match_proofs WHERE id=$1 AND user_id=$2 FOR UPDATE",[id,user])).rows[0];
    if(!row)fail('Unknown match proof');if(row.receipt)return row;
    if(row.status==='review')fail('Match proof could not be verified');
-   if(row.status!=='active'||(!row.open&&!row.submitted_trace))fail('Match proof expired or abandoned');
+   if(row.status!=='active'||(!row.open&&!row.submitted_trace&&row.engine_version!==null))fail('Match proof expired or abandoned');
    if(!row.submitted_trace){
     if(!trace||!Array.isArray(trace.events)||trace.events.length>MAX_EVENTS||!Number.isInteger(trace.ticks)||trace.ticks>MAX_TICKS||trace.ticks<1)fail('Invalid match trace');
-    if(trace.ticks*1000/60>Number(row.elapsed)+2000)fail('Invalid match trace length or elapsed time');
+    if(trace.ticks*1000/60>Math.min(Number(row.elapsed),new Date(row.expires_at).getTime()-new Date(row.started_at).getTime())+2000)fail('Invalid match trace length or elapsed time');
     const saved=(await c.query("UPDATE legacy_v42_match_proofs SET submitted_trace=$2::jsonb,submitted_at=clock_timestamp(),verification_error=NULL WHERE id=$1 RETURNING submitted_at",[id,JSON.stringify(trace)])).rows[0];
     row.submitted_trace=trace;row.submitted_at=saved.submitted_at;
    }
@@ -127,7 +127,7 @@ export class MarketHost extends MarketStore{
  async completeSubmitted(ticket){
   const {id,user_id:user}=ticket;
   if(ticket.receipt)return ticket.receipt;
-  const elapsed=new Date(ticket.submitted_at).getTime()-new Date(ticket.started_at).getTime();
+  const elapsed=Math.min(new Date(ticket.submitted_at).getTime(),new Date(ticket.expires_at).getTime())-new Date(ticket.started_at).getTime();
   let proof=ticket.verified_result;
   if(!proof){
    try{proof=await this.replay(ticket,ticket.submitted_trace,Math.max(0,elapsed));}

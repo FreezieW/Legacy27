@@ -18,7 +18,7 @@ export function patchV4652Engine(source){
  replace("else if(!isKeeper){const advance=clamp(b.x*side*.23,-10,13);destX=p.homeX+advance*side;destZ=p.homeZ+b.z*.17;}",
  "else if(!isKeeper){const advance=clamp(b.x*side*.23,-10,13);destX=p.homeX+advance*side;destZ=p.homeZ+b.z*.17;if(p.index>=1&&p.index<=4){const line=clamp(b.x*side-34,-39,-9);destX=side*lerp(p.homeX*side,line,.88);destZ=p.homeZ*(p.index===2||p.index===3?.78:.90)+clamp(b.z*.14,-4,4);}}");
  replace("const backLinePenalty=q.index>=2&&q.index<=3?5:0;",
- "const goalSide=(opponent.x-q.x)*side,central=q.index===2||q.index===3;const cover=central&&this.players.some(r=>r!==q&&r.team===q.team&&(r.index===2||r.index===3)&&(opponent.x-r.x)*side>2&&Math.abs(r.z-opponent.z)<12);const backLinePenalty=(central?(cover?1.8:8):0)+(goalSide<-.5?Math.min(8,-goalSide*.75):0)+(1-q.stamina)*4+(1-statUnit(q,'DEF',50))*1.6;");
+ "const goalSide=(opponent.x-q.x)*side,central=q.index===2||q.index===3;const partner=central?this.players[q.team*11+(q.index===2?3:2)]:null;const cover=partner&&(opponent.x-partner.x)*side>2&&Math.abs(partner.z-opponent.z)<12;const backLinePenalty=(central?(cover?1.8:8):0)+(goalSide<-.5?Math.min(8,-goalSide*.75):0)+(1-q.stamina)*4+(1-statUnit(q,'DEF',50))*1.6;");
  replace("const weight=clamp((36-d)/35,0,shape.role==='back'?.22:.60);","const weight=clamp((36-d)/35,0,shape.role==='back'?.28:.65);");
  // Use the existing shot launch and continuous ball physics. Geometry,
  // facing, moving keeper, lane obstruction and technical rating influence
@@ -32,7 +32,7 @@ export function patchV4652Engine(source){
    const technical=clamp(.65*rating+.35*statUnit(p,'DRI'),.2,1);
    const alignment=clamp((face+.15)/1.15,0,1);
    const space=1/(1+.70*pressure+.12*run);
-   const far=clamp(.5-.5*Math.sign(b.z||.001)*Math.sign(aim.targetZ||.001),0,1);
+   const far=.5-.5*Math.tanh(b.z/3)*Math.tanh(aim.targetZ/1.5);
    const range=(center,width)=>Math.exp(-Math.pow((d-center)/width,2));
    const angleFit=Math.exp(-Math.pow((angle-.43)/.38,2));
    const chargeFit=1-clamp(Math.abs(strength-.66)*1.8,0,.7);

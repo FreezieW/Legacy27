@@ -1,6 +1,6 @@
 // V46.5 candidate: shared, anchor-checked gameplay changes; no economy or physics edits.
 export function patchV465Engine(source){
- const replace=(a,b)=>{if(source.split(a).length!==2)throw Error('V46.5 anchor mismatch: '+a.slice(0,100));source=source.replace(a,()=>b);};
+ const replace=(a,b,count=1)=>{if(source.split(a).length!==count+1)throw Error('V46.5 anchor mismatch: '+a.slice(0,100));source=source.split(a).join(b);};
  // Preserve the established 80 PAC pace, increase the gradient around it, cap the fastest.
  replace('const pace=3.70+4.65*Math.pow(t,1.42); // PAC 70 ≈5.2; PAC 90 ≈7.2',
  'const pace=Math.min(8.95,Math.max(3.70,(3.70+4.65*Math.pow(t,1.42))*(1+.30*(t-35/54))));');
@@ -43,5 +43,22 @@ export function patchV465Engine(source){
  // Existing rank, zone, human-control exclusions and supporting-lane logic are retained.
  replace("if(rank>=0&&rank<maxPressers&&inZone&&d<29){","if(rank>=0&&rank<maxPressers&&inZone&&d<29&&p.stamina>.25){");
  replace("b.x-side*(rank===0?1.1:4)","b.x-side*(rank===0?.68:4)");
+ // A chip may trigger an actual body jump, never a larger collision shape.
+ replace("const p=this.players[i];p.diveTimer=Math.max(0,p.diveTimer-dt);",
+ "const p=this.players[i];p.diveTimer=Math.max(0,p.diveTimer-dt);if(p.v465JumpElapsed!=null){p.v465JumpElapsed+=dt;const progress=clamp(p.v465JumpElapsed/.56,0,1);p.v465JumpY=.48*Math.sin(PI*progress);if(progress>=1){p.v465JumpElapsed=null;p.v465JumpY=0;}}");
+ replace("const impactTime=dx/Math.max(5,Math.abs(b.vx)),impactZ=b.z+b.vz*impactTime,impactGap=Math.abs(impactZ-p.z);",
+ "const impactTime=dx/Math.max(5,Math.abs(b.vx)),impactZ=b.z+b.vz*impactTime,impactGap=Math.abs(impactZ-p.z);const impactY=b.y+b.vy*impactTime-7.6*impactTime*impactTime;if(b.shotPhysics?.variant==='chip'&&p.diveTimer<=0&&p.v465JumpElapsed==null&&impactTime>.10&&impactTime<.37&&impactGap<.60&&impactY>1.72&&impactY<2.55){p.v465JumpElapsed=0;p.v465JumpY=0;}");
+ replace("if(dx<4.2&&dx>1.1&&p.diveTimer<=0&&impactGap>.47&&impactGap<1.45){","if(dx<4.2&&dx>1.1&&p.diveTimer<=0&&p.v465JumpElapsed==null&&impactGap>.47&&impactGap<1.45){");
+ replace("dy=y-.11,dz=z-p.z;","dy=y-.11-(p.v465JumpY||0),dz=z-p.z;");
+ replace("p.x+(x-p.x)*size,y*size,p.z+(z-p.z)*size","p.x+(x-p.x)*size,y*size+(p.index===0&&y>.075?(p.v465JumpY||0):0),p.z+(z-p.z)*size");
+ replace("diveHeight:p.diveHeight,v41Pose:p.v41Pose?","diveHeight:p.diveHeight,v465JumpY:p.v465JumpY||0,v41Pose:p.v41Pose?",2);
+ replace("p.diveHeight=u.diveHeight||'low';p.v41Pose=","p.diveHeight=u.diveHeight||'low';p.v465JumpY=lerp(u.v465JumpY||0,v.v465JumpY||0,f);p.v41Pose=");
+ // The normal camera preserves its zoom and tilt but changes ends in each even half.
+ // Simulation coordinates are team-relative; input is transformed at the UI boundary.
+ replace("{x:cx+2.45,y:(53*scale)/zoom,z:cz+(51*scale)/zoom}","{x:cx+(this.half%2===0?-1:1)*2.45,y:(53*scale)/zoom,z:cz+(this.half%2===0?-1:1)*(51*scale)/zoom}");
+ replace("const x=v=>7+(v+FIELD_X)/PITCH.length*(w-14),y=v=>8+(v+FIELD_Z)/PITCH.width*(h-16);","const viewSide=this.half%2===0?-1:1;const x=v=>7+(viewSide*v+FIELD_X)/PITCH.length*(w-14),y=v=>8+(viewSide*v+FIELD_Z)/PITCH.width*(h-16);");
+ // Collective pressing: faster decision response, not an artificial speed boost.
+ replace("(chase?1.13:.86);","(chase?(defending&&p.stamina>.30?1.32:1.13):.86);");
+ replace("p.vz=lerp(p.vz,d>.22?dz/d*targetSpeed*move:0,Math.min(1,dt*aiResponse));","p.vz=lerp(p.vz,d>.22?dz/d*targetSpeed*move:0,Math.min(1,dt*aiResponse));if(!isKeeper){const pressing=chase&&own!==-1&&own!==p.team;const phy=statUnit(p,'PHY');p.stamina=clamp(p.stamina+(pressing?-(.018-.009*phy):.003+.004*phy)*dt,.22,1);}");
  return source;
 }

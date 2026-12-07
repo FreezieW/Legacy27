@@ -43,6 +43,7 @@ jobs:
       - run: node scripts/test-v42-replay.mjs
       # Historical proof and sequential settlement regression on isolated data only.
       - run: node scripts/test-v4652-rewards.mjs
+      # V46.5.2 shared engine and full lineup matrix in test-v42-app.
       - run: node scripts/test-v4652-gameplay.mjs
       - run: npm install --no-save --package-lock=false playwright@1.56.1
       - run: npx playwright install chromium --with-deps

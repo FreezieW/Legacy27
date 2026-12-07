@@ -37,7 +37,7 @@ async function reg(name){
 }
 async function req(a,route,params=null,expected=200){
  const init={headers:{Cookie:a.cookie,Origin:base},signal:AbortSignal.timeout(90000)};
- if(params!==null){init.method='POST';init.headers['Content-Type']='application/json';init.body=JSON.stringify({...params,op:params.op||randomUUID()});}
+ if(params!==null){init.method='POST';init.headers['Content-Type']='application/json';init.body=JSON.stringify({...params,...(route==='match-start'?{engineVersion:'46.5.2'}:{}),op:params.op||randomUUID()});}
  const res=await fetch(base+'/api/v42/'+route,init),data=await res.json();assert.equal(res.status,expected,route+': '+JSON.stringify(data).slice(0,200));return data;
 }
 async function save(a,view,state,expected){
@@ -141,6 +141,7 @@ try{
  const third=await reg('PendingFixture');const {testLeaderboards}=await import('./test-v435-integration.mjs');await testLeaderboards({pool,a,b,c:third,base,original,buyPrice,req,save});
  if(!deploy){const {testV45Rewards}=await import('./test-v45-integration.mjs');await testV45Rewards({pool,original,a,b,third,req});}
  step('V43.6 isolated customization and synchronized kit selection');const {testCustomization}=await import('./test-v436-integration.mjs');await testCustomization({base,a,b,pool,req,stop,start,getBase:()=>base});
+ if(!deploy){step('V46.5.2 verified lineup matrix and real matchmaking');const {testLineups}=await import('./test-v4652-lineups.mjs');await testLineups({pool,original,req,reg,save,base});}
  if(!deploy){const {testSeason46}=await import('./test-v46-integration.mjs');await testSeason46({pool,req,reg,economy,startAt:async now=>{await stop();seasonNow=now;await start();}});}
  if(!deploy){const {testPicks462}=await import('./test-v462-integration.mjs');await testPicks462({pool,req,reg,getBase:()=>base,startAt:async now=>{await stop();pickNow=now;await start();}});}
  console.log('V42 actual HTTP/PostgreSQL app integration passed: migration, save guard, economy, auctions, verified full match, process restart, expiry');

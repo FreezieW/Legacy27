@@ -1,5 +1,6 @@
 import {randomUUID,randomBytes,createHmac} from 'node:crypto';
 import {Worker} from 'node:worker_threads';
+import {verifyOwnedLineup,LineupError} from '../v40/roster.mjs';
 import {MarketStore} from './store.mjs';
 import {compileLegacyEconomy,persistEconomyDelta,identifyEarnedPacks} from './economy.mjs';
 import {initializeInventory,assertEconomySnapshot} from './ownership.mjs';
@@ -8,7 +9,7 @@ import {matchReward} from './economy-config.mjs';
 import {seasonAction,seasonView,recordSeasonMatch} from '../v46/store.mjs';
 import {pickView,redeemPick} from '../v462/picks.mjs';
 import {friendlyEligible,noReward} from './friendly-rewards.mjs';
-export const MATCH_ENGINE_VERSION='46.5.1';
+export const MATCH_ENGINE_VERSION='46.5.2';
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const fail=m=>{throw Error(m);};
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -50,7 +51,14 @@ export class MarketHost extends MarketStore{
  }
  async clubView(user){
   await this.ensureClub(user);
-  return this.tx(async c=>{await this.lock(c);const row=(await c.query('SELECT state,revision FROM legacy_clubs WHERE user_id=$1 FOR UPDATE',[user])).rows[0];return {state:row.state,revision:Number(row.revision),locked:[...await this.locked(c,user)]};});
+  return this.tx(async c=>{await this.lock(c);const row=(await c.query('SELECT state,revision FROM legacy_clubs WHERE user_id=$1 FOR UPDATE',[user])).rows[0];const locked=await this.locked(c,user);let next=row.state;
+   // Repair only unambiguous aliases, and only if all eleven are owned and valid.
+   // Incomplete/ambiguous clubs remain untouched so the editor can be used.
+   if(Array.isArray(next?.squad)&&next.squad.some(id=>id!==null&&!next.cards.some(card=>card.id===id))){
+    try{next=await verifyOwnedLineup(c,user,{DATA:this.catalog},next,locked);}catch(e){if(!(e instanceof LineupError))throw e;}
+    if(next!==row.state){const fixed=(await c.query('UPDATE legacy_clubs SET state=$2::jsonb,revision=revision+1,updated_at=clock_timestamp() WHERE user_id=$1 RETURNING revision',[user,JSON.stringify(next)])).rows[0];row.revision=fixed.revision;}
+   }
+   return {state:next,revision:Number(row.revision),locked:[...locked]};});
  }
  async saveMetadata(c,user,before,requested){return metadataSave(before,requested,await this.locked(c,user),this.catalog);}
  async pickView(user){return pickView(this,user,this.pickClock());}
@@ -68,7 +76,8 @@ export class MarketHost extends MarketStore{
  }
  async matchStart(user,op,mode,club){
   return this.operation(user,op,['match-start',mode,club??null],async c=>{
-   const clubs=await this.clubs(c,[user]),s=clubs.get(user),locked=await this.locked(c,user);
+   const clubs=await this.clubs(c,[user]),before=clubs.get(user),locked=await this.locked(c,user);
+   const s=await verifyOwnedLineup(c,user,{DATA:this.catalog},before,locked);
    if(!allowedSettings.minutes.includes(s.settings.minutes)||!allowedSettings.difficulty.includes(s.settings.difficulty))fail('Invalid match settings');
    const r=this.economy.matchOptions(s,{mode,club},locked),id=randomUUID(),seed=randomBytes(4).readUInt32LE();
    const opts={...r.options,home:r.options.home.map(compact),away:r.options.away.map(compact)};
@@ -78,7 +87,7 @@ export class MarketHost extends MarketStore{
    if(pending)fail('Match reward processing; retry saved trace');
    await c.query("UPDATE legacy_v42_match_proofs SET status='abandoned' WHERE user_id=$1 AND status='active' AND submitted_trace IS NULL",[user]);
    const row=(await c.query('INSERT INTO legacy_v42_match_proofs(id,user_id,mode,seed,options,bench,battle,squad,engine_version) VALUES($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb,$9) RETURNING started_at',[id,user,mode,seed,JSON.stringify(opts),JSON.stringify(bench),JSON.stringify(r.battle),JSON.stringify(s.squad),MATCH_ENGINE_VERSION])).rows[0];
-   if(!same(s,r.state)){clubs.set(user,r.state);await this.persist(c,clubs);}
+   if(!same(before,r.state)){clubs.set(user,r.state);await this.persist(c,clubs);}
    return {id,seed,options:opts,battle:r.battle,engineVersion:MATCH_ENGINE_VERSION,startedAt:row.started_at.toISOString()};
   });
  }

@@ -8,7 +8,7 @@ function replace(s,from,to,count=1){
   if(s.split(from).length!==count+1)throw Error('V40 engine anchor mismatch: '+from.slice(0,100));
   return s.split(from).join(to);
 }
-export function onlineEngineSource(verifiedOriginal){
+export function onlineEngineSource(verifiedOriginal,version='46.5.2'){
   const html=repairMatchStart(verifiedOriginal),start=html.indexOf(BLOCK),end=html.indexOf('</script>',start);
   if(start<0||end<=start)throw Error('Missing V39 engine');
   let s=html.slice(start,end);
@@ -49,14 +49,14 @@ export function onlineEngineSource(verifiedOriginal){
     [" start(){if(this.running)return;"," onlinePenaltySpot(side){return (side===0?1:-1)*(FIELD_X-11);}\n withTeam(side,fn){const old=this.controlledTeam;this.controlledTeam=side;try{return fn();}finally{this.controlledTeam=old;}}\n start(){if(this.running)return;"]
   ];
   for(const [a,b,n] of patches)s=replace(s,a,b,n);
-  return patchV41Engine(s);
+  return patchV41Engine(s,version);
 }
-export function compileOnlineEngine(verifiedOriginal){
+export function compileOnlineEngine(verifiedOriginal,version='46.5.2'){
   const window={devicePixelRatio:1};
   const ctx={};const document={getElementById:()=>({width:200,height:100,getContext:()=>ctx})};
   const canvas={clientWidth:960,clientHeight:540,width:960,height:540,getContext:k=>k==='2d'?ctx:null};
   // This executes trusted, hash-verified repository code only, never input from users.
-  new Function('window','document','GameData','performance','requestAnimationFrame','console',onlineEngineSource(verifiedOriginal))(window,document,{players:[]},{now:()=>0},()=>{}, {warn(){},log(){},error(){}});
+  new Function('window','document','GameData','performance','requestAnimationFrame','console',onlineEngineSource(verifiedOriginal,version))(window,document,{players:[]},{now:()=>0},()=>{}, {warn(){},log(){},error(){}});
   return (opts,callbacks={})=>{
     if(!Array.isArray(opts.home)||opts.home.length!==11||!Array.isArray(opts.away)||opts.away.length!==11)throw Error('Two complete server-validated squads required');
     const game=new window.LegacyMatch(canvas,opts,callbacks);

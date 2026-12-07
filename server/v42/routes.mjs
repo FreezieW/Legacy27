@@ -48,14 +48,14 @@ export function createMarketRouter({store,authenticate,publicOrigin,log=()=>{}})
     else if(action==='offline-buy')result=await store.offlineBuy(user,b.op,b.cycle,b.playerId);
     else if(action==='quicksell')result=await store.quicksell(user,b.op,b.id);
     else if(action==='economy')result=await store.economyAction(user,b.op,b.action,b.args||{});
-    else if(action==='match-start')result=await store.matchStart(user,b.op,b.mode,b.club);
+    else if(action==='match-start'){if(b.engineVersion!=='46.5.2')return send(res,409,{error:'Neue Gameplay-Version verfügbar. Bitte lade die Seite neu.'});result=await store.matchStart(user,b.op,b.mode,b.club);}
     else if(action==='match-finish')result=await store.matchFinish(user,b.id,b.trace);
     else return send(res,404,{error:'Not found'});
    }
    return send(res,200,{...result,serverNow:['season','picks'].includes(action)?result.serverNow:Date.now()});
   }catch(e){
    if(e?.code==='23505')return send(res,409,{error:'Offer already purchased or listed'});
-   if(errors.has(e.message))return send(res,409,{error:e.message});
+   if(e.name==='LineupError'||errors.has(e.message))return send(res,409,{error:e.message});
    // Route and error class only, no SQL parameters, user IDs, credentials or payloads.
    const routeName=/^(search|offline|inventory|club|season|picks|pack-odds|candidates|transfers|list|bid|buy|cancel|watch|hide|offline-buy|quicksell|economy|match-start|match-finish|match-status|reconcile)$/.test(action)?action:'unknown';
    const kind=['ReferenceError','TypeError','RangeError','SyntaxError'].includes(e?.name)?e.name:'Error';

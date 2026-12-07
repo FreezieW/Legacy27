@@ -1,6 +1,7 @@
 // V46.4 additive shared simulation patch. Preserve calibrated launch gravity and input/AI.
 export function patchV464Engine(source){
  const replace=(a,b)=>{if(source.split(a).length!==2)throw Error('V46.4 anchor mismatch: '+a.slice(0,90));source=source.replace(a,()=>b);};
+ replace("moveBall(dt){\n  const b=this.ball;","moveBall(dt){\n  this.v464Sweep=null;const b=this.ball;");
  replace("   b.vy-=15.2*dt;\n",""); // integrate gravity continuously, including contact within the tick
  replace("   if(b.y<=.23){\n    b.y=.23;\n    if(b.shotPhysics?.variant==='lowDriven')b.vy=0;else if(b.vy<-.85)b.vy*=-.39;else b.vy=0;\n    const groundDrag=Math.exp(-(b.shotPhysics?.variant==='lowDriven'?.55:b.shotPhysics?.13:2.1)*dt);\n    b.vx*=groundDrag;b.vz*=groundDrag;\n   }else{\n    b.vx*=Math.exp(-.18*dt);b.vz*=Math.exp(-.18*dt);\n   }\n  }\n  b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt;\n  if(b.y<.22){b.y=.22;b.vy=Math.max(b.vy,0);}",
  "   this.v464FreeBall(dt);\n  }");

@@ -1,3 +1,5 @@
+> **V46.5.1 – Pace Balance & Online Smoothness (07.12.2026), release candidate:** shared pace gradient halved around PAC 80, local render-only movement prediction, remote/camera/ball interpolation, compact snapshots and fixed-rate transport optimizations. No card, reward, content, other gameplay or DB changes. Full CI 47802319066; live verification required. See [V46.5.1 architecture, actual measurements and limitations](docs/V46.5.1.md).
+
 > **V46.5 – Match Experience (07.12.2026), LIVE 11:19:43 CET:** shared match menus, synchronized halftime, actual offline/online highlights incl. recorded Absolute Limbs, confirmed competitive progress, goalkeeper/pace/pressing/shooting/slide adjustments and network diagnostics. Final full CI 47797087149 passed; Render dep-dcb8e8d9el5s73brorrg confirmed live on 451e6aca4b7208efad41fbb51d167d2d060bbefc. Release gate 11:20 CET unchanged. See [V46.5 architecture, tests and remaining limitations](docs/V46.5.md).
 
 # V46.3 – The Final Countdown (07.12.2026) – DEPLOYMENT STARTED

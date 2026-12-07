@@ -64,7 +64,7 @@ export function compileOnlineEngine(verifiedOriginal){
     return game;
   };
 }
-const visualPlayerKeys=['x','z','vx','vz','face','anim','stamina','card','diveTimer','diveDirection','diveTotal','diveHeight','slide','standTackle','stumbleTimer','skill','skillOffsetX','skillOffsetZ','wallJump','keeperThreat','v41Pose'];
+const visualPlayerKeys=['x','z','vx','vz','face','anim','stamina','card','diveTimer','diveDirection','diveTotal','diveHeight','slide','standTackle','stumbleTimer','skill','skillOffsetX','skillOffsetZ','wallJump','keeperThreat','v41Pose','v465JumpY'];
 const copy=(o,keys)=>Object.fromEntries(keys.filter(k=>o[k]!==undefined).map(k=>[k,o[k]]));
 import {observeMatch} from '../v46/stats.mjs';
 export class AuthorityMatch{
@@ -152,7 +152,7 @@ export class AuthorityMatch{
     if(!g.players.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.z))||!Number.isFinite(g.ball.x)||!Number.isFinite(g.ball.z))throw Error('Non-finite authoritative state');
   }
   matchPresentation(){if(this.regulationPresentation)return this.regulationPresentation;const g=this.game,q=v=>Math.round((Number(v)||0)*100)/100;
-    const highlights=g.highlights.filter(h=>h.frames?.length>2).slice(-14).map(h=>{const frames=Array.from({length:Math.min(24,h.frames.length)},(_,i)=>{const f=h.frames[Math.round(i*(h.frames.length-1)/(Math.min(24,h.frames.length)-1))];return {b:[q(f.ball.x),q(f.ball.y),q(f.ball.z),q(f.ball.spin)],c:[q(f.cameraX),q(f.cameraZ)],p:f.players.map(p=>[q(p.x),q(p.z),q(p.face),q(p.anim),q(p.vx),q(p.vz),q(p.diveTimer),q(p.diveDirection),p.diveHeight==='high'?1:0])};});return {...copy(h,['kind','team','scorer','scorerName','minute','metres','speedKmh','simChance','variant','duration']),frames};});
+    const highlights=g.highlights.filter(h=>h.frames?.length>2).slice(-14).map(h=>{const frames=Array.from({length:Math.min(24,h.frames.length)},(_,i)=>{const f=h.frames[Math.round(i*(h.frames.length-1)/(Math.min(24,h.frames.length)-1))];return {b:[q(f.ball.x),q(f.ball.y),q(f.ball.z),q(f.ball.spin)],c:[q(f.cameraX),q(f.cameraZ)],p:f.players.map(p=>[q(p.x),q(p.z),q(p.face),q(p.anim),q(p.vx),q(p.vz),q(p.diveTimer),q(p.diveDirection),p.diveHeight==='high'?1:0,q(p.v465JumpY)])};});return {...copy(h,['kind','team','scorer','scorerName','minute','metres','speedKmh','simChance','variant','duration']),frames};});
     return {facts:structuredClone(g.v465MatchStats),metrics:g.playerMetrics.map(m=>({...m})),base:structuredClone(copy(g,['shots','passes','successfulPasses','possession','fouls','saves','distanceCovered'])),highlights};}
   snapshot(){
     const g=this.game;

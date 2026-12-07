@@ -49,6 +49,7 @@ export class CompetitiveGateway{
   if(m.type==='parity'){c.parity=true;return;}
   if(m.type==='kit'){const r=this.rooms.get(this.registry.byAccount.get(c.id));if(r?.kitSelection&&!r.finishing&&r.record.id===m.matchId&&choose(r.kitSelection,r.record.users.indexOf(c.id),m.id,now))this.broadcast(r,{type:'kit-update',matchId:r.record.id,kit:selectionPacket(r.kitSelection,now)});return;}
   if(m.type==='ready'){const r=this.rooms.get(this.registry.byAccount.get(c.id));if(r&&!r.finishing)r.ready.add(c.id);return;}
+  if(m.type==='half-ready'){const r=this.rooms.get(this.registry.byAccount.get(c.id));if(r&&!r.finishing&&r.started&&r.authority.readyHalf(r.record.users.indexOf(c.id)))this.snapshot(r);return;}
   if(m.type==='skipReplay'){const r=this.rooms.get(this.registry.byAccount.get(c.id));if(r&&!r.finishing)r.authority.skipReplay(r.record.users.indexOf(c.id));return;}
   if(m.type==='activity'){try{this.registry.setActivity(c.id,m.activity);}catch(e){this.fail(c,e);}return;}
   if(m.type==='cancel'){c.token++;this.registry.cancel(c.id);this.send(c,{type:'queue',active:false});return;}
@@ -162,7 +163,7 @@ export class CompetitiveGateway{
    if(this.registry.matches.get(room.record.id)?.disconnected.size)continue;
    if(!room.started){if(room.ready.size===2||now-room.created>=15000){room.started=true;this.snapshot(room);}else{if(this.frame%6===0)this.snapshot(room);continue;}}
    try{
-    room.authority.tick();
+    room.authority.tick(now);
     if(this.frame%3===0||room.authority.result)this.snapshot(room);
     if(room.authority.result)this.finish(room);
    }catch(e){this.log('v40_engine_error',{code:e.name||'error'});this.finish(room,{abandon:true});}

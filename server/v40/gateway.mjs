@@ -145,7 +145,7 @@ export class CompetitiveGateway{
   if(!room.pending||room.saving)return;room.saving=true;
   try{
    const r=await this.store.settle(room.record.id,room.pending.score,room.pending.options);
-   this.broadcast(room,{type:'result',data:r.duplicate&&!r.rewards?{duplicate:true}:r});
+   this.broadcast(room,{type:'result',data:r.duplicate&&!r.rewards?{duplicate:true}:{...r,presentation:room.authority.matchPresentation()}});
    this.rooms.delete(room.record.id);this.registry.finish(room.record.id);
    for(const id of room.record.users){const c=this.clients.get(id);if(c){void this.dashboard(c).catch(()=>{});void this.social(c).catch(()=>{});}}
   }catch(e){room.retryAt=this.clock()+3000;this.log('v40_settlement_retry',{code:e.code||'unknown'});}

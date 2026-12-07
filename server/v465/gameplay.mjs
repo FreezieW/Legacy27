@@ -3,7 +3,7 @@ export function patchV465Engine(source){
  const replace=(a,b)=>{if(source.split(a).length!==2)throw Error('V46.5 anchor mismatch: '+a.slice(0,100));source=source.replace(a,()=>b);};
  // Preserve the established 80 PAC pace, increase the gradient around it, cap the fastest.
  replace('const pace=3.70+4.65*Math.pow(t,1.42); // PAC 70 ≈5.2; PAC 90 ≈7.2',
- 'const pace=Math.min(8.95,(3.70+4.65*Math.pow(t,1.42))*(1+.30*(t-35/54)));');
+ 'const pace=Math.min(8.95,Math.max(3.70,(3.70+4.65*Math.pow(t,1.42))*(1+.30*(t-35/54))));');
  replace("2.5+5.8*statUnit(p,'DRI')+2.2*statUnit(p,'PAC')",
  "2.5+5.8*statUnit(p,'DRI')+4.0*statUnit(p,'PAC')-1.8*35/54");
  replace("2.0+4.2*statUnit(p,'DRI')+1.7*statUnit(p,'PAC')",

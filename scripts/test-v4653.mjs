@@ -12,7 +12,7 @@ assert.equal(competitiveMatchReward([0,0],true,0,[4,3]).total,1800);
 assert.equal(matchReward([3,1],true).total,675);
 const original=readFileSync(new URL('../public/index.html',import.meta.url),'utf8'),dt=1/60;
 let discountCount=0,minMargin=Infinity;const brackets={};
-for(const p of originalCatalog(original).byId.values()){
+for(const p of originalCatalog(original).DATA.byId.values()){
  const old=quote(p,config),now=offlineQuote(p,config),pct=quality(p)!=='gold'||p.ovr>=87?0:p.ovr<80?15:p.ovr<83?12:p.ovr<85?10:5;
  const resale=quicksellValue(p,config,{type:p.type||'common',tradeable:true});
  assert.equal(now,pct?Math.max(resale+1,Math.round(old*(100-pct)/100)):old);

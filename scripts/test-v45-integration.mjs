@@ -18,5 +18,6 @@ export async function testV45Rewards({pool,a,b,third,req}){
  const counter=async user=>Number((await pool.query("SELECT count(*)::int AS n FROM legacy_v45_friendly_rewards WHERE user_id=$1 AND day=(clock_timestamp() AT TIME ZONE 'UTC')::date",[user])).rows[0].n);
  let n=await counter(a.id);await tx(async c=>{await c.query('SELECT pg_advisory_xact_lock(270042)');for(;n<12;n++)assert(await friendlyEligible(c,a.id,randomUUID()));const id=randomUUID();assert(await friendlyEligible(c,a.id,id));assert.equal(await friendlyEligible(c,a.id,id),false);});assert.equal(await counter(a.id),13);
  const capped=await settle('friendly',[3,1]);assert.equal(capped.result.rewards[0].total,0);
+ const newOpponent=await store.begin([a.id,third.id],'friendly'),prior=await coins(a);const award=await store.settle(newOpponent.id,[1,0]);assert.equal(award.rewards[0].total,625);assert.equal(await coins(a),prior+625);
  console.log('V45 isolated PostgreSQL online reward receipts, duplicate score protection, abandon/forfeit no coins, same-opponent anti-farming and unlimited distinct/verified friendly rewards passed');
 }

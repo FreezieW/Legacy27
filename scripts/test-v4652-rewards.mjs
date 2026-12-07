@@ -31,7 +31,7 @@ try{
  const simulate=(t,m=make)=>{let g,result;g=m(t.options,t.seed,{onFoul:()=>resetControls(g),onHalf:()=>resetControls(g),onEnd:r=>{resetControls(g);result=r;}});g.paused=false;const recorder=attachTraceRecorder(g),chunks=[];let offset=0;
  for(let i=0;i<60000&&!g.ended;i++){if(g.onHalf){g.continueHalf();continue;}if(g.restart?.team===0)g.action(g.restart.type==='penalty'?'shoot':'pass',.6);else if(i%100===0)g.action('through',.6,'up');g.stick={x:i%120<60?.6:-.3,z:.15};g.tick(1/60);if(recovery&&!g.ended&&i%300===299){const c=recorder.checkpoint(offset);if(c?.events.length){chunks.push(c);offset+=c.events.length;}}}
  assert(g.ended,'normal full match completed');return {trace:recorder.finish(),score:result.score,chunks};};
- async function ticket(){await host.economyAction(user,randomUUID(),'sb-setup');let s=await view();let club=s.squadBattles.opponents.find(c=>!s.squadBattles.played.includes(c));if(!club){await host.economyAction(user,randomUUID(),'sb-refresh');s=await view();club=s.squadBattles.opponents[0];}return host.matchStart(user,randomUUID(),'squad',club);}
+ async function ticket(who=user){await host.economyAction(who,randomUUID(),'sb-setup');let s=(await host.clubView(who)).state;let club=s.squadBattles.opponents.find(c=>!s.squadBattles.played.includes(c));if(!club){await host.economyAction(who,randomUUID(),'sb-refresh');s=(await host.clubView(who)).state;club=s.squadBattles.opponents[0];}return host.matchStart(who,randomUUID(),'squad',club);}
  const backdate=(id,trace)=>pool.query("UPDATE legacy_v42_match_proofs SET started_at=clock_timestamp()-$2*interval '1 second' WHERE id=$1",[id,Math.ceil(trace.ticks/60)+3]);
  const outcomes={win:0,draw:0,loss:0};let last;
  for(let i=0;i<20;i++){const t=await ticket(),before=await view(),{trace,score,chunks}=simulate(t);await backdate(t.id,trace);
@@ -61,6 +61,21 @@ try{
   }
  }
  if(recovery){const fast=measurements.filter(x=>x.usedCheckpoint),pct=(arr,p)=>arr.slice().sort((a,b)=>a-b)[Math.ceil(arr.length*p)-1];const summary={count:measurements.length,fast:fast.length,baselineWorkerMedianMs:pct(fast.map(x=>x.baselineWorkerMs),.5),finalMedianMs:pct(fast.map(x=>x.finalMs),.5),finalP95Ms:pct(fast.map(x=>x.finalMs),.95),transactionMedianMs:pct(fast.map(x=>x.transactionMs),.5),queryMedian:pct(fast.map(x=>x.queries),.5),outcomes};assert.equal(measurements.length,20);assert(fast.length>=16);assert(summary.finalMedianMs<summary.baselineWorkerMedianMs,'incremental settlement faster than cold full replay');assert(summary.finalP95Ms<=2000,'isolated warmed settlement target');console.log('V4661 performance summary '+JSON.stringify(summary));}
+ if(recovery){
+  // Two real independent match traces finish concurrently. No shared account or production data.
+  const ta=await ticket(user),tb=await ticket(other),a=simulate(ta),b=simulate(tb),beforeA=await view(),beforeB=(await host.clubView(other)).state;
+  await backdate(ta.id,a.trace);await backdate(tb.id,b.trace);
+  const started=performance.now(),[ra,rb]=await Promise.all([host.matchFinish(user,ta.id,a.trace),host.matchFinish(other,tb.id,b.trace)]);
+  assert.deepEqual(ra.score,a.score);assert.deepEqual(rb.score,b.score);assert.equal((await view()).coins,beforeA.coins+ra.coinsAward);assert.equal((await host.clubView(other)).state.coins,beforeB.coins+rb.coinsAward);
+  console.log('V4661 concurrent real match settlements '+JSON.stringify({count:2,ms:Math.round(performance.now()-started)}));last=ta;
+  // Explicit trusted-verifier fixture: exercise the winning settlement branch,
+  // not a claim that the input bot scored a real win.
+  const win=await ticket(user),beforeWin=await view(),actor=win.options.home[9],stats={starters:win.options.home.map(p=>({id:p.id,nation:p.nation,club:p.club,pos:p.pos})),goals:[{id:1,actor,variant:'normal'},{id:2,actor,variant:'normal'},{id:3,actor,variant:'normal'}],assists:[],tackles:[],saves:2};
+  const verified={result:{score:[3,0]},scorers:[actor.id,actor.id,actor.id],ticks:300,seasonStats:[stats,{}]};
+  await pool.query("UPDATE legacy_v42_match_proofs SET submitted_trace=$2::jsonb,submitted_at=clock_timestamp(),verified_result=$3::jsonb WHERE id=$1",[win.id,JSON.stringify({ticks:300,events:[['t',300,[0,0,0,false,false,0,null]]]}),JSON.stringify(verified)]);
+  const wr=await host.matchFinish(user,win.id,null),afterWin=await view();assert.deepEqual(wr.score,[3,0]);assert.equal(wr.coinsAward,1900);assert.equal(afterWin.wins,beforeWin.wins+1);assert.equal(afterWin.coins,beforeWin.coins+1900);assert(afterWin.squadBattles.played.includes(win.battle.club));assert.equal(afterWin.squadBattles.points,beforeWin.squadBattles.points+wr.matchAward.total);assert.deepEqual(await host.matchFinish(user,win.id,null),wr);last=win;
+  console.log('V4661 isolated trusted winning settlement fixture passed, no actual gameplay win asserted');
+ }
  const before=await view();await pool.query("UPDATE legacy_v42_match_proofs SET status='active' WHERE id=$1",[last.id]);await pool.query(read('v42/match-proofs.sql'));assert.equal((await host.matchStatus(user,last.id)).status,'finished');assert.equal((await view()).coins,before.coins);
  const historical=await ticket(),older=simulate(historical,compileReplayEngine(original,'46.5')),prior=await view();
  await pool.query("UPDATE legacy_v42_match_proofs SET engine_version=NULL,started_at='2026-12-07 10:25:00+00',expires_at='2026-12-07 10:51:00+00' WHERE id=$1",[historical.id]);

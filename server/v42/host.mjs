@@ -57,7 +57,7 @@ export class MarketHost extends MarketStore{
   const missing=missingPlayed(state);if(!missing.length)return state;
   const sb=state.squadBattles,from=new Date(Number(sb.week)-300000);if(!Number.isFinite(from.getTime()))return state;
   const rows=(await c.query("SELECT id,battle,jsonb_build_object('score',receipt->'score','matchAward',receipt->'matchAward') AS receipt,submitted_at,started_at FROM legacy_v42_match_proofs WHERE user_id=$1 AND mode='squad' AND status='finished' AND receipt IS NOT NULL AND COALESCE(submitted_at,started_at)>=$2 AND battle->>'club'=ANY($3::text[]) ORDER BY started_at DESC LIMIT 200",[user,from.toISOString(),[...new Set(missing.map(h=>h.club))]])).rows;
-  return repairPlayed(state,rows);
+  const repaired=repairPlayed(state,rows),remaining=missingPlayed(repaired).length;this.log('v4661_historical_repair',{restored:missing.length-remaining,unresolved:remaining});return repaired;
  }
  async clubView(user){
   await this.ensureClub(user);

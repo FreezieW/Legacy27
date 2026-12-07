@@ -93,9 +93,9 @@ async function finishProof(game=null,result=null,fresh=false){
    needsRewardRefresh=!applied;
    if(applied){lastRevision=r.clubPatch.revision;lastLocks=JSON.stringify(r.clubPatch.locked);}
    else{try{const d=await window.__legacyV42RewardRefresh?.();needsRewardRefresh=!d;if(d){lastRevision=d.revision;lastLocks=JSON.stringify(d.locked);}}catch{/* retain confirmed receipt; next start refreshes */}}
-   if(game&&result){try{host.finishUI(game,result,r);}catch{}}
+   let shown=false;if(game&&result){try{shown=host.finishUI(game,result,r)===true;}catch{}}
    host.toast('Matchbelohnung bestätigt.');
-   if(!host.inMatch()&&!game)try{host.render();}catch{}
+   if(!host.inMatch()&&!shown)try{host.render();}catch{}
    return r;
   }
   async function status(){

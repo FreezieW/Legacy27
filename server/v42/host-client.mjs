@@ -5,7 +5,7 @@ const host=window.LegacyV42Host;
 if(!window.__legacyV42Enabled||!host)throw Error('Missing V42 account host');
 const config=await fetch('/v42/config.json',{credentials:'same-origin'}).then(r=>{if(!r.ok)throw Error('Market config unavailable');return r.json();});
 const pendingKey='legacy27-v42-op:'+window.__legacyV42User,proofKey='legacy27-v42-proof:'+window.__legacyV42User;
-let pending=null,proof=null,working=false,market=null,marketRoot=null,lastRevision=null,lastLocks='',refreshing=null,recoveryTask=null,proofTask=null,needsRewardRefresh=false;
+let pending=null,proof=null,working=false,market=null,marketRoot=null,lastRevision=null,lastLocks='',refreshing=null,recoveryTask=null,proofTask=null,needsRewardRefresh=false,liveSettlement=null;
 try{pending=JSON.parse(sessionStorage.getItem(pendingKey)||'null');}catch{}
 try{proof=JSON.parse(localStorage.getItem(proofKey)||'null');}catch{}
 function persistPending(v){pending=v;try{if(v)sessionStorage.setItem(pendingKey,JSON.stringify(v));else sessionStorage.removeItem(pendingKey);}catch{}}
@@ -88,6 +88,7 @@ async function finishProof(game=null,result=null,fresh=false){
  const task=(async()=>{
   async function confirmed(r){
    if(proof?.id===p.id)persistProof(null);
+   if(liveSettlement?.id===p.id)liveSettlement=null;
    const applied=window.__legacyV4661ApplyPatch?.(r.clubPatch)===true;
    needsRewardRefresh=!applied;
    if(applied){lastRevision=r.clubPatch.revision;lastLocks=JSON.stringify(r.clubPatch.locked);}
@@ -101,7 +102,7 @@ async function finishProof(game=null,result=null,fresh=false){
    const state=await read('match-status',{id:p.id});
    if(state.status==='finished'&&state.receipt)return confirmed(state.receipt);
    if(['review','expired','abandoned','unknown'].includes(state.status)){
-    archiveProof(p);host.toast(state.status==='review'?'Spielnachweis konnte nicht eindeutig geprüft werden. Er bleibt gesichert; ein neues Match ist möglich.':'Das frühere Match ist serverseitig beendet. Der Nachweis bleibt gesichert.');
+    archiveProof(p);if(liveSettlement?.id===p.id)liveSettlement=null;host.toast(state.status==='review'?'Spielnachweis konnte nicht eindeutig geprüft werden. Er bleibt gesichert; ein neues Match ist möglich.':'Das frühere Match ist serverseitig beendet. Der Nachweis bleibt gesichert.');
     return {terminal:true};
    }
    return null;
@@ -150,7 +151,7 @@ window.LegacyV42={
  finishMatch:async(game,ticket,result)=>{
   try{
    game.__v4661StopCheckpoint?.();const trace=game.__legacyV42Trace.finish();persistProof({id:ticket.id,trace,op:crypto.randomUUID()});
-   host.toast('Matchbelohnung wird auf dem Server geprüft …');return await finishProof(game,result,true);
+   liveSettlement={id:ticket.id,game,result};host.toast('Matchbelohnung wird auf dem Server geprüft …');return await finishProof(game,result,true);
   }catch(e){host.toast(e.message||'Matchnachweis nicht verfügbar');return null;}
  }
 };
@@ -159,7 +160,7 @@ let retryAfter=0;
 function recoverPending(){
  adoptProof();if(recoveryTask||proofTask||working||host.inMatch()||document.hidden||Date.now()<retryAfter||(!pending&&!proof))return;
  retryAfter=Date.now()+5000;
- const task=proof?finishProof():retryPending();recoveryTask=task;void task.finally(()=>{if(recoveryTask===task)recoveryTask=null;});
+ const task=proof?finishProof(liveSettlement?.game,liveSettlement?.result):retryPending();recoveryTask=task;void task.finally(()=>{if(recoveryTask===task)recoveryTask=null;});
 }
 mount();
 void refresh().catch(()=>{});void recoverPending();

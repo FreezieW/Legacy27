@@ -53,7 +53,7 @@ function blendVisual(a,b,keys,t,limit){
 }
 function createMotion(game,metrics){
  let state=null;
- const input=()=>{const p=controls(game,0);const n=Math.max(1,Math.hypot(p.x,p.z));return {stick:{x:p.x/n,z:p.z/n},keys:{ArrowLeft:!!(p.keys&1),ArrowRight:!!(p.keys&2),ArrowUp:!!(p.keys&4),ArrowDown:!!(p.keys&8)},sprint:p.sprint};};
+ const input=()=>{const p=controls(game,0);const n=Math.max(1,Math.hypot(p.x,p.z)/1.7);return {stick:{x:p.x/n,z:p.z/n},keys:{ArrowLeft:!!(p.keys&1),ArrowRight:!!(p.keys&2),ArrowUp:!!(p.keys&4),ArrowDown:!!(p.keys&8)},sprint:p.sprint};};
  function advance(now){
   const i=state;if(!i)return null;
   const elapsed=Math.max(0,now-i.start),t=clamp(elapsed/i.duration,0,1);
@@ -70,8 +70,8 @@ function createMotion(game,metrics){
    const a=i.from.players[j],o=blendVisual(a,p,PLAYER_VISUAL,t,4);
    // Bounded continuation during small jitter gaps, never across a restart or collision.
    const extra=clamp((elapsed-i.duration)/1000,0,.035);
-   if(extra&&o===p&&!(p.slide||p.standTackle||p.stumbleTimer>0||p.skill||p.v41Pose||p.diveTimer>0)){
-    const vx=Number(p.vx)||0,vz=Number(p.vz)||0;return {...p,x:clamp(p.x+vx*extra,-58.6,58.6),z:clamp(p.z+vz*extra,-36.4,36.4),anim:(p.anim||0)+Math.hypot(vx,vz)*extra*3.2};
+   if(extra&&t===1&&distance(a,p)<=4&&!(p.slide||p.standTackle||p.stumbleTimer>0||p.skill||p.v41Pose||p.diveTimer>0)){
+    const vx=Number(p.vx)||0,vz=Number(p.vz)||0;return {...p,x:clamp(p.x+vx*extra,-58.6,58.6),z:clamp(p.z+vz*extra,-37.4,37.4),anim:(p.anim||0)+Math.hypot(vx,vz)*extra*3.2};
    }
    return o;
   });
@@ -156,7 +156,7 @@ function createReplica(game,room,send,ui){
   const now=performance.now(),packet=controls(game,side),encoded=JSON.stringify(packet);
   if(!force&&now-lastMove<35)return;
   if(!force&&encoded===lastPayload&&now-lastKeep<750)return;
-  if(send(packet)===false)return;lastMove=now;lastKeep=now;lastPayload=encoded;metrics.inputs++;
+  if(send(packet,force)===false)return;lastMove=now;lastKeep=now;lastPayload=encoded;metrics.inputs++;
  }
  const api={
   opponentName:opponent,
@@ -164,7 +164,7 @@ function createReplica(game,room,send,ui){
   performance(){return {...metrics,fps:metrics.frameMs?1000/metrics.frameMs:null};},
   ready(){if(disposed||finished)return;intro=false;send({type:'ready'});updatePaused();},
   quit(){if(finished){ui.returnMenu();return;}if(confirm('Online-Match wirklich aufgeben?')){ui.reset();send({type:'forfeit'});}},
-  pause(toggle){if(disposed||finished||intro||previous?.paused)return;if(toggle===true)return;localPause=toggle===undefined?!localPause:!!toggle;if(localPause){ui.reset();pushInput(true);panel('pause');}else hidePanel();updatePaused();},
+  pause(toggle){if(disposed||finished||intro||previous?.paused)return;if(toggle===true)return;localPause=toggle===undefined?!localPause:!!toggle;motion.clear();if(localPause){ui.reset();pushInput(true);panel('pause');}else hidePanel();updatePaused();},
   half(){localPause=false;panel('half');},
   connection(ok){motion.clear();disconnected=!ok;if(!ok){ui.reset();status.textContent='VERBINDUNG GETRENNT · WIEDERVERBINDUNG';}else{status.textContent='ONLINE · '+opponent;lastPayload='';}updatePaused();},
   reset(){ui.reset();pushInput(true);},

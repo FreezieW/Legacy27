@@ -363,3 +363,7 @@ Release-only fix: Referrer-Policy changed from no-referrer to same-origin to pre
 
 ## V41 – Advanced Gameplay Mechanics (staging)
 Shared V41 patch is applied to immutable repaired original for offline and after V40 two-controller adaptation for server authority. Pass/through arrows and intentional upward gestures, free ballistic crosses/high through passes, attribute/pressure dispersion, aerial-target runs, defensive headers and keeper claims, direct header/volley/rare bicycle pose, compact higher defensive shape and counter retreat, body-sized keeper contact, real loose sprint touches and recovery. No economy, release gate, competitive rules, accounts or schema changes. Original V39 archive unchanged. Original engine has no discovered general offside implementation; V41 adds offside-on-touch for new loft passes, not a comprehensive new offside system for flat passes or interference. Animation poses use the existing primitive renderer, visual realism needs owner acceptance. Actual browser performance not measured. Headless V41 and previous V40.1 parity tests passed on original source; additional recovery and network flight tests pending Render. Full real integration gate required before live.
+
+
+### V46.6.5 Final Launch Polish — Entwicklungsbranch
+- Kandidat (nicht live): Offline-Preisband, Abschirmung, dynamische offensive Läufe, Freistöße/Elfmeter; alte Matchnachweise kompatibel. V46.6.4 bleibt live. Details und Teststand: [V46.6.5](docs/V46.6.5.md).

@@ -23,3 +23,8 @@ ALTER TABLE legacy_v42_match_proofs ADD COLUMN IF NOT EXISTS verification_error 
 -- contradictory status on rows with an existing durable receipt, never mint again.
 UPDATE legacy_v42_match_proofs SET status='finished' WHERE receipt IS NOT NULL AND status<>'finished';
 CREATE INDEX IF NOT EXISTS legacy_v4652_pending_proofs ON legacy_v42_match_proofs(submitted_at) WHERE status='active' AND submitted_trace IS NOT NULL;
+
+ALTER TABLE legacy_v42_match_proofs ADD COLUMN IF NOT EXISTS verified_result jsonb;
+-- Keep rejected evidence for future investigation without awarding a claimed score.
+ALTER TABLE legacy_v42_match_proofs DROP CONSTRAINT IF EXISTS legacy_v42_match_proofs_status_check;
+ALTER TABLE legacy_v42_match_proofs ADD CONSTRAINT legacy_v42_match_proofs_status_check CHECK(status IN ('active','finished','abandoned','review'));

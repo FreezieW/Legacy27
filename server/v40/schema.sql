@@ -75,3 +75,6 @@ ALTER TABLE legacy_v40_matches ADD COLUMN IF NOT EXISTS shootout_away integer CH
 -- V43.5: distinguish regular match goals from awarded forfeit scores; legacy results stay unknown.
 ALTER TABLE legacy_v40_matches ADD COLUMN IF NOT EXISTS completion_kind text CHECK(completion_kind IN ('regular','forfeit','abandoned'));
 CREATE INDEX IF NOT EXISTS legacy_v435_match_week ON legacy_v40_matches(week_key,id) WHERE status='finished' AND mode<>'friendly';
+
+-- V46.5.3: null denotes historical reward policy; only new server-created matches are tagged.
+ALTER TABLE legacy_v40_matches ADD COLUMN IF NOT EXISTS reward_version text;

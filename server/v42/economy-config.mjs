@@ -40,6 +40,14 @@ export function matchReward(score,online=false,side=0,shootout=null){
  const base=online?(x>y?600:x===y?450:350):(x>y?450:x===y?350:250),goalBonus=Math.min(125,a*25);
  return {base,goalBonus,total:base+goalBonus};
 }
+// V46.5.3 only for newly started competitive matches; legacy friendlies and proofs retain matchReward.
+export function competitiveMatchReward(score,online=false,side=0,shootout=null){
+ const a=score[side],b=score[1-side],result=shootout||score,x=result[side],y=result[1-side];
+ if(![a,b,x,y].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error('Invalid server score');
+ const base=online?(x>y?1600:x===y?1100:750):(x>y?1400:x===y?900:600);
+ const goalBonus=Math.min(500,a*100),cleanSheetBonus=x>y&&b===0?200:0;
+ return {base,goalBonus,cleanSheetBonus,total:base+goalBonus+cleanSheetBonus};
+}
 export function quickValue(p,c,card,legacyHero){
  if(card&&card.tradeable!==true)return 0;
  const k=kind(p),rare=(card?.type??p?.type)==='rare',r=p.ovr;

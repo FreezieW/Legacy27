@@ -25,6 +25,14 @@ export function quote(p,c){
  if(k==='promo')value*=1.5;
  return Math.min(c.maxPrice,Math.max(lo,Math.round(value/50)*50));
 }
+// Offline-only quote. Keep the online quote, limits and all card/pack data unchanged.
+export function offlineQuote(p,c){
+ const prior=quote(p,c);
+ if(quality(p)!=='gold'||p.ovr>=87)return prior;
+ const percent=p.ovr<80?15:p.ovr<83?12:p.ovr<85?10:5;
+ const resale=quicksellValue(p,c,{tradeable:true,type:p.type||'common'});
+ return Math.max(resale+1,Math.round(prior*(100-percent)/100));
+}
 export function limits(p,c){const v=quote(p,c);return {min:Math.max(c.minimumPrice,Math.floor(v*c.onlineLowFactor/50)*50),max:Math.min(c.maxPrice,Math.ceil(v*c.onlineHighFactor/50)*50)};}
 export function legacyHeroQuicksell(p,c){return Math.max(0,Math.min(Math.floor((Number(p.price)||0)*.35),Math.floor(limits(p,c).min*.5)));}
 export function quicksellValue(p,c,card){return quickValue(p,c,card,legacyHeroQuicksell);}

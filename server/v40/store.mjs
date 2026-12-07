@@ -4,7 +4,7 @@ import {randomUUID} from 'node:crypto';
 import * as R from './competitive.mjs';
 import {resolveLineup,verifyOwnedLineup,LineupError} from './roster.mjs';
 import {initializeInventory} from '../v42/ownership.mjs';
-import {matchReward} from '../v42/economy-config.mjs';
+import {matchReward,competitiveMatchReward} from '../v42/economy-config.mjs';
 import {recordSeasonMatch} from '../v46/store.mjs';
 import {friendlyEligible,noReward} from '../v42/friendly-rewards.mjs';
 
@@ -145,7 +145,7 @@ export class CompetitiveStore{
     }
     const clubs=await this.validatedClubs(c,ids);
     const id=randomUUID();
-    await c.query('INSERT INTO legacy_v40_matches(id,mode,week_key,weekend_key) VALUES($1,$2,$3,$4)',[id,mode,p.rivalsKey,p.championsKey]);
+    await c.query('INSERT INTO legacy_v40_matches(id,mode,week_key,weekend_key,reward_version) VALUES($1,$2,$3,$4,$5)',[id,mode,p.rivalsKey,p.championsKey,'46.5.3']);
     for(let i=0;i<2;i++)await c.query('INSERT INTO legacy_v40_participants(match_id,user_id,side) VALUES($1,$2,$3)',[id,ids[i],i]);
     return {id,mode,users:[...ids],clubs:ids.map(u=>clubs.find(x=>x.id===u)),period:p};
   }
@@ -156,7 +156,7 @@ export class CompetitiveStore{
   async settle(matchId,score,{forfeit=null,abandon=false,shootout=null,seasonStats=null,seasonStartedAt=null}={}){
     matchId=requireId(matchId);score=canonicalScore(score);if(forfeit!==null)forfeit=requireId(forfeit);if(shootout!==null){shootout=canonicalScore(shootout);if(score[0]!==score[1]||shootout[0]===shootout[1])throw Error('Invalid shootout result');}
     return this.tx(async c=>{
-      const match=await one(c,`SELECT id,mode,status,week_key::text AS week,weekend_key::text AS weekend${this.economyRewards?',economy_receipt':''} FROM legacy_v40_matches WHERE id=$1 FOR UPDATE`,[matchId]);
+      const match=await one(c,`SELECT id,mode,status,week_key::text AS week,weekend_key::text AS weekend${this.economyRewards?',economy_receipt,reward_version':''} FROM legacy_v40_matches WHERE id=$1 FOR UPDATE`,[matchId]);
       if(!match)throw Error('Unknown match');
       if(match.status!=='active')return this.economyRewards&&match.economy_receipt?{...match.economy_receipt,duplicate:true}:{duplicate:true};
       const players=await rows(c,'SELECT user_id,side FROM legacy_v40_participants WHERE match_id=$1 ORDER BY side',[matchId]);
@@ -195,7 +195,7 @@ export class CompetitiveStore{
           if(clubs.length!==2)throw Error('Club unavailable');
           for(let side=0;side<2;side++){
             if(match.mode==='friendly'&&!await friendlyEligible(c,ids[side],matchId,ids[1-side])){rewards[side]=noReward('Freundschaftsspiel-Limit erreicht');continue;}
-            const reward=matchReward(score,true,side,shootout),club=clubs.find(x=>x.user_id===ids[side]);
+            const reward=match.mode!=='friendly'&&match.reward_version==='46.5.3'?competitiveMatchReward(score,true,side,shootout):matchReward(score,true,side,shootout),club=clubs.find(x=>x.user_id===ids[side]);
             if(!integer(club.state?.coins)||!integer(club.state.coins+reward.total))throw Error('Invalid club balance');
             const state={...club.state,coins:club.state.coins+reward.total};await c.query('UPDATE legacy_clubs SET state=$2::jsonb,revision=revision+1,updated_at=now() WHERE user_id=$1',[ids[side],JSON.stringify(state)]);rewards[side]=reward;if(seasonStats?.[side])season[side]=await recordSeasonMatch(c,ids[side],{id:matchId,mode:match.mode,regular:true,result:R.outcome(shootout??score,side),goals:score[side],against:score[1-side],stats:seasonStats[side],startedAt:seasonStartedAt},this.clock());
           }

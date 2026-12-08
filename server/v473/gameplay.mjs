@@ -2,7 +2,8 @@
 export function patchV473Engine(source){
  const replace=(a,b)=>{if(source.split(a).length!==2)throw Error('V47.3 anchor: '+a.slice(0,115)+' count '+(source.split(a).length-1));source=source.replace(a,()=>b);};
  replace(":(p.keeperThreat?7.4:5.0)+reflex*(p.keeperThreat?2.3:1.8);",":(p.keeperThreat?4.6:3.6)+reflex*.65;");
- replace("Math.max(6,10.8+(p.info.stats.REF||73)/100*4.4)","Math.max(3.8,4.15+(p.info.stats.REF||73)/100*.65)");
+ replace("keeperTime=dist(p,b)/Math.max(6,10.8+(p.info.stats.REF||73)/100*4.4)","keeperTime=dist(p,b)/Math.max(3.8,4.15+(p.info.stats.REF||73)/100*.65)");
+ replace("intercept=dist(p,b)/Math.max(6,10.8+(p.info.stats.REF||73)/100*4.4)","intercept=dist(p,b)/Math.max(3.8,4.15+(p.info.stats.REF||73)/100*.65)");
  replace("if(Math.random()<.48+statUnit(p,'REF',72)*.25){this.receiveBall(this.players.indexOf(p));","if(Math.random()<.48+statUnit(p,'REF',72)*.25){if(this.v473CrossPunch(p,b))return;this.receiveBall(this.players.indexOf(p));");
  replace("speed>19&&b.owner===null&&!this.goalFlow&&!this.restart","speed>(Math.abs(b.x)>FIELD_X-23&&(b.v41Flight?.kind==='cross'||b.shotPhysics)?12:19)&&b.owner===null&&!this.goalFlow&&!this.restart");
  replace("const lastTeam=this.lastTouchTeam===0||this.lastTouchTeam===1?this.lastTouchTeam:0;\n if(Math.abs(b.x)>FIELD_X){","const lastTeam=this.lastTouchTeam===0||this.lastTouchTeam===1?this.lastTouchTeam:0;\n if(Math.abs(b.x)>FIELD_X+.12){");

@@ -153,8 +153,8 @@ function createReplica(game,room,send,ui){
  function updatePaused(){game.paused=finished||disconnected||localPause||intro||!!previous?.paused||!!previous?.waiting;}
  function pushInput(force=false){
   if(disposed||finished||disconnected||previous?.onHalf)return;
-  const now=performance.now(),packet=controls(game,side),encoded=JSON.stringify(packet);
-  if(!force&&now-lastMove<35)return;
+  const now=performance.now();if(!force&&now-lastMove<35)return;
+  const packet=controls(game,side),encoded=JSON.stringify(packet);
   if(!force&&encoded===lastPayload&&now-lastKeep<750)return;
   if(send(packet,force)===false)return;lastMove=now;lastKeep=now;lastPayload=encoded;metrics.inputs++;
  }
@@ -213,13 +213,13 @@ function createReplica(game,room,send,ui){
  // Original frame, renderer, HUD, joystick and action handlers remain in place. Never tick client physics.
  game.tick=()=>{};
  // Render only; restore canonical state in finally, including animation and camera.
- const render=game.render.bind(game);game.render=function(...args){
+ const render=game.render.bind(game),saveP=Array.from({length:22},()=>new Array(PLAYER_VISUAL.length)),saveB=new Array(BALL_VISUAL.length);game.render=function(...args){
   const now=performance.now();if(metrics.lastFrame){const dt=now-metrics.lastFrame;if(dt>0&&dt<500){metrics.frameMs=metrics.frameMs==null?dt:.9*metrics.frameMs+.1*dt;metrics.maxFrameMs=Math.max(metrics.maxFrameMs,dt);}}metrics.lastFrame=now;metrics.frames++;
   if(game.paused||game.ended)return render(...args);pushInput();
   const visual=motion.sample(now);if(!visual)return render(...args);
-  const saveP=game.players.map(p=>PLAYER_VISUAL.map(k=>p[k])),saveB=BALL_VISUAL.map(k=>game.ball[k]),camera=[game.cameraX,game.cameraZ];
+  for(let j=0;j<game.players.length;j++)for(let i=0;i<PLAYER_VISUAL.length;i++)saveP[j][i]=game.players[j][PLAYER_VISUAL[i]];for(let i=0;i<BALL_VISUAL.length;i++)saveB[i]=game.ball[BALL_VISUAL[i]];const cameraX=game.cameraX,cameraZ=game.cameraZ;
   try{for(let j=0;j<game.players.length;j++)for(const k of PLAYER_VISUAL)if(Number.isFinite(visual.players[j][k]))game.players[j][k]=visual.players[j][k];for(const k of BALL_VISUAL)if(Number.isFinite(visual.ball[k]))game.ball[k]=visual.ball[k];if(Number.isFinite(visual.cameraX))game.cameraX=visual.cameraX;if(Number.isFinite(visual.cameraZ))game.cameraZ=visual.cameraZ;return render(...args);}
-  finally{for(let j=0;j<game.players.length;j++)PLAYER_VISUAL.forEach((k,i)=>game.players[j][k]=saveP[j][i]);BALL_VISUAL.forEach((k,i)=>game.ball[k]=saveB[i]);[game.cameraX,game.cameraZ]=camera;}
+  finally{for(let j=0;j<game.players.length;j++)for(let i=0;i<PLAYER_VISUAL.length;i++)game.players[j][PLAYER_VISUAL[i]]=saveP[j][i];for(let i=0;i<BALL_VISUAL.length;i++)game.ball[BALL_VISUAL[i]]=saveB[i];game.cameraX=cameraX;game.cameraZ=cameraZ;}
  };
  game.action=(act,power=.5,swipe='')=>{if(game.paused||game.v438Replay||game.v440Intro||game.goalFlow?.phase==='limbs'||finished||disconnected)return;if(act==='second')game.secondDefender=true;if(act==='sprint')game.sprint=true;pushInput(true);send({type:'action',action:act,power,swipe});};
  game.pause=toggle=>api.pause(toggle);

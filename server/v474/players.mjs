@@ -63,6 +63,57 @@ function installFootballers() {
     }
     cache.set(key,value);return value;
   }
+  // Combine rigid body sections into one indexed draw. Vertices select a joint matrix.
+  function createSkinBatch(r) {
+    const gl=r.gl, capacity=36;
+    if(gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS)<capacity*5+5)return null;
+    const vs='attribute vec3 position,normal;attribute float joint;uniform mat4 camera,matrix[36];uniform vec4 tint[36];varying vec3 shade;void main(){int j=int(joint);mat4 m=matrix[j];vec4 world=m*vec4(position,1.);vec3 n=normalize(mat3(m)*normal);float light=.78+.22*max(0.,dot(n,normalize(vec3(-.5,1.,.8))));shade=mix(tint[j].rgb*light,vec3(.38,.47,.51),.10*clamp(length(world.xyz-vec3(0.,45.,75.))/250.,0.,.38));gl_Position=camera*world;}';
+    const fs='precision mediump float;varying vec3 shade;void main(){gl_FragColor=vec4(shade,1.);}';
+    const program=gl.createProgram();
+    for(const [type,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){
+      const shader=gl.createShader(type);gl.shaderSource(shader,src);gl.compileShader(shader);gl.attachShader(program,shader);gl.deleteShader(shader);
+    }
+    gl.linkProgram(program);
+    if(!gl.getProgramParameter(program,gl.LINK_STATUS)){gl.deleteProgram(program);return null;}
+    const pos=gl.getAttribLocation(program,'position'),norm=gl.getAttribLocation(program,'normal'),joint=gl.getAttribLocation(program,'joint');
+    const matrix=gl.getUniformLocation(program,'matrix[0]'),tint=gl.getUniformLocation(program,'tint[0]'),camera=gl.getUniformLocation(program,'camera');
+    const matrices=new Float32Array(16*capacity),colors=new Float32Array(4*capacity);
+    const slots=Array.from({length:capacity},(_,j)=>matrices.subarray(j*16,j*16+16));
+    const geometry=Object.fromEntries(Object.entries(shapes).map(([k,rows])=>[k,profile(rows)]));
+    geometry.sphere=sphereGeo(5,8);geometry.round=cubeGeo();
+    const cache=new Map(),sequence=[];let count=0;
+    function build(){
+      const vertices=[],indices=[];
+      for(let j=0;j<count;j++){
+        const src=geometry[sequence[j]],offset=vertices.length/7;
+        for(let i=0;i<src.p.length;i+=3)vertices.push(src.p[i],src.p[i+1],src.p[i+2],src.n[i],src.n[i+1],src.n[i+2],j);
+        for(const i of src.idx)indices.push(offset+i);
+      }
+      const buf=gl.createBuffer(),idx=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+      gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.STATIC_DRAW);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,idx);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(indices),gl.STATIC_DRAW);return {buf,idx,length:indices.length};
+    }
+    function flush(){
+      if(!count)return;
+      const key=sequence.join('|');let layout=cache.get(key);
+      if(!layout){
+        if(cache.size>=32){const first=cache.keys().next().value,old=cache.get(first);gl.deleteBuffer(old.buf);gl.deleteBuffer(old.idx);cache.delete(first);}
+        layout=build();cache.set(key,layout);
+      }
+      gl.useProgram(program);gl.uniformMatrix4fv(camera,false,r.pv);gl.uniformMatrix4fv(matrix,false,matrices);gl.uniform4fv(tint,colors);
+      gl.bindBuffer(gl.ARRAY_BUFFER,layout.buf);
+      for(const [attr,size,offset] of [[pos,3,0],[norm,3,12],[joint,1,24]]){
+        gl.enableVertexAttribArray(attr);gl.vertexAttribPointer(attr,size,gl.FLOAT,false,28,offset);
+      }
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,layout.idx);gl.depthMask(true);gl.drawElements(gl.TRIANGLES,layout.length,gl.UNSIGNED_SHORT,0);
+      gl.disableVertexAttribArray(joint);gl.useProgram(r.prog);r.v4664BoundMesh=null;count=0;sequence.length=0;
+    }
+    return {draw(name,x,y,z,w,h,d,c,rot){
+      if(!geometry[name]){flush();r.draw(name,x,y,z,w,h,d,c,rot);return;}
+      if(count===capacity)flush();sequence[count]=name;
+      Mat.model(x,y,z,w,h,d,rot,slots[count]);colors.set(c,count*4);count++;
+    },flush,dispose(){for(const v of cache.values()){gl.deleteBuffer(v.buf);gl.deleteBuffer(v.idx);}gl.deleteProgram(program);cache.clear();}};
+  }
   const drawBall=MatchGame.prototype.renderBall;
   MatchGame.prototype.renderBall=function(){
     const b=this.ball,held=b?.owner,p=Number.isInteger(held)?this.players?.[held]:null;
@@ -84,6 +135,8 @@ function installFootballers() {
         Math.abs(pv[1]*p.x+pv[5]+pv[9]*p.z+pv[13])>w+margin)return;
     }
     if(r.gl&&!r.meshes.jersey)for(const [name,rows] of Object.entries(shapes))r.meshes[name]=r.makeMesh(profile(rows));
+    if(r.gl&&r.playerBatch===undefined)r.playerBatch=createSkinBatch(r);
+    const batch=r.playerBatch,draw=batch?batch.draw:r.draw.bind(r);
     const kit=(keeper?this.opts?.keeperKits:this.opts?.visualKits)?.[p.team];
     const shirt=pigment(kit?.main||(keeper?(p.team?'#42c79e':'#e3b64c'):(p.team?'#d74251':'#176acb')));
     const shorts=pigment(kit?.shorts||(keeper?'#1a3146':p.team?'#262c47':'#e9ecef'));
@@ -101,6 +154,8 @@ function installFootballers() {
     st.turn+=(clamp((speed>.2?turn:0)/Math.max(.015,dt)*.055,-.33,.33)-st.turn)*blend;
     const b=this.ball, owns=b?.owner===i;
     const restart=this.restart?.index===i?this.restart.type:null;
+    const incoming=b&&b.owner===null&&Math.hypot(p.x-b.x,p.z-b.z)<1.9;
+    if(incoming){st.contactX=b.x;st.contactZ=b.z;st.contactY=b.y;}
     const recentFlight=b?.owner===null&&b?.from===i&&b.lock>0;
     const release=!owns&&!restart&&b?.from===i&&(st.owner||st.restart||(recentFlight&&!st.flight));
     st.flight=recentFlight;
@@ -115,12 +170,20 @@ function installFootballers() {
     else st.kick=Math.max(0,st.kick-dt*3.6);
     st.restart=restart;st.owner=owns;st.x=p.x;st.z=p.z;st.time=now;st.face=p.face;
     const pose=p.v41Pose,arc=v=>Math.sin(Math.PI*clamp(v,0,1)),aerial=pose?arc(pose.elapsed/pose.duration):0;
-    const slide=p.slide?arc(p.slide.elapsed/p.slide.duration):0,dive=keeper&&p.diveTimer>0?arc(1-p.diveTimer/(p.diveTotal||.88)):0;
+    const slideTarget=p.slide?arc(p.slide.elapsed/p.slide.duration):0;
+    const diveTarget=keeper&&p.diveTimer>0?arc(1-p.diveTimer/(p.diveTotal||.88)):0;
+    const slide=st.slide=slideTarget||Math.max(0,(st.slide||0)-dt*5);
+    const dive=st.dive=diveTarget||Math.max(0,(st.dive||0)-dt*5);
     const celebration=this.celebrationTimer>0&&p.team===this.lastGoalTeam,style=this.opts?.visualCelebrations?.[p.team]??this.goalStyle;
     const throwIn=this.restart?.index===i&&this.restart?.type==='throwin';
     const cheer=celebration?Math.sin((3.15-this.celebrationTimer)*7):0;
     const ended=this.ended&&this.score,won=ended&&this.score[p.team]>this.score[1-p.team];
     const disappointed=(ended&&this.score[p.team]<this.score[1-p.team])||(this.celebrationTimer>0&&!celebration);
+    if(this.restart?.type==='goalkick'&&!st.wasGoalKick&&st.wasShooter)st.miss=1;
+    st.wasGoalKick=this.restart?.type==='goalkick';
+    if(b?.shotPhysics)st.wasShooter=b.from===i;
+    if(owns)st.wasShooter=false;
+    st.miss=Math.max(0,(st.miss||0)-dt);
     const booking=p.card&&p.card!==st.card;st.card=p.card;
     st.protest=booking?.9:Math.max(0,(st.protest||0)-dt);
     const charge=restart?clamp(Number(this.shotCharging)||0,0,1):ready;
@@ -134,7 +197,8 @@ function installFootballers() {
     const lean=.12*stride+ready*.15+receive*.06+.08*header+.1*disappointed-.9*slide-1.42*bike+.15*(p.stumbleTimer>0);
     const roll=(celebration?cheer*.045:0)+st.turn+.15*feint+dive*1.48*(p.diveDirection||1)*(-sn||1);
     const cp=Math.cos(lean),sp=Math.sin(lean),cr=Math.cos(roll),sr=Math.sin(roll);
-    const crouch=(keeper?.12:0)+.16*(p.stumbleTimer>0?arc(p.stumbleTimer/.55):0)+.45*slide+.5*dive;
+    const shield=owns&&this.v4665Shielded&&this.players?.some(q=>q.team!==p.team&&Math.hypot(q.x-p.x,q.z-p.z)<1.9&&this.v4665Shielded(q,p,b))?1:0;
+    const crouch=.04*st.miss+.045*shield+(keeper?.12:0)+.16*(p.stumbleTimer>0?arc(p.stumbleTimer/.55):0)+.45*slide+.5*dive;
     const lift=(dive&&p.diveHeight==='high'?.39*dive:0)+(p.v465JumpY||0)+(p.wallJump>0?.16:0)+aerial*(header?.34:bike?.48:.1)+(celebration&&style===0?Math.abs(cheer)*.13:0);
     function point(x,y,z){
       const dy=y-.89,ry=dy*cp-z*sp,rz=z*cp+dy*sp,rx=x*cr+ry*sr;
@@ -142,7 +206,7 @@ function installFootballers() {
     }
     const mesh=name=>r.gl?name:(shapes[name]?'sphere':name);
     function blob(name,x,y,z,w,height,d,col){
-      const q=point(x,y,z);r.draw(mesh(name),q[0],q[1],q[2],w*h,height*h,d*h,col,yaw);
+      const q=point(x,y,z);draw(mesh(name),q[0],q[1],q[2],w*h,height*h,d*h,col,yaw);
     }
     function limb(name,a,b,w,d,col){
       const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2];
@@ -167,7 +231,7 @@ function installFootballers() {
         }});
         return;
       }
-      r.draw(mesh(name),(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,w*h,Math.hypot(dx,dy,dz)+.022*h,d*h,col,{axis:[dx,dy,dz],yaw});
+      draw(mesh(name),(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,w*h,Math.hypot(dx,dy,dz)+.022*h,d*h,col,{axis:[dx,dy,dz],yaw});
     }
     r.layer=4;this.v4664Shadow?.(p.x,p.z,.8,.36,yaw);
     const breath=.009*Math.sin(now*2+p.index),chest=1.43+breath;
@@ -180,7 +244,7 @@ function installFootballers() {
     }
     blob('sphere',0,1.44,.006,.18,.061,.17,trim);
     limb('arm',point(0,1.43,0),point(0,1.54,0),.108,.12,skin);
-    const head=1.64+breath;
+    const head=1.64+breath-.025*st.miss;
     limb('face',point(0,head-.117,.008),point(0,head+.134,.014+header*.08),.177,.202,skin);
     if(model.hairStyle==='long'||model.hairStyle==='bun')blob('sphere',0,head+.015,-.088,.145,.12,.088,hair);
     if(model.hairStyle==='curly')for(const side of [-1,1])blob('sphere',side*.063,head+.088,-.005,.074,.089,.147,hair);
@@ -191,7 +255,7 @@ function installFootballers() {
       const back=point(0,1.235,-.139),cam=r.camera;
       if(cam&&(cam.x-p.x)*sn+(cam.z-p.z)*cs<0){
         const print=shirtPrint(r,String(info.last||info.name||'').toUpperCase(),info.shirtNumber||info.number||p.index+1);
-        if(r.gl)r.draw(print.mesh,...back,.265*h,.208*h,.22*h,pigment(shirt[0]+shirt[1]+shirt[2]>2?'#172130':'#ffffff'),yaw);
+        if(r.gl)draw(print.mesh,...back,.265*h,.208*h,.22*h,pigment(shirt[0]+shirt[1]+shirt[2]>2?'#172130':'#ffffff'),yaw);
         else {
           const screen=r.project(r.pv,...back),top=r.project(r.pv,back[0],back[1]+.208*h,back[2]);
           if(screen&&top){const height=Math.abs(top.y-screen.y);r.commands.push({layer:r.layer,depth:Math.hypot(cam.x-back[0],cam.y-back[1],cam.z-back[2])-.02,fn:ctx=>ctx.drawImage(print.canvas,screen.x-height*.64,screen.y-height*.5,height*1.28,height)});}
@@ -218,7 +282,7 @@ function installFootballers() {
       const hip=point(side*.099*width,.89,0);
       const knee=point(side*(.10+Math.abs(lateral)*.035),.50+.1*Math.max(0,swing)+follow*.19,.043+swing*.15*direction+follow*.42+reach*.56);
       const footSet=charge*(kicking?-.05:.065);
-      const ankleX=side*footSet+(kicking&&st.kind==='finesse'?kick*.16:0)+side*.115+swing*lateral*.22+sweep;
+      const ankleX=side*(footSet+.025*shield)+(kicking&&st.kind==='finesse'?kick*.16:0)+side*.115+swing*lateral*.22+sweep;
       const ankleZ=swing*.34*direction+reach+follow*.69+touch+drag-(kicking?charge*.31:0)+(kicking?receive*.12:0);
       const ankleY=.09+(kicking?receive*Math.min(.35,st.receiveHeight||0)*.35:0)+crouch*(1-slide)*(1-dive)+Math.max(0,side*Math.cos(st.phase))*stride*.16+follow*.31;
       const ankle=point(ankleX,ankleY,ankleZ);
@@ -229,18 +293,26 @@ function installFootballers() {
       limb('calf',ankle,knee,.108*width,.129,socks);
       blob('shoe',ankleX,ankleY-.027,ankleZ+.057,.113,.091,.245,boot);
       const swingArm=-side*wave*stride;
-      const raise=throwIn?.85:throwing?kick*.8:won?.63:celebration?(style===2&&side<0?.12:.69+.1*cheer):st.protest*.35+(keeper?.16:0);
+      const raise=throwIn?.85:throwing?kick*.8:won?.63:celebration?(style===2&&side<0?.12:.69+.1*cheer):st.protest*.35+st.miss*.23+(keeper?(p.keeperThreat?.24:.16):0);
       const releaseArm=kick*(st.kind==='power'?.22:.07)*side;
       const readyArm=charge*.15*side;
 
       const shoulder=point(side*.187*width,chest-.024,0);
       const elbow=point(side*(.233*width+raise*.22+Math.abs(releaseArm)+Math.abs(readyArm)),1.18+raise*.48+header*.18,.02+swingArm*.16+releaseArm-readyArm);
       const catching=keeper&&(owns||p.v465JumpY>0||punch>0);
-      const hand=point(side*(catching?.105:.223+raise*.35+dive*.12),.992+raise+dive*(p.diveHeight==='high'?.68:.36)+(catching?.25:0)+punch*.36,.082+swingArm*.22+stride*.068+(catching?.17:0));
+      const hand=point(side*(catching?.105:.223+raise*.35+dive*.12),.992+raise+dive*(p.diveHeight==='high'?.68:.36)+(catching?.25:0)+punch*.36,.082+swingArm*.22+stride*.068-.12*shield+(catching?.17:0));
+      if(keeper&&(dive||punch)&&Number.isFinite(st.contactX)){
+        const tx=st.contactX-hand[0],ty=st.contactY-hand[1],tz=st.contactZ-hand[2];
+        const weight=Math.min(.83,.27/Math.max(.01,Math.hypot(tx,ty,tz)))*(dive||punch);
+        const dominant=side===(p.diveDirection||1)?1:.48;
+        hand[0]+=tx*weight*dominant;hand[1]+=ty*weight*dominant;hand[2]+=tz*weight*dominant;
+        for(let axis=0;axis<3;axis++)elbow[axis]=elbow[axis]*(1-weight)+(.48*hand[axis]+.52*shoulder[axis])*weight;
+      }
       limb('arm',elbow,shoulder,.122,.129,shirt);
       limb('arm',hand,elbow,.083,.086,skin);
-      r.draw('sphere',...hand,(keeper?.122:.075)*h,(keeper?.154:.101)*h,.084*h,keeper?trim:skin,yaw);
+      draw('sphere',...hand,(keeper?.122:.075)*h,(keeper?.154:.101)*h,.084*h,keeper?trim:skin,yaw);
     }
+    batch?.flush();
     if(i===this.active){
       r.draw('cyl',p.x,.035,p.z,1.1,.018,1.1,pigment('#4af3df'));
       r.draw('cube',p.x,2.2,p.z,.24,.11,.24,pigment('#4af3df'),Math.PI/4);
@@ -250,5 +322,5 @@ function installFootballers() {
 export function installPlayerPresentation(html){
   const anchor='// Shared V41 mechanics, independent of online controller layout.';
   if(html.split(anchor).length!==2)throw Error('Missing match renderer export');
-  return html.replace('</head>','<meta name="legacy-player-presentation" content="47.4"></head>').replace(anchor,()=> '('+installFootballers.toString()+')();\n'+anchor);
+  return html.replace('r.v471Disposed=true;', 'r.v471Disposed=true;r.playerBatch?.dispose();r.playerBatch=null;').replace('</head>','<meta name="legacy-player-presentation" content="47.4"></head>').replace(anchor,()=> '('+installFootballers.toString()+')();\n'+anchor);
 }

@@ -15,7 +15,7 @@ export function checkPlayerPoses(){
       setup(p,t);const snapshot=JSON.stringify([p,g.ball]),start=draws;
       r.begin({x:p.x+.5,y:1.04,z:p.z-2.85},{x:p.x,y:.92,z:p.z});
       g.renderPlayer(p,index);r.flush?.();
-      if(draws-start<10||snapshot!==JSON.stringify([p,g.ball]))throw Error(name+' renderer contract');
+      if((!r.gl&&draws-start<10)||snapshot!==JSON.stringify([p,g.ball]))throw Error(name+' renderer contract');
     }
     labels.push(name);
   };

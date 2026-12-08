@@ -1,3 +1,4 @@
+import {measureSquads} from './v474-frame-check.mjs';
 import {checkPlayerPoses} from './v474-pose-checks.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync,mkdirSync} from 'node:fs';
@@ -27,7 +28,7 @@ try{
     const g=new window.LegacyMatch(document.getElementById('pitch'),{home:roster.slice(0,11),away:roster.slice(11),quality:'medium',formation:'4-3-3',minutes:2},{});window.__testGraphics=g;g.v440IntroDone=true;g.v440Intro=null;g.restart=null;g.cameraX=30;g.cameraZ=0;g.seconds=60;
     const methods=['tick','updateUser','movePlayers','moveBall','checkPossession','kickPass','checkGoalAndOut','takeRestart','v41KeeperContact','finishGoalReplay','v440ConfirmedGoal','v440View'].map(k=>g[k]?.toString());
     const snapshot=JSON.stringify({players:g.players,ball:g.ball,score:g.score,seconds:g.seconds});
-    const old=g.r.draw;let calls=0;g.r.draw=function(...a){calls++;return old.apply(this,a);};
+    const api=g.r.gl||g.r,key=g.r.gl?'drawElements':'draw',old=api[key];let calls=0;api[key]=function(...a){calls++;return old.apply(this,a);};
     const times=[];for(let i=0;i<28;i++){calls=0;const t=performance.now();g.render();g.r.gl?.finish();if(i>5)times.push(performance.now()-t);}
     if(snapshot!==JSON.stringify({players:g.players,ball:g.ball,score:g.score,seconds:g.seconds}))throw Error('visual render mutated match state');
     if(software&&!g.software)throw Error('forced software fixture failed');
@@ -42,6 +43,13 @@ try{
      p.face=.18;g.renderPlayer(p,9);r.flush?.();
    });
    await page.screenshot({path:'player-checks/'+size.width+'-'+(software?'canvas':'webgl')+'-'+name+'-close.png'});
+   if(size.width===820){
+     const cdp=await page.context().newCDPSession(page);await cdp.send('Performance.enable');
+     const metric=async()=>Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(v=>[v.name,v.value]));
+     const before=await metric(),sample=await page.evaluate(measureSquads),after=await metric();
+     console.log('Squad',JSON.stringify({name,software,...sample,taskSeconds:after.TaskDuration-before.TaskDuration,heapBytes:after.JSHeapUsedSize-before.JSHeapUsedSize}));
+     await cdp.detach();
+   }
    if(name==='candidate'&&size.width===820)console.log('Pose fixtures',software,(await page.evaluate(checkPlayerPoses)).join(', '));
    await page.evaluate(()=>{window.__testGraphics.stop();});
    result.push(stats);

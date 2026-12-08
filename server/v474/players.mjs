@@ -118,7 +118,7 @@ function installFootballers() {
   MatchGame.prototype.renderBall=function(){
     const b=this.ball,held=b?.owner,p=Number.isInteger(held)?this.players?.[held]:null;
     const throwing=this.restart?.type==='throwin',taker=throwing?this.players[this.restart.index]:null;
-    if(!taker&&!(p?.index===0&&this.keeperHold>0))return drawBall.call(this);
+    if(!taker&&!(p?.index===0&&(this.keeperHold>0||this.v474Held)))return drawBall.call(this);
     const q=taker||p,h=clamp(Number(q.info?.height||180)/180,.84,1.16);
     const offset=taker?.07:.23, y=(taker?1.82:1.13)*h+(q.v465JumpY||0);
     this.r.layer=4;
@@ -145,8 +145,9 @@ function installFootballers() {
     const h=clamp(Number(info.height||180)/180,.84,1.16);
     const width=clamp((model.torsoW||1)*(model.body==='strong'?1.09:model.body==='slim'?.92:1)*(info.weight?Math.sqrt(info.weight/(76*h*h)):1),.83,1.2);
     const now=performance.now()/1000, speed=Math.hypot(p.vx||0,p.vz||0);
-    let st=visual.get(p);
-    if(!st){st={x:p.x,z:p.z,phase:0,run:0,time:now,owner:false,kick:0,turn:0,face:p.face};visual.set(p,st);}
+    const visualKey=this.players?.[i]||p;
+    let st=visual.get(visualKey);
+    if(!st){st={x:p.x,z:p.z,phase:0,run:0,time:now,owner:false,kick:0,turn:0,face:p.face};visual.set(visualKey,st);}
     const dt=clamp(now-st.time,0,.08),blend=1-Math.exp(-dt*17),travel=Math.hypot(p.x-st.x,p.z-st.z);
     st.phase+=Math.min(travel,dt*14)*Math.PI/(.56+.042*Math.min(speed,10));
     st.run+=(clamp(speed/7,0,1)-st.run)*blend;
@@ -165,8 +166,8 @@ function installFootballers() {
     const parry=b?.saveBlockedBy===i&&b?.from===i&&!owns&&b.lock>0;
     const punch=keeper&&parry?clamp(b.lock/.23,0,1):0;
     const ready=owns&&i===this.active?clamp(Number(this.shotCharging)||0,0,1):0;
-    if(release){st.kick=1;st.kind=b.shotPhysics?.variant||b.v41Flight?.kind||st.restart||(keeper&&st.owner&&b.vy>2?'distribution':b.vy>3?'cross':b.passTravel?.through?'through':'pass');
-      st.kickSide=info.foot==='left'||info.foot==='links'?-1:1;}
+    if(release){st.kick=1;st.kind=this.v474Technique||b.shotPhysics?.v47Technique||b.shotPhysics?.variant||b.v41Flight?.kind||st.restart||(keeper&&st.owner&&b.vy>2?'distribution':b.vy>3?'cross':b.passTravel?.through?'through':'pass');
+      st.kickSide=/^(links|left)$/i.test(info.foot||'')?-1:1;}
     else st.kick=Math.max(0,st.kick-dt*3.6);
     st.restart=restart;st.owner=owns;st.x=p.x;st.z=p.z;st.time=now;st.face=p.face;
     const pose=p.v41Pose,arc=v=>Math.sin(Math.PI*clamp(v,0,1)),aerial=pose?arc(pose.elapsed/pose.duration):0;
@@ -184,10 +185,11 @@ function installFootballers() {
     if(b?.shotPhysics)st.wasShooter=b.from===i;
     if(owns)st.wasShooter=false;
     st.miss=Math.max(0,(st.miss||0)-dt);
+    if(this.v440Reaction?.kind==='miss'&&this.v440Reaction.team===p.team&&st.wasShooter)st.miss=clamp(1-this.v440Reaction.elapsed/2.1,0,1);
     const booking=p.card&&p.card!==st.card;st.card=p.card;
     st.protest=booking?.9:Math.max(0,(st.protest||0)-dt);
     const charge=restart?clamp(Number(this.shotCharging)||0,0,1):ready;
-    const aimTurn=st.kick*(st.kind==='finesse'?.34:st.kind==='power'?-.24:st.kind==='cross'?.23:.09);
+    const aimTurn=st.kick*(st.kind==='outside'?-.31:st.kind==='inside'?.29:st.kind==='finesse'?.34:st.kind==='power'?-.24:st.kind==='cross'?.23:.09);
     const yaw=p.face+aimTurn+(celebration&&style===1?(3.15-this.celebrationTimer)*2:0);
     const sn=Math.sin(yaw),cs=Math.cos(yaw),stride=st.run,wave=Math.sin(st.phase);
     const direction=speed>.05?clamp(((p.vx||0)*sn+(p.vz||0)*cs)/speed,-1,1):1;
@@ -245,11 +247,12 @@ function installFootballers() {
     blob('sphere',0,1.44,.006,.18,.061,.17,trim);
     limb('arm',point(0,1.43,0),point(0,1.54,0),.108,.12,skin);
     const head=1.64+breath-.025*st.miss;
-    limb('face',point(0,head-.117,.008),point(0,head+.134,.014+header*.08),.177,.202,skin);
+    const headWidth=clamp(model.headScale||1,.9,1.12)*(model.body==='strong'?1.035:model.body==='slim'?.965:1);
+    limb('face',point(0,head-.117,.008),point(0,head+.134,.014+header*.08),.177*headWidth,.202,skin);
     if(model.hairStyle==='long'||model.hairStyle==='bun')blob('sphere',0,head+.015,-.088,.145,.12,.088,hair);
     if(model.hairStyle==='curly')for(const side of [-1,1])blob('sphere',side*.063,head+.088,-.005,.074,.089,.147,hair);
     const crop=model.hairStyle==='buzz'?.046:model.hairStyle==='curly'?.095:.073;
-    limb('scalp',point(0,head+.085,-.006),point(0,head+.085+crop,-.015),.194,.218,hair);
+    limb('scalp',point(0,head+.085,-.006),point(0,head+.085+crop,-.015),.194*headWidth,.218,hair);
     const close=!this.players||Math.hypot((r.camera?.x||0)-p.x,(r.camera?.z||0)-p.z)<10;
     if(close){
       const back=point(0,1.235,-.139),cam=r.camera;
@@ -286,12 +289,28 @@ function installFootballers() {
       const ankleZ=swing*.34*direction+reach+follow*.69+touch+drag-(kicking?charge*.31:0)+(kicking?receive*.12:0);
       const ankleY=.09+(kicking?receive*Math.min(.35,st.receiveHeight||0)*.35:0)+crouch*(1-slide)*(1-dive)+Math.max(0,side*Math.cos(st.phase))*stride*.16+follow*.31;
       const ankle=point(ankleX,ankleY,ankleZ);
+      const footKey=side<0?'leftPlant':'rightPlant';
+      const stance=side*Math.cos(st.phase)<0&&stride>.06&&!kick&&!skill&&!aerial&&!dive&&!slide&&!p.standTackle&&!celebration;
+      if(stance){
+        const plant=st[footKey]||(st[footKey]=[ankle[0],ankle[2]]);
+        const dx=plant[0]-ankle[0],dz=plant[1]-ankle[2],amount=Math.min(1,.22*h/(Math.hypot(dx,dz)||1));
+        ankle[0]+=dx*amount;ankle[2]+=dz*amount;
+        ankle[1]=.082*h;
+      }else st[footKey]=null;
       if(!dive&&!bike&&!slide)ankle[1]=Math.max(.075*h,ankle[1]);
+      // Bend the knee towards the player's facing direction while the boot is planted.
+      if(!slide&&!bike&&!dive){
+        const dx=ankle[0]-hip[0],dy=ankle[1]-hip[1],dz=ankle[2]-hip[2],len=Math.hypot(dx,dy,dz)||1;
+        const along=(sn*dx+cs*dz)/len;
+        const fx=sn-along*dx/len,fy=-along*dy/len,fz=cs-along*dz/len;
+        const bend=Math.sqrt(Math.max(.0005,(.415*h)**2-(len*.5)**2))/(Math.hypot(fx,fy,fz)||1);
+        knee[0]=hip[0]+dx*.5+fx*bend;knee[1]=hip[1]+dy*.5+fy*bend;knee[2]=hip[2]+dz*.5+fz*bend;
+      }
       const hem=[knee[0]*.5+hip[0]*.5,knee[1]*.5+hip[1]*.5,knee[2]*.5+hip[2]*.5];
       limb('thigh',knee,hem,.137*width,.15,skin);
       limb('shorts',hem,hip,.163*width,.183,shorts);
       limb('calf',ankle,knee,.108*width,.129,socks);
-      blob('shoe',ankleX,ankleY-.027,ankleZ+.057,.113,.091,.245,boot);
+      draw(mesh('shoe'),ankle[0]+sn*.057*h,ankle[1]-.027*h,ankle[2]+cs*.057*h,.113*h,.091*h,.245*h,boot,yaw);
       const swingArm=-side*wave*stride;
       const raise=throwIn?.85:throwing?kick*.8:won?.63:celebration?(style===2&&side<0?.12:.69+.1*cheer):st.protest*.35+st.miss*.23+(keeper?(p.keeperThreat?.24:.16):0);
       const releaseArm=kick*(st.kind==='power'?.22:.07)*side;

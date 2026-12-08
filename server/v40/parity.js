@@ -176,6 +176,7 @@ function createReplica(game,room,send,ui){
    if(!v.waiting&&intro){intro=false;ui.stopLineupIntro(false);}
    game.seconds=v.time;game.halfSeconds=v.maxTime/2;game.half=v.half;game.v440Intro=v.stadium?.intro??null;game.v440Reaction=v.stadium?.reaction??null;game.v439Clock=v.addedTime;game.v439Drama=v.drama;game.onlineShootout=!!v.shootout;if(v.drama?.id!==old?.drama?.id)game.callbacks.onDrama?.(!!v.drama,v.drama);game.score=v.score;game.onHalf=!!v.onHalf;
    Object.assign(game.ball,v.ball);
+   game.v474Technique=v.ball.technique??null;game.v474Held=!!v.ball.held;
    for(let i=0;i<22;i++)Object.assign(game.players[i],v.players[i]);
    game.active=v.active;game.restart=v.restart;game.penaltyFlight=v.penaltyFlight;game.v438Replay=v.offside;game.goalFlow=v.goalFlow;game.celebrationTimer=v.celebrationTimer;game.lastGoalScorer=v.lastGoalScorer;game.lastGoalTeam=v.lastGoalTeam;game.goalStyle=v.goalStyle;game.replayData=v.replay;game.setpieceFlightCam=v.setpieceFlightCam;game.goalNetTarget=v.goalNetTarget;game.finesseTrail=v.finesseTrail;
    if(Number.isFinite(v.cameraX))game.cameraX=v.cameraX;if(Number.isFinite(v.cameraZ))game.cameraZ=v.cameraZ;

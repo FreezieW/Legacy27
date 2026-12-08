@@ -1,5 +1,6 @@
 // Run only hash-verified original game rules with server-owned state and server-selected inputs.
 // No arbitrary code, pack specification, score or balance from the browser is accepted.
+import {patchSquadBattleRanks} from '../v471/ranks.mjs';
 import {randomUUID,randomInt,createHash} from 'node:crypto';
 import {originalCatalog} from '../v40/roster.mjs';
 import {PACKS,availability,matchReward} from './economy-config.mjs';
@@ -15,6 +16,7 @@ export function compileLegacyEconomy(source,{clock=Date.now}={}){
  const catalog=originalCatalog(source),DATA=catalog.DATA;const initialNow=clock();let packEngine=compilePackEngine(DATA.players,{now:initialNow}),cachedAvailability=availabilityKey(initialNow);
  function availabilityKey(now){return DATA.players.filter(p=>availability(p,now).channels.includes('pack')&&availability(p,now).active).map(p=>p.id).join('|');}
  function getPackEngine(now=clock()){const key=availabilityKey(now);if(key!==cachedAvailability){packEngine=compilePackEngine(DATA.players,{now});cachedAvailability=key;}return packEngine;}
+ source=patchSquadBattleRanks(source);
  const chunks=[
   section(source,'function fresh(){','\nlet state;try'),
   section(source,'state.settings={...fresh().settings,...state.settings};','\nlet seasonTab='),

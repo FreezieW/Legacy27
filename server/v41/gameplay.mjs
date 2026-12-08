@@ -1,3 +1,4 @@
+import {patchV471Html} from '../v471/performance.mjs';
 import {patchV47Engine} from '../v47/gameplay.mjs';
 import {patchV47UI} from '../v47/presentation.mjs';
 import {patchV4665Engine,patchV4665UI} from '../v4665/gameplay.mjs';
@@ -44,6 +45,7 @@ export function patchV41Engine(source,version='46.5.2'){
  return version==='47.0'?patchV47Engine(patchV4665Engine(patchV4662Engine(patchV4653Engine(patchV4652Engine(base))))):version==='46.6.5'?patchV4665Engine(patchV4662Engine(patchV4653Engine(patchV4652Engine(base)))):version==='46.6.2'?patchV4662Engine(patchV4653Engine(patchV4652Engine(base))):version==='46.5.3'?patchV4653Engine(patchV4652Engine(base)):version==='46.5.2'?patchV4652Engine(base):base;
 }
 export function gameplayV41Html(html,version='46.5.2'){
+ if(version==='47.1')return patchV471Html(gameplayV41Html(html,'47.0'));
  const start=html.indexOf('/* LEGACY 27 — self-contained WebGL'),end=html.indexOf('</script>',start);
  if(start<0||end<=start)throw Error('Missing original V41 engine');
  const engine=patchV41Engine(html.slice(start,end),version);

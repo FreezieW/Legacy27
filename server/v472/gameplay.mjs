@@ -20,9 +20,9 @@ export function patchV472Engine(source){
  "targetSpeed=b.shotPhysics?.v4665Kind==='penalty'&&this.penaltyFlight?.defender===p.team?8.8+reflex*2.7:p.diveTimer>0?(p.keeperThreat?15.5:10.8)+reflex*4.4:(p.keeperThreat?7.4:5.0)+reflex*(p.keeperThreat?2.3:1.8);");
  replace("const aiResponse=isKeeper?12.5:","const aiResponse=isKeeper?(this.penaltyFlight?.defender===p.team||p.diveTimer>0?12.5:8.5):");
  replace("const len=sp.type==='penalty'?7.6:clamp(distGoal*.25,6.6,10.8),dx=(s*FIELD_X-sp.x)/Math.max(1,distGoal),dz=-sp.z/Math.max(1,distGoal);",
- "const len=sp.type==='penalty'?7.6:clamp(distGoal*.30,7.8,12.0),dx=(s*FIELD_X-sp.x)/Math.max(1,distGoal),dz=-sp.z/Math.max(1,distGoal);");
+ "const len=sp.type==='penalty'?7.6:clamp(distGoal*.33,12.2,15.0)+(portrait?2.0:0),dx=(s*FIELD_X-sp.x)/Math.max(1,distGoal),dz=-sp.z/Math.max(1,distGoal);");
  replace("c={x:sp.x-dx*len-dz*.85,y:(sp.type==='penalty'?3.25:3.65)*(portrait?1.18:1),z:sp.z-dz*len+dx*.85};t={x:lerp(sp.x,s*FIELD_X,sp.type==='penalty'?.68:.55),y:1.32,z:sp.z*.32};",
- "const lateral=sp.type==='penalty'?.85:-.72;c={x:sp.x-dx*len-dz*lateral,y:(sp.type==='penalty'?3.25:3.9)*(portrait?1.18:1),z:sp.z-dz*len+dx*lateral};t={x:lerp(sp.x,s*FIELD_X,sp.type==='penalty'?.68:.53),y:sp.type==='penalty'?1.32:1.65,z:sp.type==='penalty'?sp.z*.32:lerp(sp.z,0,.53)};");
+ "const lateral=sp.type==='penalty'?.85:-2.55;c={x:sp.x-dx*len-dz*lateral,y:(sp.type==='penalty'?3.25:3.75)*(portrait?1.18:1),z:sp.z-dz*len+dx*lateral};t={x:lerp(sp.x,s*FIELD_X,sp.type==='penalty'?.68:.48),y:sp.type==='penalty'?1.32:1.10,z:sp.type==='penalty'?sp.z*.32:lerp(sp.z,0,.48)};");
  replace("a.spin=-aim.side*dir*(60+curve*190)*amount*clamp(power/.62,.30,1.15);a.curve=dir*Math.min(3.2,Math.abs(a.spin)*a.speed*.00033*T*T);",
  "a.spin=-dir*(60+curve*190)*amount*clamp(power/.62,.30,1.15);a.curve=aim.side*dir*Math.min(3.2,Math.abs(a.spin)*a.speed*.00033*T*T);");
  // Long direct free kicks remain physical: lower effective strike efficiency and larger execution dispersion only at exceptional range.
@@ -80,6 +80,8 @@ function v472Runtime(){
 export function patchV472Html(html){
  const replace=(a,b)=>{if(html.split(a).length!==2)throw Error('V47.2 UI anchor: '+a.slice(0,100));html=html.replace(a,()=>b);};
  replace('name="legacy-release" content="47.1"','name="legacy-release" content="47.2"');
+ replace('root.appendChild(info47);',"byId('setpiece-panel').appendChild(info47);");
+ replace('</head>','<style>#match-root.setpiece-mode #minimap{visibility:hidden!important}#setpiece-panel #v47-standard-info{position:static;max-width:none;width:auto;margin:5px 0 0;padding:5px 0 0;border:0;border-top:1px solid #65dfc35c;background:transparent;display:flex;align-items:center;gap:8px}#setpiece-panel #v47-info-text{flex:1;min-width:0}#setpiece-panel #v47-contact-ball{flex:none;margin:0;width:clamp(35px,6.8vh,56px);height:clamp(35px,6.8vh,56px)}.v47-defend-penalty #setpiece-panel .setpiece-aimbar{display:none!important}@media(max-height:460px){#setpiece-panel #setpiece-tip{display:none}#setpiece-panel #v47-standard-info{padding:3px 0 0;margin-top:3px}}</style></head>');
  replace("||!r&&g.penaltyFlight?.defender===0&&g.ball.owner===null&&!g.goalFlow","");
  replace("captionText=def?'HECHTEN':'TREFFPUNKT'","captionText=def?'PARADE VORBEREITEN':'TREFFPUNKT'");
  replace("+technique+' · KRAFT '+power+'%'+","+technique+' · '+(g.shotCharging?'KRAFT '+power+'%':'VORSCHAU 60%')+");

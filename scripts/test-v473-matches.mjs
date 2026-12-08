@@ -14,7 +14,8 @@ function run(v,seed){
  let ticks=0,flanks=0,shoots=0,actions=0;
  const last=[-100,-100],a=(t,name,power=.62,swipe='')=>{if(ticks-last[t]<17)return;last[t]=ticks;actions++;if(name==='shoot')shoots++;if(name==='pass'&&swipe==='up')flanks++;g.withTeam(t,()=>g.action(name,power,swipe));};
  const move=(c,x,z,sprint=true)=>{const d=Math.max(1,Math.hypot(x,z));c.stick={x:x/d,z:z/d};c.sprint=sprint;c.keys={};};
- for(;ticks<27000&&!g.ended;ticks++){
+ const maxTicks=Math.ceil((g.halfSeconds*2+180)/dt);
+ for(;ticks<maxTicks&&!g.ended;ticks++){
   if(g.onHalf){g.continueHalf();g.paused=false;g.v440Intro=null;g.v440IntroDone=true;}
   if(g.goalFlow){if(g.goalFlow.phase==='replay')g.skipGoalReplay();g.tick(dt);continue;}
   if(g.restart){const r=g.restart,c=g.controllers[r.team],s=side(r.team);c.stick={x:0,z:0};c.v47Stick={x:0,z:0,active:false};
@@ -40,7 +41,7 @@ function run(v,seed){
   }
   g.tick(dt);
  }
- assert(g.ended,'scripted full match did not finish: '+JSON.stringify({v,seed,ticks,seconds:g.seconds,half:g.half,restart:g.restart?.type,goal:g.goalFlow?.phase}));
+ assert(g.ended,'scripted full match did not finish: '+JSON.stringify({v,seed,ticks,seconds:g.seconds,halfSeconds:g.halfSeconds,half:g.half,restart:g.restart?.type,goal:g.goalFlow?.phase}));
  return {version:v,seed,ticks,score:g.score,corners,shots:g.shots,saves:g.saves,crossActions:flanks,shootActions:shoots,actions};
 }
 const original=Math.random;try{const results=[];for(const seed of [1,2,3])for(const v of ['47.2','47.3']){const r=run(v,seed);results.push(r);console.log('V473 scripted complete match',JSON.stringify(r));}console.log('V473 scripted corner comparison',JSON.stringify(results));}finally{Math.random=original;}

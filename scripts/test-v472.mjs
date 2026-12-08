@@ -32,7 +32,7 @@ function penalty(on,t,x,y){
 function fk(on,t,x,y,d,power){
  const g=setup(on),s=side(t);g.beginRestart('freekick',t,s*(60-d),0);const r=g.restart,q=g.players[r.index],c=ctrl(g,t);r.elapsed=.8;
  c.stick={x:s*.7,z:-s*.5};c.v47Stick={x,z:y,active:true};step(g,t,10);
- assert(r.aimZ*s>0&&r.aimY>0,'right/up aim on both sides');
+ assert(r.aimZ*s>0&&r.aimY>0,'right/up aim on both sides');const aimZ=r.aimZ,aimY=r.aimY;c.stick={x:-s*.7,z:s*.5};step(g,t,20);assert(r.aimZ*s<0&&r.aimY<0,'left/down aim on both sides');c.stick={x:0,z:0};r.aimZ=aimZ;r.aimY=aimY;
  if(d<=40){const v=g.v47View({x:0,y:25,z:30},{x:0,y:0,z:0});assert((r.x-v.cam.x)*s>0);assert((v.target.x-r.x)*s>0);}
  const nominal=g.v4665Standard;g.v4665Standard=function(...args){const a=nominal.apply(this,args);if(a){a.spread=0;a.vertical=0;}return a;};
  const path=g.v472Preview(r,q,power);assert(path.length>=4);assert(path.every(p=>Number.isFinite(p.x+p.y+p.z)));
@@ -40,7 +40,7 @@ function fk(on,t,x,y,d,power){
  // run separately. No gameplay collision is disabled by the production patch.
  as(g,t,()=>g.takeRestart(false,power,true));g.wallContext=null;
  for(const p of g.players)if(p!==q){p.x=-s*40;p.z=30;}
- for(let n=1;n<=15;n++){g.seconds+=dt;g.moveBall(dt);if(n%5===0){const p=path[n/5];assert(Math.hypot(g.ball.x-p.x,g.ball.y-p.y,g.ball.z-p.z)<.06,'nominal preview diverged '+JSON.stringify({on,t,x,y,d,power,n,actual:g.ball,expected:p}));}}
+ for(let n=1;n<=Math.min(240,(path.length-2)*5);n++){g.seconds+=dt;g.moveBall(dt);if(n%5===0){const p=path[n/5];assert(Math.hypot(g.ball.x-p.x,g.ball.y-p.y,g.ball.z-p.z)<.06,'nominal preview diverged '+JSON.stringify({on,t,x,y,d,power,n,actual:g.ball,expected:p}));}}
  assert.equal(g.ball.shotPhysics.assist,0);return {spin:g.ball.spin,launch:path[1],pathLength:path.length};
 }
 function last(on,t){
@@ -70,7 +70,7 @@ function actualClock(on,half){const g=setup(on),idx=9,p=g.players[idx];g.half=ha
  g.tick(dt);assert(g.v439ClockPacket().lastAttack&&!g.ended&&!g.onHalf);g.ball.owner=11;g.tick(dt);assert(half===1?g.onHalf:g.ended);assert(!g.v439ClockPacket().lastAttack);
 }
 const originalRandom=Math.random;try{
- const before=setup(false,10,true),after=setup();for(const k of ['v41KeeperContact','kickPass','v41Loft','v4662Plan','v4665PlanRuns','v4665RunTarget','updateStandingTackles','updateSlides','checkGoalAndOut'])assert.equal(after[k].toString(),before[k].toString(),k+' regression');assert(!before.v472Enabled);
+ const before=setup(false,10,true),after=setup();for(const k of ['v41KeeperContact','resolveKeepers','resolveWallBlock','v464FreeBall','kickPass','v41Loft','v4662Plan','v4665PlanRuns','v4665RunTarget','updateStandingTackles','updateSlides','checkGoalAndOut'])assert.equal(after[k].toString(),before[k].toString(),k+' regression');assert(!before.v472Enabled);
  for(const on of [false,true])for(const t of on?[0,1]:[1])for(const x of [-.8,0,.8])for(const y of x?[-.65,0,.65]:[0])console.log('V472 penalty',on,t,penalty(on,t,x,y));
  for(const on of [false,true])for(const t of on?[0,1]:[0])for(const [x,y] of [[-.8,0],[.8,0],[.8,-.4],[0,.8],[0,0]])for(const [d,power] of [[18,.48],[22,.65],[36,.82],[60,.70]])fk(on,t,x,y,d,power);
  for(const on of [false,true])for(const t of [0,1])last(on,t);

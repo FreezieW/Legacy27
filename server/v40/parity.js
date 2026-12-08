@@ -23,7 +23,7 @@ function project(s,side){
  const players=Array.from({length:22},(_,i)=>spatial(s.players[swapIndex(i,side)],side));
  return {...s,players,ball:spatial(s.ball,side),score:swapPair(s.score,side),active:swapIndex(s.active[side],side),halfStatus:s.halfStatus?{...s.halfStatus,ready:swapPair(s.halfStatus.ready,side)}:null,
   stadium:s.stadium?{intro:s.stadium.intro,reaction:spatial(s.stadium.reaction,side)}:null,drama:s.drama?spatial(s.drama,side):null,offside:s.offside?{...spatial(s.offside,side),lineX:side?-s.offside.lineX:s.offside.lineX,attackerX:side?-s.offside.attackerX:s.offside.attackerX,centerZ:side?-s.offside.centerZ:s.offside.centerZ}:null,
-  restart:spatial(s.restart,side),goalFlow:spatial(s.goalFlow,side),lastGoalScorer:swapIndex(s.lastGoalScorer,side),lastGoalTeam:swapTeam(s.lastGoalTeam,side),
+  restart:spatial(s.restart,side),penaltyFlight:s.penaltyFlight?{...s.penaltyFlight,defender:swapTeam(s.penaltyFlight.defender,side)}:null,goalFlow:spatial(s.goalFlow,side),lastGoalScorer:swapIndex(s.lastGoalScorer,side),lastGoalTeam:swapTeam(s.lastGoalTeam,side),
   cameraX:side?-s.cameraX:s.cameraX,cameraZ:side?-s.cameraZ:s.cameraZ,
   replay:s.replay?spatial(s.replay,side):null,goalNetTarget:spatial(s.goalNetTarget,side),setpieceFlightCam:spatial(s.setpieceFlightCam,side),
   finesseTrail:(s.finesseTrail||[]).map(x=>spatial(x,side)),
@@ -33,7 +33,7 @@ function controls(game,side){
  const k=game.keys||{};let left=!!(k.ArrowLeft||k.KeyA),right=!!(k.ArrowRight||k.KeyD),up=!!(k.ArrowUp||k.KeyW),down=!!(k.ArrowDown||k.KeyS);
  if(side){[left,right]=[right,left];[up,down]=[down,up];}
  const direction=side?-1:1;
- return {type:'controls',x:clamp(Number(game.stick?.x)||0,-1.7,1.7)*direction,z:clamp(Number(game.stick?.z)||0,-1.7,1.7)*direction,keys:(left?1:0)|(right?2:0)|(up?4:0)|(down?8:0),sprint:!!(game.sprint||k.ShiftLeft||k.ShiftRight),second:!!game.secondDefender,charge:clamp(Number(game.shotCharging)||0,0,1)};
+ return {type:'controls',x:clamp(Number(game.stick?.x)||0,-1.7,1.7)*direction,z:clamp(Number(game.stick?.z)||0,-1.7,1.7)*direction,keys:(left?1:0)|(right?2:0)|(up?4:0)|(down?8:0),sprint:!!(game.sprint||k.ShiftLeft||k.ShiftRight),second:!!game.secondDefender,charge:clamp(Number(game.shotCharging)||0,0,1),...(game.v47Enabled?{secondary:{x:clamp(Number(game.v47Stick?.x)||0,-1,1),z:clamp(Number(game.v47Stick?.z)||0,-1,1),active:!!game.v47Stick?.active}}:{})};
 }
 // V46.5.1 render-only motion. Each packet is still a complete authoritative state.
 // The local player advances using the same updateUser/integration as offline,
@@ -177,7 +177,7 @@ function createReplica(game,room,send,ui){
    game.seconds=v.time;game.halfSeconds=v.maxTime/2;game.half=v.half;game.v440Intro=v.stadium?.intro??null;game.v440Reaction=v.stadium?.reaction??null;game.v439Clock=v.addedTime;game.v439Drama=v.drama;game.onlineShootout=!!v.shootout;if(v.drama?.id!==old?.drama?.id)game.callbacks.onDrama?.(!!v.drama,v.drama);game.score=v.score;game.onHalf=!!v.onHalf;
    Object.assign(game.ball,v.ball);
    for(let i=0;i<22;i++)Object.assign(game.players[i],v.players[i]);
-   game.active=v.active;game.restart=v.restart;game.v438Replay=v.offside;game.goalFlow=v.goalFlow;game.celebrationTimer=v.celebrationTimer;game.lastGoalScorer=v.lastGoalScorer;game.lastGoalTeam=v.lastGoalTeam;game.goalStyle=v.goalStyle;game.replayData=v.replay;game.setpieceFlightCam=v.setpieceFlightCam;game.goalNetTarget=v.goalNetTarget;game.finesseTrail=v.finesseTrail;
+   game.active=v.active;game.restart=v.restart;game.penaltyFlight=v.penaltyFlight;game.v438Replay=v.offside;game.goalFlow=v.goalFlow;game.celebrationTimer=v.celebrationTimer;game.lastGoalScorer=v.lastGoalScorer;game.lastGoalTeam=v.lastGoalTeam;game.goalStyle=v.goalStyle;game.replayData=v.replay;game.setpieceFlightCam=v.setpieceFlightCam;game.goalNetTarget=v.goalNetTarget;game.finesseTrail=v.finesseTrail;
    if(Number.isFinite(v.cameraX))game.cameraX=v.cameraX;if(Number.isFinite(v.cameraZ))game.cameraZ=v.cameraZ;
    if(v.stats)for(const [k,value] of Object.entries(v.stats))game[k]=side&&Array.isArray(value)&&value.length===2?swapPair(value,side):value;
    if(v.matchFacts)game.v465MatchStats=Object.fromEntries(Object.entries(v.matchFacts).map(([k,a])=>[k,swapPair(a,side)]));

@@ -10,12 +10,12 @@ export function seededRandom(seed){
 }
 export function controlsOf(game){
  const bit=keys.reduce((n,group,i)=>n|(group.some(k=>game.keys?.[k])?1<<i:0),0);
- return [Number(game.stick?.x)||0,Number(game.stick?.z)||0,bit,!!game.sprint,!!game.secondDefender,Number(game.shotCharging)||0,Number.isFinite(game.shotAimZ)?game.shotAimZ:null];
+ const base=[Number(game.stick?.x)||0,Number(game.stick?.z)||0,bit,!!game.sprint,!!game.secondDefender,Number(game.shotCharging)||0,Number.isFinite(game.shotAimZ)?game.shotAimZ:null];if(game.v47Enabled)base.push(Number(game.v47Stick?.x)||0,Number(game.v47Stick?.z)||0,!!game.v47Stick?.active);return base;
 }
 const num=(v,a,b)=>typeof v==='number'&&Number.isFinite(v)&&v>=a&&v<=b;
 export function applyControls(g,c){
- if(!Array.isArray(c)||c.length!==7||!num(c[0],-1.71,1.71)||!num(c[1],-1.71,1.71)||!Number.isInteger(c[2])||c[2]<0||c[2]>31||typeof c[3]!=='boolean'||typeof c[4]!=='boolean'||!num(c[5],0,1)||!(c[6]===null||num(c[6],-1.71,1.71)))throw Error('Invalid trace controls');
- g.stick={x:c[0],z:c[1]};g.keys=Object.fromEntries(keys.map((k,i)=>[k[0],!!(c[2]&(1<<i))]));g.sprint=c[3];g.secondDefender=c[4];g.shotCharging=c[5];g.shotAimZ=c[6];
+ if(!Array.isArray(c)||!(c.length===7||g.v47Enabled&&c.length===10)||!num(c[0],-1.71,1.71)||!num(c[1],-1.71,1.71)||!Number.isInteger(c[2])||c[2]<0||c[2]>31||typeof c[3]!=='boolean'||typeof c[4]!=='boolean'||!num(c[5],0,1)||!(c[6]===null||num(c[6],-1.71,1.71)))throw Error('Invalid trace controls');
+ g.stick={x:c[0],z:c[1]};g.keys=Object.fromEntries(keys.map((k,i)=>[k[0],!!(c[2]&(1<<i))]));g.sprint=c[3];g.secondDefender=c[4];g.shotCharging=c[5];g.shotAimZ=c[6];if(g.v47Enabled){if(c.length===10&&(!num(c[7],-1,1)||!num(c[8],-1,1)||typeof c[9]!=='boolean'||Math.hypot(c[7],c[8])>1.001))throw Error('Invalid secondary trace controls');g.v47Stick={x:c[7]||0,z:c[8]||0,active:!!c[9]};}
 }
 export function resetControls(g){applyControls(g,[0,0,0,false,false,0,null]);}
 export function assertAction(a,p,s){if(!actions.has(a)||!num(p,0,1)||!swipes.has(s))throw Error('Invalid trace action');}

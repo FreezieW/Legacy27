@@ -6,7 +6,7 @@ export function validateInput(value){
   if(value.type==='controls'){
     if(!Number.isFinite(value.x)||!Number.isFinite(value.z)||!Number.isInteger(value.keys)||value.keys<0||value.keys>15||typeof value.sprint!=='boolean'||typeof value.second!=='boolean'||!Number.isFinite(value.charge))throw Error('Invalid original controls');
     const x=clamp(value.x,-1.7,1.7),z=clamp(value.z,-1.7,1.7),n=Math.max(1,Math.hypot(x,z)/1.7);
-    return {type:'controls',x:x/n,z:z/n,keys:value.keys,sprint:value.sprint,second:value.second,charge:clamp(value.charge,0,1)};
+    let extra={};if(value.secondary!==undefined){const q=value.secondary;if(!q||typeof q.active!=='boolean'||!Number.isFinite(q.x)||!Number.isFinite(q.z))throw Error('Invalid secondary controls');const a=clamp(q.x,-1,1),b=clamp(q.z,-1,1),m=Math.max(1,Math.hypot(a,b));extra={secondary:{x:a/m,z:b/m,active:q.active}};}return {type:'controls',x:x/n,z:z/n,keys:value.keys,sprint:value.sprint,second:value.second,charge:clamp(value.charge,0,1),...extra};
   }
   if(value.type==='move'){
     if(!Number.isFinite(value.x)||!Number.isFinite(value.z)||typeof value.sprint!=='boolean')throw Error('Invalid move');

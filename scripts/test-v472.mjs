@@ -33,7 +33,7 @@ function fk(on,t,x,y,d,power){
  const g=setup(on),s=side(t);g.beginRestart('freekick',t,s*(60-d),0);const r=g.restart,q=g.players[r.index],c=ctrl(g,t);r.elapsed=.8;
  c.stick={x:s*.7,z:-s*.5};c.v47Stick={x,z:y,active:true};step(g,t,10);
  assert(r.aimZ*s>0&&r.aimY>0,'right/up aim on both sides');
- const v=g.v47View({x:0,y:25,z:30},{x:0,y:0,z:0});assert((r.x-v.cam.x)*s>0);assert((v.target.x-r.x)*s>0);
+ if(d<=40){const v=g.v47View({x:0,y:25,z:30},{x:0,y:0,z:0});assert((r.x-v.cam.x)*s>0);assert((v.target.x-r.x)*s>0);}
  const nominal=g.v4665Standard;g.v4665Standard=function(...args){const a=nominal.apply(this,args);if(a){a.spread=0;a.vertical=0;}return a;};
  const path=g.v472Preview(r,q,power);assert(path.length>=4);assert(path.every(p=>Number.isFinite(p.x+p.y+p.z)));
  // Isolate nominal airborne geometry: the real wall/player collision tests

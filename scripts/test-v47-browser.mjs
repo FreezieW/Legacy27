@@ -14,9 +14,9 @@ mkdirSync('v47-checks',{recursive:true});
 try{for(const viewport of [{width:844,height:390},{width:820,height:590},{width:1440,height:900}]){
  const page=await browser.newPage({viewport,hasTouch:true}),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('http://v47.fixture/**',route=>route.fulfill({contentType:'text/html',body:html}));
- await page.goto('http://v47.fixture/',{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.__v47Fixture);
+ await page.goto('http://v47.fixture/',{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.__v47Fixture);if(await page.locator('#boot-skip').isVisible())await page.locator('#boot-skip').click();await page.locator('#legacy-boot').waitFor({state:'detached'});
  await page.evaluate(()=>window.__v47Fixture.setup('freekick',0));
- assert(await page.locator('#v47-joy').isVisible());
+ assert(await page.locator('#v47-joy').isVisible());assert(await page.locator('#v47-joy').evaluate(e=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),'right stick must be unobstructed');
  const values=await page.evaluate(()=>{const f=window.__v47Fixture,g=f.get();function event(id,p,x,y,type){const e=document.getElementById(id),r=e.getBoundingClientRect();e.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:p,pointerType:'touch',clientX:r.left+r.width*x,clientY:r.top+r.height*y}));}event('joystick',11,.75,.35,'pointerdown');const left={...g.stick};event('v47-joy',12,.8,.42,'pointerdown');f.tick(10);const first={x:g.restart.contactX,y:g.restart.contactY,aim:g.restart.aimZ,left:g.stick.x};event('v47-joy',12,.8,.42,'pointerup');f.tick(2);return {first,left,stored:g.restart.contactX};});
  assert(values.first.x>.2);assert(Math.abs(values.first.aim)>.02);assert.equal(values.first.left,values.left.x);assert.equal(values.stored,values.first.x);
  await page.screenshot({path:'v47-checks/'+viewport.width+'-free.png'});

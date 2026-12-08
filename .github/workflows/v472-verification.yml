@@ -1,0 +1,52 @@
+name: V47.2 set pieces and goalkeeper verification
+on:
+  push:
+    branches: [v472-setpieces-keeper]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: fixture
+          POSTGRES_DB: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://fixture:fixture@127.0.0.1:5432/fixture
+      V42_TEST_ISOLATED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --omit=dev
+      - run: npm run build
+      - run: node scripts/test-v472.mjs
+      - run: node scripts/test-v47.mjs
+      - run: node scripts/test-v471.mjs
+      - run: node scripts/test-v4665.mjs
+      - run: node scripts/test-v4662.mjs
+      - run: node scripts/test-v4651.mjs --v4653
+      - run: node scripts/test-v4652-rewards.mjs --v4661
+      - run: node scripts/test-v42-app.mjs
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install chromium --with-deps
+      - run: node scripts/test-v47-browser.mjs --v472
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v472-setpiece-views
+          path: v47-checks/
+          if-no-files-found: ignore

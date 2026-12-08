@@ -1,3 +1,7 @@
+## V47.4 — Spieler und Animationen (Entwicklungsstand)
+
+V47.3 ist auf Render live. Auf dem Entwicklungsbranch liegen die neuen Spielermodelle, das gemeinsame Gelenkmodell und Browsertests. Offene Abnahme und Testumfang stehen in [docs/V47.4.md](docs/V47.4.md).
+
 ## V47.3 release approval and final CI – 08.12.2026
 Owner approved publication. Final CI 48097234402 on 0eaacf2d2fb836bffd2b6ed07f3758e8a2bd85cd completed successfully; actual job logs confirm V473 focused tests, all six complete simulated matches (1 -> 11 corners), historical regressions, isolated HTTP/PostgreSQL app, V40 real PostgreSQL/WebSocket preflight, and browser tests at 844×390, 820×590 and 1440×900 including all four corner flags, actual PASS/FLANKEN pointer actions and restored controls. Tablet overlap fixed and verified. Only documentation changed after tested commit. No production data migration/reset, new paid infrastructure or unrelated gameplay change. Production publication approved; V47.2 remains confirmed live until Render reports V47.3 live. Physical-device and human multiplayer acceptance remain outstanding.
 

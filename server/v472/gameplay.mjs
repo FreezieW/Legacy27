@@ -42,7 +42,7 @@ export function patchV472Engine(source){
   else s.v472LooseAt=null;
   if(team===null||s.graceTeam!==null&&team!==s.graceTeam)return false;`);
  replace("else{const k=this.v47Technique(r),bend=(r.contactX||0)*(k==='outside'?-1:k==='inside'?1:0)*2.8;let prev=from;for(let i=1;i<=16;i++){const t=i/16,point={x:lerp(from.x,end.x,t),y:lerp(from.y,end.y,t)+Math.sin(PI*t)*(2.1+(r.contactY||0)*.85),z:lerp(from.z,end.z,t)+Math.sin(PI*t)*bend};if(i%2)this.segment(prev,point,.045,glow);prev=point;}}",
- "else{const points=this.v472Preview(r,q,this.shotCharging||.60);for(let i=1;i<points.length;i+=2)this.segment(points[i-1],points[i],.045,glow);}");
+ "else{const points=this.v472Preview(r,q,this.shotCharging||.60),stride=Math.max(1,Math.ceil(points.length/18));for(let i=stride;i<points.length;i+=2*stride)this.segment(points[i-stride],points[i],.045,glow);}");
  replace("window.LegacyMatch=MatchGame;","("+v472Runtime.toString()+")();\nwindow.LegacyMatch=MatchGame;");
  return source;
 }
@@ -57,12 +57,13 @@ function v472Runtime(){
  p.v472Preview=function(r,q,power=.60){
   power=clamp(power,.16,1);
   const local=this.v47Stick?.active?this.v47Stick:null,x=local?.x??r.contactX??0,y=local?.z??r.contactY??0;
-  const key=[r.team,r.index,r.x,r.z,r.aimZ,r.aimY,x,y,power].join('|');
+  const drag=this.shotCharging?document.querySelector?.('[data-action="shoot"]')?.dataset?.drag:null,variant=['power','chip','finesse'].includes(drag)?drag:'freekick';
+  const key=[r.team,r.index,r.x,r.z,r.aimZ,r.aimY,x,y,power,variant].join('|');
   if(this.v472PreviewCache?.key===key)return this.v472PreviewCache.points;
-  const prior=q.v47Strike,kind=q.v4665Kind;let aim,a;
-  try{q.v47Strike={kind:'freekick',x,y};q.v4665Kind='freekick';aim=this.aimShot(q,power);a=this.v4665Standard(q,aim,power,'freekick');}
-  finally{q.v47Strike=prior;q.v4665Kind=kind;}
-  const b={x:r.x,z:r.z,owner:null,from:r.index,shotPhysics:{variant:'freekick',v4665Kind:'freekick'},...this.v472FreeLaunch(r,aim,a,aim.targetZ,clamp(a.y,.12,4))};
+  const prior=q.v47Strike,kind=q.v4665Kind,curve=q.v4665Curve;let aim,a;
+  try{q.v47Strike={kind:'freekick',x,y};q.v4665Kind='freekick';q.v4665Curve=variant==='finesse'?-1:0;aim=this.aimShot(q,power);a=this.v4665Standard(q,aim,power,variant);}
+  finally{q.v47Strike=prior;q.v4665Kind=kind;q.v4665Curve=curve;}
+  const b={x:r.x,z:r.z,owner:null,from:r.index,shotPhysics:{variant,v4665Kind:'freekick'},...this.v472FreeLaunch(r,aim,a,aim.targetZ,clamp(a.y,.12,4))};
   const points=[{x:b.x,y:b.y,z:b.z}],dummy={ball:b,players:[],wallContext:null},step=1/60;
   const knuckle=Math.abs(x)<.24&&y>.32;
   for(let i=1;i<=240;i++){
@@ -79,6 +80,7 @@ export function patchV472Html(html){
  replace('name="legacy-release" content="47.1"','name="legacy-release" content="47.2"');
  replace("||!r&&g.penaltyFlight?.defender===0&&g.ball.owner===null&&!g.goalFlow","");
  replace("captionText=def?'HECHTEN':'TREFFPUNKT'","captionText=def?'PARADE VORBEREITEN':'TREFFPUNKT'");
+ replace("+technique+' · KRAFT '+power+'%'+","+technique+' · '+(g.shotCharging?'KRAFT '+power+'%':'VORSCHAU 60%')+");
  replace("if(def){byId('v47-info-text').textContent='TORWART · LINKS: POSITION · RECHTS: PARADE (UNTEN / MITTE / OBEN)';byId('setpiece-instruction').textContent='LINKER STICK: TORLINIE · RECHTER STICK: HECHTEN';return;}","if(def){const s=g.v47Stick,dir=s?.active&&Math.abs(s.x)>.27?(s.x<0?'LINKS':'RECHTS')+' · '+(s.z>.30?'OBEN':s.z<-.30?'UNTEN':'MITTE'):'ZENTRAL BLEIBEN';byId('v47-info-text').textContent='VORBEREITET: '+dir;byId('setpiece-instruction').textContent='LINKS POSITIONIEREN · RECHTS RICHTUNG WÄHLEN · PARADE BEI SCHUSS';return;}");
  return html;
 }

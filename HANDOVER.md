@@ -368,3 +368,7 @@ Shared V41 patch is applied to immutable repaired original for offline and after
 
 ### V46.6.5 Final Launch Polish — Entwicklungsbranch
 - Kandidat (nicht live): Offline-Preisband, Abschirmung, dynamische offensive Läufe, Freistöße/Elfmeter; alte Matchnachweise kompatibel. V46.6.4 bleibt live. Details und Teststand: [V46.6.5](docs/V46.6.5.md).
+
+
+### Produktionsfreigabe 08.12.2026
+Nutzer hat Live-Deployment ausdrücklich angefordert. Finaler Code a1713c29: CI [47929686695](https://github.com/FreezieW/Legacy27/actions/runs/47929686695), npm test, Markt (2324 Karten), fokussierte V46.6.5 Gameplay-/Elfmeter-/Laufwegtests, isolierte Markttransaktionen, Rewards/Recovery, V46.6.2 Regression, Pace, sechs Grafikvergleiche und Countdown/Progress-Browser bestanden. Gesamtlauf rot: bestehender Training-Start-Wait in test-v43-browser.mjs:136, 20 s bei 820×1180; derselbe Timeout trat bereits in freigegebener V46.6.4 CI 47918301049 (1440×900) auf. Ursache nicht abschließend geklärt; keine Assertions deaktiviert, keine vollständige Browser-/Geräteabnahme behauptet. Nach ausdrücklicher Nutzeranweisung Produktionsdeployment mit unveränderten Render-Build-/Startup-/Health-Gates. Stand vor Deployment: V46.6.4 live; V46.6.5 noch nicht live bestätigt. Keine Änderungen an Produktionsdaten oder Infrastruktur.

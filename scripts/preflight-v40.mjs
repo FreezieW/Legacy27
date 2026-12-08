@@ -19,7 +19,10 @@ const schema='legacy_v40_test_'+randomBytes(12).toString('hex');
 const admin=new Pool({connectionString,max:1,connectionTimeoutMillis:5000,statement_timeout:8000,query_timeout:10000});
 let pool,child,readiness,created=false;
 // A deployment is never allowed to wait indefinitely or continue after a failed gate.
-const watchdog=setTimeout(()=>{console.error('V40 INTEGRATION DEADLINE at '+stage);child?.kill('SIGKILL');process.exit(1);},180000);
+const deploy=process.argv.includes('--deploy');
+// Free Render instances may take more than 30s to compile the application.
+// Keep strict bounded startup and overall deadlines; never bypass assertions.
+const watchdog=setTimeout(()=>{console.error('V40 INTEGRATION DEADLINE at '+stage);child?.kill('SIGKILL');process.exit(1);},deploy?360000:180000);
 const sockets=new Set();
 let stage='create isolated schema';
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
@@ -34,7 +37,7 @@ function socketClient(url,cookie,origin){
  return {ws,inbox,send:m=>ws.send(JSON.stringify(m)),take:async(type,p=()=>true)=>waitFor(()=>{const i=inbox.findIndex(m=>m.type===type&&p(m));return i<0?null:inbox.splice(i,1)[0];}),close:()=>ws.terminate()};
 }
 try{
- if(process.argv.includes('--deploy')){
+ if(deploy){
    readiness=await bindDeployReadiness(Number(process.env.PORT||3000),'0.0.0.0');
    console.log('V40 deploy readiness port bound; HTTP 503 until integration completes');
  }
@@ -55,12 +58,14 @@ try{
  let buffer='';child.stdout.on('data',data=>{buffer+=data;let i;while((i=buffer.indexOf('\n'))>=0){const line=buffer.slice(0,i);buffer=buffer.slice(i+1);try{const e=JSON.parse(line);if(e.event==='server_listening'){port=e.port;console.log('V40 isolated application: loopback port ready');}if(e.event==='migration_ready'||e.event==='v40_ready')console.log('V40 isolated application event: '+e.event);if(e.event==='migration_error'||e.event==='v40_engine_error'||e.event==='v40_settlement_retry')console.log('V40 isolated application event: '+e.event+' '+(e.code||''));}catch{}}});
  // Report error classes/codes without dumping environment variables, credentials or stack payloads.
  child.stderr.on('data',data=>{const message=data.toString();const kind=message.match(/\b(?:TypeError|SyntaxError|ReferenceError|RangeError|Error|EADDRINUSE|EACCES|ECONNREFUSED|ERR_[A-Z_]+)\b/)?.[0]||'unknown';console.error('V40 isolated application stderr: '+kind);});
- await waitFor(()=>{if(childError)throw Error('Isolated application exited');return port;});
+ const started=Date.now();
+ await waitFor(()=>{if(childError)throw Error('Isolated application exited');return port;},deploy?90000:15000);
+ console.log('V40 isolated application port ready in '+(Date.now()-started)+'ms');
  step('isolated application health and database migration');
  const base='http://127.0.0.1:'+port,wsURL='ws://127.0.0.1:'+port+'/v40/ws';
- await waitFor(async()=>{try{const r=await isolatedFetch(base+'/health',{signal:AbortSignal.timeout(2000)});if(!r.ok)return false;const h=await r.json();return h.database&&h.version==='V41';}catch{return false;}});
+ await waitFor(async()=>{try{const r=await isolatedFetch(base+'/health',{signal:AbortSignal.timeout(2000)});if(!r.ok)return false;const h=await r.json();return h.database&&h.version==='V41';}catch{return false;}},deploy?45000:15000);
  step('verify shared V41 offline response');
- assert.equal(await (await isolatedFetch(base+'/offline',{signal:AbortSignal.timeout(10000)})).text(),(await import('../server/v434/presentation.mjs')).decorateCards((await import('../server/v41/gameplay.mjs')).gameplayV41Html((await import('../server/match-start-fix.mjs')).repairMatchStart(source),'47.2')),'offline exact shared V41 HTML with V43.4 visual adapter');
+ assert.equal(await (await isolatedFetch(base+'/offline',{signal:AbortSignal.timeout(deploy?30000:10000)})).text(),(await import('../server/v434/presentation.mjs')).decorateCards((await import('../server/v41/gameplay.mjs')).gameplayV41Html((await import('../server/match-start-fix.mjs')).repairMatchStart(source),'47.2')),'offline exact shared V41 HTML with V43.4 visual adapter');
  const accounts=[];
  step('real registration, save, authentication, news and assets');
  for(let i=0;i<4;i++){

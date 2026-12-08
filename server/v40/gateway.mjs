@@ -51,7 +51,7 @@ export class CompetitiveGateway{
   const now=this.clock();if(now-c.rateAt>=1000){c.rateAt=now;c.rate=0;}if(++c.rate>80){c.socket.close(1008,'Rate limit');return;}
   c.last=now;this.registry.heartbeat(c.id);
   if(m.type==='ping'){this.send(c,{type:'pong',...(Number.isFinite(m.stamp)?{stamp:m.stamp}:{})});return;}
-  if(m.type==='parity'){c.parity=true;return;}
+  if(m.type==='parity'){c.parity=true;c.netVersion=m.netVersion===1?1:0;return;}
   if(m.type==='kit'){const r=this.rooms.get(this.registry.byAccount.get(c.id));if(r?.kitSelection&&!r.finishing&&r.record.id===m.matchId&&choose(r.kitSelection,r.record.users.indexOf(c.id),m.id,now))this.broadcast(r,{type:'kit-update',matchId:r.record.id,kit:selectionPacket(r.kitSelection,now)});return;}
   if(m.type==='ready'){const r=this.rooms.get(this.registry.byAccount.get(c.id));if(r&&!r.finishing)r.ready.add(c.id);return;}
   if(m.type==='half-ready'){const r=this.rooms.get(this.registry.byAccount.get(c.id));if(r&&!r.finishing&&r.started&&r.authority.readyHalf(r.record.users.indexOf(c.id)))this.snapshot(r);return;}
@@ -60,8 +60,14 @@ export class CompetitiveGateway{
   if(m.type==='cancel'){c.token++;this.registry.cancel(c.id);this.send(c,{type:'queue',active:false});return;}
   if(m.type==='move'||m.type==='controls'||m.type==='action'){
    const r=this.rooms.get(this.registry.byAccount.get(c.id));if(!r||r.finishing||!r.started)return;
+   const side=r.record.users.indexOf(c.id);
+   if(m.inputSeq!==undefined){
+    if(m.matchId!==r.record.id||!Number.isSafeInteger(m.inputSeq)||m.inputSeq<=0)return;
+    if(c.inputRoom!==r.record.id){c.inputRoom=r.record.id;c.lastInput=0;}
+    if(m.inputSeq<=c.lastInput)return;
+   }
    if(m.type==='action'){if(now-c.actionAt>=1000){c.actionAt=now;c.actions=0;}if(++c.actions>14)return;}
-   try{this.transportMetrics.inputs++;r.authority.input(r.record.users.indexOf(c.id),m);}catch(e){this.fail(c,e);}return;
+   try{this.transportMetrics.inputs++;if(r.authority.input(side,m)&&m.inputSeq!==undefined)c.lastInput=m.inputSeq;}catch(e){this.fail(c,e);}return;
   }
   if(m.type==='forfeit'){
    const r=this.rooms.get(this.registry.byAccount.get(c.id));if(r&&!r.finishing)this.finish(r,{forfeit:c.id});return;
@@ -137,7 +143,8 @@ export class CompetitiveGateway{
   }catch(e){await this.store.settle(record.id,[0,0],{abandon:true});this.registry.finish(record.id);throw e;}
  }
  snapshot(room){
-  const s=room.authority.snapshot();s.waiting=!room.started;room.lastSnapshot=s;room.lastSnapshotFrame=this.frame;
+  const s=room.authority.snapshot();s.waiting=!room.started;
+  s.inputAck=room.record.users.map(id=>{const c=this.clients.get(id);return c?.inputRoom===room.record.id?c.lastInput:0;});room.lastSnapshot=s;room.lastSnapshotFrame=this.frame;
   this.registry.update(room.record.id,s.score,Math.min(120,s.time/s.maxTime*90));
   if(s.restart&&!s.restart.indirect&&['penalty','freekick','corner'].includes(s.restart.type)){const start=performance.now();this.transportMetrics.snapshots++;for(let side=0;side<2;side++){const packet={type:'snapshot',data:snapshotFor(s,side)},payload=snapshotPayload(packet);this.transportMetrics.bytes+=Buffer.byteLength(payload);this.send(this.clients.get(room.record.users[side]),packet,true,payload);}this.transportMetrics.serializedMs+=performance.now()-start;}else this.broadcast(room,{type:'snapshot',data:s},true);
  }

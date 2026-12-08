@@ -79,6 +79,7 @@ try{
    accounts.push({id,cookie,name});
  }
  step('real authenticated game and assets');
+ if(process.env.V475_BROWSERS==='1')await (await import('./test-v475-browsers.mjs')).runBrowsers(base,accounts.slice(0,2));
  const game=await isolatedFetch(base+'/game',{headers:{Cookie:accounts[0].cookie}});assert.equal(game.status,200);assert((await game.text()).includes('/v40/client.js'));
  for(const path of ['client.js','client.css','news.svg','parity.js'])assert.equal((await isolatedFetch(base+'/v40/'+path)).status,200);
  const unauth=new WebSocket(wsURL,{headers:{Origin:base}});sockets.add(unauth);

@@ -51,7 +51,7 @@ function blendVisual(a,b,keys,t,limit){
  for(const k of keys)if(Number.isFinite(a[k])&&Number.isFinite(b[k]))o[k]=k==='face'||k==='v41Rotation'?a[k]+angleDelta(a[k],b[k])*t:mix(a[k],b[k],t);
  return o;
 }
-function createMotion(game,metrics){
+function createMotion(game,metrics,replay){
  let state=null;
  const input=()=>{const p=controls(game,0);const n=Math.max(1,Math.hypot(p.x,p.z)/1.7);return {stick:{x:p.x/n,z:p.z/n},keys:{ArrowLeft:!!(p.keys&1),ArrowRight:!!(p.keys&2),ArrowUp:!!(p.keys&4),ArrowDown:!!(p.keys&8)},sprint:p.sprint};};
  function advance(now){
@@ -89,7 +89,7 @@ function createMotion(game,metrics){
   }else{
    ball=blendVisual(i.from.ball,targetBall,BALL_VISUAL,t,6);
    // Same flight only: a tiny horizontal continuation, no speculative goal/bounce.
-   if(t===1&&targetBall.owner===null&&i.from.ball.owner===null&&targetBall.from===i.from.ball.from){
+   if(t===1&&targetBall.owner===null&&i.from.ball.owner===null&&targetBall.from===i.from.ball.from&&targetBall.technique===i.from.ball.technique&&targetBall.vx*i.from.ball.vx+targetBall.vz*i.from.ball.vz>0&&targetBall.vy*i.from.ball.vy>=0&&Math.abs(targetBall.x)<51&&Math.abs(targetBall.z)<33){
     const extra=clamp((elapsed-i.duration)/1000,0,.035);if(extra)ball={...ball,x:ball.x+(ball.vx||0)*extra,z:ball.z+(ball.vz||0)*extra};
    }
   }
@@ -105,7 +105,7 @@ function createMotion(game,metrics){
   const close=v.players.some((q,j)=>j!==idx&&distance(p,q)<1.15);
   if(!close&&eligible(base)&&typeof game.v4651PredictPlayer==='function'){
    const lead=clamp((metrics.rttMs||0)/2000,0,.045);
-   const predicted=game.v4651PredictPlayer(base,input(),lead,v.movementChem);
+   const predicted=replay?.(base,v,now)??game.v4651PredictPlayer(base,input(),lead,v.movementChem);
    const prior=from.players[idx],d=prior?distance(prior,predicted):Infinity;
    const continuous=idx===old.active&&d<2.2&&!old.players[idx]?.slide&&!old.players[idx]?.skill;
    if(continuous){
@@ -121,7 +121,25 @@ function createMotion(game,metrics){
 function createReplica(game,room,send,ui){
  const $=id=>document.getElementById(id),root=$('match-root'),overlay=$('match-overlay'),side=room.side;
  let lastSeq=0,lastEvent=0,previous=null,localPause=false,disconnected=false,finished=false,lastMove=0,lastPayload='',lastKeep=0,intro=!!room.waiting,disposed=false;
- const metrics={rttMs:null,packetIntervalMs:null,jitterMs:0,frames:0,frameMs:null,lastPacket:0,lastFrame:0,corrections:0,hardCorrections:0,correctionDistance:0,maxCorrection:0,inputs:0,staleSnapshots:0,maxFrameMs:0};const motion=createMotion(game,metrics);
+ let sequence=0,lastMoving=false;
+ const history=[];
+ function replay(base,view,now){
+  const ack=view.inputAck?.[side];
+  if(!Number.isSafeInteger(ack)||!history.length)return null;
+  while(history.length>1&&history[1].seq<=ack)history.shift();
+  const windowMs=clamp((metrics.rttMs??0)/2,0,100);
+  let at=now-windowMs,p=base,current=history[0];
+  const step=end=>{
+   if(end>at)p=game.v4651PredictPlayer(p,current.control,(end-at)/1000,view.movementChem);
+   at=end;
+  };
+  for(const entry of history){
+   if(entry.seq<=ack||entry.time<=at){current=entry;continue;}
+   step(entry.time);current=entry;
+  }
+  step(now);return p;
+ }
+ const metrics={rttMs:null,packetIntervalMs:null,jitterMs:0,frames:0,frameMs:null,lastPacket:0,lastFrame:0,corrections:0,hardCorrections:0,correctionDistance:0,maxCorrection:0,inputs:0,staleSnapshots:0,maxFrameMs:0};const motion=createMotion(game,metrics,replay);
  const mode={rivals:'DIVISION RIVALS',playoffs:'CHAMPIONS PLAY-OFFS',finals:'CHAMPIONS FINALS',friendly:'ONLINE-FREUNDSCHAFTSSPIEL'}[room.mode]||'ONLINE';
  const own=room.names[side],opponent=room.names[1-side];
  const homeLabel=root.querySelector('.hud-home'),awayLabel=root.querySelector('.hud-away');
@@ -153,10 +171,18 @@ function createReplica(game,room,send,ui){
  function updatePaused(){game.paused=finished||disconnected||localPause||intro||!!previous?.paused||!!previous?.waiting;}
  function pushInput(force=false){
   if(disposed||finished||disconnected||previous?.onHalf)return;
-  const now=performance.now();if(!force&&now-lastMove<35)return;
+  const now=performance.now();
   const packet=controls(game,side),encoded=JSON.stringify(packet);
+  const moving=!!(packet.x||packet.z||packet.keys);
+  const release=lastMoving&&!moving;
+  if(!force&&!release&&now-lastMove<35)return;
   if(!force&&encoded===lastPayload&&now-lastKeep<750)return;
-  if(send(packet,force)===false)return;lastMove=now;lastKeep=now;lastPayload=encoded;metrics.inputs++;
+  packet.inputSeq=++sequence;packet.matchId=room.id;
+  if(send(packet,force||release)===false)return;
+  const local=controls(game,0),n=Math.max(1,Math.hypot(local.x,local.z)/1.7);
+  history.push({seq:sequence,time:now,control:{stick:{x:local.x/n,z:local.z/n},keys:{ArrowLeft:!!(local.keys&1),ArrowRight:!!(local.keys&2),ArrowUp:!!(local.keys&4),ArrowDown:!!(local.keys&8)},sprint:local.sprint}});
+  if(history.length>64)history.shift();
+  lastMoving=moving;lastMove=now;lastKeep=now;lastPayload=encoded;metrics.inputs++;
  }
  const api={
   opponentName:opponent,
@@ -166,7 +192,7 @@ function createReplica(game,room,send,ui){
   quit(){if(finished){ui.returnMenu();return;}if(confirm('Online-Match wirklich aufgeben?')){ui.reset();send({type:'forfeit'});}},
   pause(toggle){if(disposed||finished||intro||previous?.paused)return;if(toggle===true)return;localPause=toggle===undefined?!localPause:!!toggle;motion.clear();if(localPause){ui.reset();pushInput(true);panel('pause');}else hidePanel();updatePaused();},
   half(){localPause=false;panel('half');},
-  connection(ok){motion.clear();disconnected=!ok;if(!ok){ui.reset();status.textContent='VERBINDUNG GETRENNT · WIEDERVERBINDUNG';}else{status.textContent='ONLINE · '+opponent;lastPayload='';}updatePaused();},
+  connection(ok){history.length=0;motion.clear();disconnected=!ok;if(!ok){ui.reset();status.textContent='VERBINDUNG GETRENNT · WIEDERVERBINDUNG';}else{status.textContent='ONLINE · '+opponent;lastPayload='';}updatePaused();},
   reset(){ui.reset();pushInput(true);},
   poll(){pushInput();},
   apply(s){
@@ -222,7 +248,7 @@ function createReplica(game,room,send,ui){
   try{for(let j=0;j<game.players.length;j++)for(const k of PLAYER_VISUAL)if(Number.isFinite(visual.players[j][k]))game.players[j][k]=visual.players[j][k];for(const k of BALL_VISUAL)if(Number.isFinite(visual.ball[k]))game.ball[k]=visual.ball[k];if(Number.isFinite(visual.cameraX))game.cameraX=visual.cameraX;if(Number.isFinite(visual.cameraZ))game.cameraZ=visual.cameraZ;return render(...args);}
   finally{for(let j=0;j<game.players.length;j++)for(let i=0;i<PLAYER_VISUAL.length;i++)game.players[j][PLAYER_VISUAL[i]]=saveP[j][i];for(let i=0;i<BALL_VISUAL.length;i++)game.ball[BALL_VISUAL[i]]=saveB[i];game.cameraX=cameraX;game.cameraZ=cameraZ;}
  };
- game.action=(act,power=.5,swipe='')=>{if(game.paused||game.v438Replay||game.v440Intro||game.goalFlow?.phase==='limbs'||finished||disconnected)return;if(act==='second')game.secondDefender=true;if(act==='sprint')game.sprint=true;pushInput(true);send({type:'action',action:act,power,swipe});};
+ game.action=(act,power=.5,swipe='')=>{if(game.paused||game.v438Replay||game.v440Intro||game.goalFlow?.phase==='limbs'||finished||disconnected)return;if(act==='second')game.secondDefender=true;if(act==='sprint')game.sprint=true;pushInput(true);send({type:'action',action:act,power,swipe,inputSeq:++sequence,matchId:room.id});};
  game.pause=toggle=>api.pause(toggle);
  game.skipGoalReplay=()=>{if(game.goalFlow?.phase==='replay')send({type:'skipReplay'});};
  game.continueHalf=()=>{if(previous?.onHalf&&!previous.halfStatus?.ready?.[0]&&!finished&&!disconnected)send({type:'half-ready'});};

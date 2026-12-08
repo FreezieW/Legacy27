@@ -158,7 +158,8 @@ function installFootballers() {
     const incoming=b&&b.owner===null&&Math.hypot(p.x-b.x,p.z-b.z)<1.9;
     if(incoming){st.contactX=b.x;st.contactZ=b.z;st.contactY=b.y;}
     const recentFlight=b?.owner===null&&b?.from===i&&b.lock>0;
-    const release=!owns&&!restart&&b?.from===i&&(st.owner||st.restart||(recentFlight&&!st.flight));
+    const dribbleTouch=b?.v41Loose?.index===i;
+    const release=!dribbleTouch&&!owns&&!restart&&b?.from===i&&(st.owner||st.restart||(recentFlight&&!st.flight));
     st.flight=recentFlight;
     if(owns&&!st.owner){st.receive=.24;st.receiveHeight=b?.y||0;}
     st.receive=Math.max(0,(st.receive||0)-dt);
@@ -166,7 +167,10 @@ function installFootballers() {
     const parry=b?.saveBlockedBy===i&&b?.from===i&&!owns&&b.lock>0;
     const punch=keeper&&parry?clamp(b.lock/.23,0,1):0;
     const ready=owns&&i===this.active?clamp(Number(this.shotCharging)||0,0,1):0;
-    if(release){st.kick=1;st.kind=this.v474Technique||b.shotPhysics?.v47Technique||b.shotPhysics?.variant||b.v41Flight?.kind||st.restart||(keeper&&st.owner&&b.vy>2?'distribution':b.vy>3?'cross':b.passTravel?.through?'through':'pass');
+    if(release){st.kick=1;
+      st.releaseSpeed=Math.hypot(b.vx||0,b.vz||0);
+      st.releaseAngle=Math.atan2((b.vx||0)*Math.cos(p.face)-(b.vz||0)*Math.sin(p.face),(b.vx||0)*Math.sin(p.face)+(b.vz||0)*Math.cos(p.face));
+st.kind=this.v474Technique||b.shotPhysics?.v47Technique||b.shotPhysics?.variant||b.v41Flight?.kind||st.restart||(keeper&&st.owner&&b.vy>2?'distribution':b.vy>3?'cross':b.passTravel?.through?'through':'pass');
       st.kickSide=/^(links|left)$/i.test(info.foot||'')?-1:1;}
     else st.kick=Math.max(0,st.kick-dt*3.6);
     st.restart=restart;st.owner=owns;st.x=p.x;st.z=p.z;st.time=now;st.face=p.face;
@@ -189,7 +193,7 @@ function installFootballers() {
     const booking=p.card&&p.card!==st.card;st.card=p.card;
     st.protest=booking?.9:Math.max(0,(st.protest||0)-dt);
     const charge=restart?clamp(Number(this.shotCharging)||0,0,1):ready;
-    const aimTurn=st.kick*(st.kind==='outside'?-.31:st.kind==='inside'?.29:st.kind==='finesse'?.34:st.kind==='power'?-.24:st.kind==='cross'?.23:.09);
+    const aimTurn=st.kick*clamp(st.releaseAngle||0,-.8,.8)*.21+st.kick*(st.kind==='outside'?-.31:st.kind==='inside'?.29:st.kind==='finesse'?.34:st.kind==='power'?-.24:st.kind==='cross'?.23:.09);
     const yaw=p.face+aimTurn+(celebration&&style===1?(3.15-this.celebrationTimer)*2:0);
     const sn=Math.sin(yaw),cs=Math.cos(yaw),stride=st.run,wave=Math.sin(st.phase);
     const direction=speed>.05?clamp(((p.vx||0)*sn+(p.vz||0)*cs)/speed,-1,1):1;
@@ -255,6 +259,11 @@ function installFootballers() {
     limb('scalp',point(0,head+.085,-.006),point(0,head+.085+crop,-.015),.194*headWidth,.218,hair);
     const close=!this.players||Math.hypot((r.camera?.x||0)-p.x,(r.camera?.z||0)-p.z)<10;
     if(close){
+      const seam=pigment(kit?.secondary||'#dadada');
+      for(const side of [-1,1]){
+        blob('round',side*.054,1.416,.077,.072,.022,.025,seam);
+        if(keeper)blob('sphere',side*.22,1.25,0,.088,.088,.095,shirt);
+      }
       const back=point(0,1.235,-.139),cam=r.camera;
       if(cam&&(cam.x-p.x)*sn+(cam.z-p.z)*cs<0){
         const print=shirtPrint(r,String(info.last||info.name||'').toUpperCase(),info.shirtNumber||info.number||p.index+1);
@@ -276,12 +285,14 @@ function installFootballers() {
     for(const side of [-1,1]){
       const step=side*wave, swing=step*stride,kicking=side===(st.kickSide||1);
       const throwing=(st.kind==='throwin'||st.kind==='distribution')&&kick>0;
-      const follow=kicking&&!throwing?(kick*(st.kind==='power'?.9:st.kind==='finesse'?.64:st.kind==='lowDriven'?.32:st.kind==='chip'||st.kind==='lob'?.28:st.kind==='cross'||st.kind==='corner'?.68:st.kind==='pass'?.39:.48)+aerial*(header?0:.65)):0;
+      const follow=kicking&&!throwing?(kick*(st.kind==='power'?.9:st.kind==='finesse'?.64:st.kind==='lowDriven'?.32:st.kind==='chip'||st.kind==='lob'?.28:st.kind==='cross'||st.kind==='corner'?.68:st.kind==='pass'?clamp((st.releaseSpeed||15)/45,.26,.7):st.kind==='through'?.55:.48)+aerial*(header?0:.65)):0;
       const reach=slide*(kicking?.68:-.29)+(p.standTackle&&kicking?.38:0);
       const skillPhase=skill?clamp(skill.time/skill.duration,0,1):0;
       const sweep=kicking&&skill?({'ball-roll':feint*.23,'step-over':Math.sin(skillPhase*2*Math.PI)*.2,'roulette':-.13*feint,'drag-back':.09*feint,'body-feint':-.08*feint}[skill.kind]||0):0;
       const drag=kicking&&skill?(skill.kind==='drag-back'?-.26*feint:skill.kind==='heel-to-heel'?.24*Math.sin(skillPhase*2*Math.PI):0):0;
-      const touch=owns&&kicking?.075*Math.cos(st.phase*2):0;
+      const ballSide=b?Math.sign((b.x-p.x)*cs-(b.z-p.z)*sn):0;
+      const touchFoot=ballSide||Math.sign(Math.cos(st.phase))||1;
+      const touch=(owns||dribbleTouch)&&side===touchFoot?.09*(.5+.5*Math.cos(st.phase*2)):0;
       const hip=point(side*.099*width,.89,0);
       const knee=point(side*(.10+Math.abs(lateral)*.035),.50+.1*Math.max(0,swing)+follow*.19,.043+swing*.15*direction+follow*.42+reach*.56);
       const footSet=charge*(kicking?-.05:.065);

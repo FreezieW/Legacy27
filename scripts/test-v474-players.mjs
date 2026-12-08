@@ -1,3 +1,4 @@
+import {playSeries} from './v474-series.mjs';
 import {measureSquads} from './v474-frame-check.mjs';
 import {checkPlayerPoses} from './v474-pose-checks.mjs';
 import assert from 'node:assert/strict';
@@ -52,6 +53,7 @@ try{
    }
    if(name==='candidate'&&size.width===820)console.log('Pose fixtures',software,(await page.evaluate(checkPlayerPoses)).join(', '));
    await page.evaluate(()=>{window.__testGraphics.stop();});
+   if(name==='candidate'&&size.width===820&&!software)console.log('Full match series',JSON.stringify(await page.evaluate(playSeries,roster)));
    result.push(stats);
   }
   assert.deepEqual(result[0].methods,result[1].methods,'simulation and ceremony methods must be byte-identical');

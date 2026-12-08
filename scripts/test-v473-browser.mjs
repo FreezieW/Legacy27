@@ -40,10 +40,10 @@ try{for(const viewport of [{width:844,height:390},{width:820,height:590},{width:
   }else assert(!(await page.locator('#v47-joy').isVisible()),'opponent does not see private aim controls');
   await page.screenshot({path:'v473-checks/'+viewport.width+'-'+team+'-'+wing+'.png'});console.log('V473 corner framing',JSON.stringify({viewport,team,wing,frame}));
   if(team===0){
-   const action=wing===-1?'pass':'shoot',button=page.locator('#action-grid [data-action="'+action+'"]');const rect=await button.boundingBox();assert(rect);
+   const action=wing===-1?'pass':'shoot',button=page.locator('#action-grid [data-action="'+action+'"]');const rect=await button.boundingBox();assert(rect);assert(await button.evaluate(e=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),'corner '+action+' button unobstructed');
    await page.mouse.move(rect.x+rect.width/2,rect.y+rect.height/2);await page.mouse.down();if(action==='shoot')await page.waitForTimeout(620);await page.mouse.up();
    const out=await page.evaluate(()=>{const f=window.__v473Fixture,g=f.get();g.render();return {restart:g.restart,flight:g.ball.v41Flight,passTarget:g.ball.passTarget};});
-   assert(!out.restart);assert(action==='shoot'?out.flight?.corner:out.passTarget!=null&&!out.flight);assert(!(await page.locator('#v47-joy').isVisible()));assert.equal(await page.locator('#action-grid .act:visible').count(),4);assert(!(await page.locator('#action-grid [data-action="shoot"]').textContent()).includes('FLANKEN'));
+   assert(!out.restart,'corner button did not release '+JSON.stringify({viewport,wing,action,out}));assert(action==='shoot'?out.flight?.corner:out.passTarget!=null&&!out.flight);assert(!(await page.locator('#v47-joy').isVisible()));assert.equal(await page.locator('#action-grid .act:visible').count(),4);assert(!(await page.locator('#action-grid [data-action="shoot"]').textContent()).includes('FLANKEN'));
   }
  }
  assert.deepEqual(errors,[]);await page.close();

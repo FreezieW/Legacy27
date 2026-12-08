@@ -1,3 +1,4 @@
+import {patchSquadBattleRanks} from './ranks.mjs';
 // V47.1 browser-only optimizations. No changes to the fixed-step simulation,
 // movement, collision, AI, rendering resolution, materials, geometry or draw order.
 export function patchV471Render(source){
@@ -10,13 +11,15 @@ export function patchV471Render(source){
  replace('const model=Mat.model(x,y,z,sx,sy,sz,rot),mvp=Mat.multiply(this.pv,model,this.v4664Mvp','const model=Mat.model(x,y,z,sx,sy,sz,rot,this.v471Model||(this.v471Model=new Float32Array(16))),mvp=Mat.multiply(this.pv,model,this.v4664Mvp');
  replace('this.gl.viewport(0,0,w,h);this.proj=Mat.perspective(47*PI/180,w/h,.4,410);','this.gl.viewport(0,0,w,h);if(this.v471Width!==w||this.v471Height!==h){this.proj=Mat.perspective(47*PI/180,w/h,.4,410);this.v471Width=w;this.v471Height=h;}');
  replace('this.proj=Mat.perspective(47*PI/180,w/h,.4,410);this.w=w;this.h=h;','if(this.w!==w||this.h!==h||!this.proj)this.proj=Mat.perspective(47*PI/180,w/h,.4,410);this.w=w;this.h=h;');
+ // Keep the turf texture and Canvas pattern alive for post-match highlights.
+ replace('if(r?.gl&&r.v4664Texture){r.gl.deleteTexture(r.v4664Texture);r.v4664Texture=null;}if(r)r.v4664Pattern=null;','/* Released by v471DisposeRenderer only when the match is discarded. */');
  // Free GPU allocations only when the UI discards the match, NOT on stop()
  // (online match-end highlights still need the renderer).
  replace('window.LegacyMatch=MatchGame;',String.raw`
  MatchGame.prototype.v471DisposeRenderer=function(){
   const r=this.r;if(!r||r.v471Disposed)return;r.v471Disposed=true;
   const g=r.gl;if(g){const buffers=new Set();for(const mesh of Object.values(r.meshes||{}))for(const k of ['pos','norm','idx'])if(mesh[k])buffers.add(mesh[k]);
-   for(const b of buffers)g.deleteBuffer(b);if(r.prog)g.deleteProgram(r.prog);
+   for(const b of buffers)g.deleteBuffer(b);if(r.prog){for(const sh of g.getAttachedShaders(r.prog)||[]){g.detachShader(r.prog,sh);g.deleteShader(sh);}g.deleteProgram(r.prog);}
    if(r.v4664Texture)g.deleteTexture(r.v4664Texture);r.v4664Texture=null;r.meshes={};}
   if(r.commands)r.commands.length=0;r.v4664Pattern=null;
  };
@@ -36,5 +39,5 @@ export function patchV471Html(html){
  replace("byId('v47-joy-caption').textContent=def?'HECHTEN':'TREFFPUNKT';if(info47.hidden)return;ball47.hidden=!free;","if(info47.hidden)return;const caption=byId('v47-joy-caption'),captionText=def?'HECHTEN':'TREFFPUNKT';if(caption.textContent!==captionText)caption.textContent=captionText;if(ball47.hidden===free)ball47.hidden=!free;");
  // These are the two original match-discard paths, not pause/end/highlight.
  replace('game.stop();game=null;','game.stop();game.v471DisposeRenderer?.();game=null;',2);
- return html;
+ return patchSquadBattleRanks(html).replace('</head>','<meta name="legacy-release" content="47.1"></head>');
 }

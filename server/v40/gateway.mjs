@@ -1,13 +1,31 @@
 // Authenticated WebSocket transport-independent coordinator.
 // Only AuthorityMatch generates snapshots and final scores. User messages cannot supply results.
 import {MatchRegistry} from './match-registry.mjs';
-import {AuthorityMatch} from './authority.mjs';
+import {AuthorityMatch,visualPlayerKeys} from './authority.mjs';
 import {rosterFromState} from './roster.mjs';
 import * as R from './competitive.mjs';
 import {makeSelection,choose,selectionPacket} from '../v436/rules.mjs';
 // Round only transport floats, never the canonical simulation, rules or result.
 export function snapshotFor(s,side){const r=s.restart;if(!r||r.indirect||!['penalty','freekick','corner'].includes(r.type))return s;const restart={...r};if(side!==r.team){delete restart.aimZ;delete restart.aimY;delete restart.contactX;delete restart.contactY;delete restart.cornerAimH;delete restart.cornerAimV;delete restart.v47TimingLocked;delete restart.v47TimingRadius;}else delete restart.keeperChoice;return {...s,restart};}
-export const snapshotPayload=packet=>JSON.stringify(packet,(_key,value)=>typeof value==='number'&&Number.isFinite(value)&&!Number.isInteger(value)?Math.round(value*1000)/1000:value);
+// Each column is complete within this snapshot. No dependency on an earlier packet.
+function columns(players){
+ const columns={};
+ for(const key of visualPlayerKeys){
+  const values=[];let mask=0,constant=true;
+  for(let i=0;i<players.length;i++){
+   const value=players[i][key];if(value===undefined)continue;
+   if(values.length&&values[0]!==value)constant=false;
+   values.push(value);mask|=1<<i;
+  }
+  if(values.length)columns[key]=[mask,constant?[values[0]]:values];
+ }
+ return columns;
+}
+export function snapshotPayload(packet,compact=false){
+ const data=packet.data;
+ if(compact&&data?.players)packet={...packet,data:{...data,players:undefined,playerColumns:columns(data.players)}};
+ return JSON.stringify(packet,(_key,value)=>typeof value==='number'&&Number.isFinite(value)&&!Number.isInteger(value)?Math.round(value*1000)/1000:value);
+}
 const freshMetrics=()=>({snapshots:0,bytes:0,sentBytes:0,dropped:0,serializedMs:0,ticks:0,tickMs:0,maxTickMs:0,ticksOver16ms:0,inputs:0,schedulerMaxGapMs:0,burstTicks:0,discardedWallMs:0});
 const MODES=new Set(['rivals','playoffs','finals']);
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -19,7 +37,7 @@ export class CompetitiveGateway{
  send(client,data,ephemeral=false,encoded=null){
   if(!client||client.socket.readyState!==1)return false;
   const queued=client.socket.bufferedAmount||0;if(queued>1024*1024){if(!ephemeral)client.socket.close(1013,'Backpressure');else this.transportMetrics.dropped++;return false;}
-  const payload=encoded??(data.type==='snapshot'?snapshotPayload(data):JSON.stringify(data));if(ephemeral&&data.type==='snapshot'&&queued>Math.max(32768,2*Buffer.byteLength(payload))){this.transportMetrics.dropped++;return false;}
+  const payload=encoded??(data.type==='snapshot'?snapshotPayload(data):JSON.stringify(data));if(ephemeral&&data.type==='snapshot'&&queued>Math.max(8192,2*Buffer.byteLength(payload))){this.transportMetrics.dropped++;return false;}
   try{client.socket.send(payload);if(data.type==='snapshot')this.transportMetrics.sentBytes+=Buffer.byteLength(payload);return true;}catch{return false;}
  }
  broadcast(room,data,ephemeral=false){const start=performance.now(),payload=data.type==='snapshot'?snapshotPayload(data):JSON.stringify(data);if(data.type==='snapshot'){this.transportMetrics.snapshots++;this.transportMetrics.bytes+=Buffer.byteLength(payload);this.transportMetrics.serializedMs+=performance.now()-start;}for(const id of room.record.users)this.send(this.clients.get(id),data,ephemeral,payload);}
@@ -143,10 +161,25 @@ export class CompetitiveGateway{
   }catch(e){await this.store.settle(record.id,[0,0],{abandon:true});this.registry.finish(record.id);throw e;}
  }
  snapshot(room){
-  const s=room.authority.snapshot();s.waiting=!room.started;
+  const s=room.authority.snapshot();s.waiting=!room.started;s.tick=this.frame;
   s.inputAck=room.record.users.map(id=>{const c=this.clients.get(id);return c?.inputRoom===room.record.id?c.lastInput:0;});room.lastSnapshot=s;room.lastSnapshotFrame=this.frame;
   this.registry.update(room.record.id,s.score,Math.min(120,s.time/s.maxTime*90));
-  if(s.restart&&!s.restart.indirect&&['penalty','freekick','corner'].includes(s.restart.type)){const start=performance.now();this.transportMetrics.snapshots++;for(let side=0;side<2;side++){const packet={type:'snapshot',data:snapshotFor(s,side)},payload=snapshotPayload(packet);this.transportMetrics.bytes+=Buffer.byteLength(payload);this.send(this.clients.get(room.record.users[side]),packet,true,payload);}this.transportMetrics.serializedMs+=performance.now()-start;}else this.broadcast(room,{type:'snapshot',data:s},true);
+  const start=performance.now(),cache=new Map();
+  this.transportMetrics.snapshots++;
+  for(let side=0;side<2;side++){
+   const client=this.clients.get(room.record.users[side]);if(!client)continue;
+   const data=snapshotFor(s,side),compact=client.netVersion===1;
+   const key=(data===s?'shared':side)+':'+compact,packet={type:'snapshot',data};
+   let payload=cache.get(key);
+   if(!payload){payload=snapshotPayload(packet,compact);cache.set(key,payload);this.transportMetrics.bytes+=Buffer.byteLength(payload);}
+   // Movement is replaceable. Queue a snapshot reliably when match events or
+   // possession change so subsequent movement cannot overtake the transition.
+   const last=client.lastTransition;
+   const event=s.events?.at(-1)?.id??0;
+   const transition=!last||last.room!==room.record.id||last.event!==event||last.owner!==s.ball.owner||last.half!==s.onHalf;
+   if(this.send(client,packet,!transition,payload)&&transition)client.lastTransition={room:room.record.id,event,owner:s.ball.owner,half:s.onHalf};
+  }
+  this.transportMetrics.serializedMs+=performance.now()-start;
  }
  finish(room,options={}){
   if(room.finishing)return;room.finishing=true;

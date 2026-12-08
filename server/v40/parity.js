@@ -19,6 +19,15 @@ function spatial(obj,side){
  if(o.v41Loose)o.v41Loose=spatial(o.v41Loose,side);
  return o;
 }
+function unpack(s){
+ if(!s?.playerColumns)return s;
+ const players=Array.from({length:22},()=>({}));
+ for(const [key,[mask,values]] of Object.entries(s.playerColumns)){
+  let n=0;
+  for(let i=0;i<22;i++)if(mask&(1<<i))players[i][key]=values.length===1?values[0]:values[n++];
+ }
+ s.players=players;delete s.playerColumns;return s;
+}
 function project(s,side){
  const players=Array.from({length:22},(_,i)=>spatial(s.players[swapIndex(i,side)],side));
  return {...s,players,ball:spatial(s.ball,side),score:swapPair(s.score,side),active:swapIndex(s.active[side],side),halfStatus:s.halfStatus?{...s.halfStatus,ready:swapPair(s.halfStatus.ready,side)}:null,
@@ -52,24 +61,44 @@ function blendVisual(a,b,keys,t,limit){
  return o;
 }
 function createMotion(game,metrics,replay){
- let state=null;
+ let state=null,offset=null,playhead=-Infinity;
+ const samples=[];
+ function clear(){state=null;samples.length=0;offset=null;playhead=-Infinity;}
+ function buffer(view,now){
+  if(!Number.isFinite(view.tick))return;
+  const time=view.tick*1000/60,last=samples.at(-1);
+  if(last&&(time<last.time||time-last.time>300))clear();
+  const measured=now-time;
+  offset=offset===null?measured:Math.min(measured,offset+.5);
+  if(samples.at(-1)?.time===time)samples.pop();
+  samples.push({time,view});
+  if(samples.length>8)samples.shift();
+ }
+ function remote(now,i){
+  if(samples.length<2)return {from:i.from,to:i.to,elapsed:Math.max(0,now-i.start),duration:i.duration};
+  const delay=clamp(50+(metrics.jitterMs||0)*1.5,50,100);
+  playhead=Math.max(playhead,Math.min(samples.at(-1).time+35,now-offset-delay));
+  let j=1;while(j<samples.length-1&&samples[j].time<playhead)j++;
+  const a=samples[j-1],b=samples[j];
+  return {from:a.view,to:b.view,elapsed:Math.max(0,playhead-a.time),duration:b.time-a.time};
+ }
  const input=()=>{const p=controls(game,0);const n=Math.max(1,Math.hypot(p.x,p.z)/1.7);return {stick:{x:p.x/n,z:p.z/n},keys:{ArrowLeft:!!(p.keys&1),ArrowRight:!!(p.keys&2),ArrowUp:!!(p.keys&4),ArrowDown:!!(p.keys&8)},sprint:p.sprint};};
  function advance(now){
   const i=state;if(!i)return null;
-  const elapsed=Math.max(0,now-i.start),t=clamp(elapsed/i.duration,0,1);
+  const frame=remote(now,i),elapsed=frame.elapsed,t=clamp(elapsed/frame.duration,0,1);
   const local=i.local,idx=i.to.active;
   if(local){
    // At most 120ms of unconfirmed movement; stop advancing during long stalls.
    const end=Math.min(now,i.start+120),dt=clamp((end-local.at)/1000,0,.12);
    if(dt>0){local.p=game.v4651PredictPlayer(local.p,input(),dt,i.to.movementChem);local.at=end;}
   }
-  const players=i.to.players.map((p,j)=>{
+  const players=frame.to.players.map((p,j)=>{
    if(j===idx&&local){
-    const decay=Math.exp(-elapsed/55),o={...local.p};o.x+=local.dx*decay;o.z+=local.dz*decay;o.face+=local.df*decay;o.anim+=local.da*decay;return o;
+    const decay=Math.exp(-Math.max(0,now-i.start)/55),o={...local.p};o.x+=local.dx*decay;o.z+=local.dz*decay;o.face+=local.df*decay;o.anim+=local.da*decay;return o;
    }
-   const a=i.from.players[j],o=blendVisual(a,p,PLAYER_VISUAL,t,4);
+   const a=frame.from.players[j],o=blendVisual(a,p,PLAYER_VISUAL,t,4);
    // Bounded continuation during small jitter gaps, never across a restart or collision.
-   const extra=clamp((elapsed-i.duration)/1000,0,.035);
+   const extra=clamp((elapsed-frame.duration)/1000,0,.035);
    if(extra&&t===1&&distance(a,p)<=4&&!(p.slide||p.standTackle||p.stumbleTimer>0||p.skill||p.v41Pose||p.diveTimer>0)){
     const vx=Number(p.vx)||0,vz=Number(p.vz)||0;return {...p,x:clamp(p.x+vx*extra,-58.6,58.6),z:clamp(p.z+vz*extra,-37.4,37.4),anim:(p.anim||0)+Math.hypot(vx,vz)*extra*3.2};
    }
@@ -87,10 +116,12 @@ function createMotion(game,metrics,replay){
    }
    ball={...blendVisual(prev,targetBall,BALL_VISUAL,t,6),x:carrier.x+rel.x,z:carrier.z+rel.z};
   }else{
-   ball=blendVisual(i.from.ball,targetBall,BALL_VISUAL,t,6);
+   const before=frame.from.ball;
+   targetBall=frame.to.ball;
+   ball=before.owner===targetBall.owner&&before.from===targetBall.from?blendVisual(before,targetBall,BALL_VISUAL,t,6):targetBall;
    // Same flight only: a tiny horizontal continuation, no speculative goal/bounce.
-   if(t===1&&targetBall.owner===null&&i.from.ball.owner===null&&targetBall.from===i.from.ball.from&&targetBall.technique===i.from.ball.technique&&targetBall.vx*i.from.ball.vx+targetBall.vz*i.from.ball.vz>0&&targetBall.vy*i.from.ball.vy>=0&&Math.abs(targetBall.x)<51&&Math.abs(targetBall.z)<33){
-    const extra=clamp((elapsed-i.duration)/1000,0,.035);if(extra)ball={...ball,x:ball.x+(ball.vx||0)*extra,z:ball.z+(ball.vz||0)*extra};
+   if(t===1&&targetBall.owner===null&&before.owner===null&&targetBall.from===before.from&&targetBall.technique===before.technique&&targetBall.vx*before.vx+targetBall.vz*before.vz>0&&targetBall.vy*before.vy>=0&&Math.abs(targetBall.x)<51&&Math.abs(targetBall.z)<33){
+    const extra=clamp((elapsed-frame.duration)/1000,0,.035);if(extra)ball={...ball,x:ball.x+(ball.vx||0)*extra,z:ball.z+(ball.vz||0)*extra};
    }
   }
   const cameraX=Number.isFinite(i.from.cameraX)&&Number.isFinite(i.to.cameraX)?mix(i.from.cameraX,i.to.cameraX,t):i.to.cameraX;
@@ -98,7 +129,7 @@ function createMotion(game,metrics,replay){
   return {players,ball,cameraX,cameraZ};
  }
  function ingest(old,v,now){
-  if(!ordinary(old)||!ordinary(v)||v.half!==old.half||v.phase!==old.phase){state=null;return;}
+  if(!ordinary(old)||!ordinary(v)||v.half!==old.half||v.phase!==old.phase){clear();return;}
   const from=advance(now)||old,idx=v.active,p=v.players[idx];let local=null;
   const base={...game.players[idx],...p};
   // Switching, specials and nearby physical contact are hard authority boundaries.
@@ -113,9 +144,10 @@ function createMotion(game,metrics,replay){
     local={p:predicted,at:now,dx:prior.x-predicted.x,dz:prior.z-predicted.z,df:angleDelta(predicted.face,prior.face),da:prior.anim-predicted.anim};
    }else{if(idx===old.active&&Number.isFinite(d)&&d>=2.2)metrics.hardCorrections=(metrics.hardCorrections||0)+1;local={p:predicted,at:now,dx:0,dz:0,df:0,da:0};}
   }
+  buffer(v,now);
   state={from,to:v,start:now,duration:clamp((metrics.packetIntervalMs||50)+(metrics.jitterMs||0)*.35,40,85),local};
  }
- return {ingest,sample:advance,clear(){state=null;}};
+ return {ingest,sample:advance,clear};
 }
 
 function createReplica(game,room,send,ui){
@@ -254,5 +286,5 @@ function createReplica(game,room,send,ui){
  game.continueHalf=()=>{if(previous?.onHalf&&!previous.halfStatus?.ready?.[0]&&!finished&&!disconnected)send({type:'half-ready'});};
  return api;
 }
-global.LegacyParity={project,controls,createReplica,createMotion};
+global.LegacyParity={unpack,project,controls,createReplica,createMotion};
 })(globalThis);

@@ -56,7 +56,7 @@
  }
  function handle(m){
   switch(m.type){
-   case 'hello':S.connected=true;S.reconnect=1000;S.id=m.id;S.name=m.name;S.config=m.config;send({type:'parity'});notice('');if(S.match&&!m.resume){const mode=matchMenu(S.match.room.mode);stopMatch();if(mode!=='connect')open(mode);else close();notice('Das vorherige Match ist beendet. Prüfe deinen Fortschritt.');}send({type:'dashboard'});if(S.open)render();break;
+   case 'hello':S.connected=true;S.reconnect=1000;S.id=m.id;S.name=m.name;S.config=m.config;send({type:'parity',netVersion:window.LegacyParity?.unpack?1:0});notice('');if(S.match&&!m.resume){const mode=matchMenu(S.match.room.mode);stopMatch();if(mode!=='connect')open(mode);else close();notice('Das vorherige Match ist beendet. Prüfe deinen Fortschritt.');}send({type:'dashboard'});if(S.open)render();break;
    case 'pong':if(Number.isFinite(m.stamp)&&S.match?.replica)S.match.replica.noteRTT?.(performance.now()-m.stamp);break;
    case 'dashboard':if(Number.isFinite(m.serverNow))S.serverOffset=m.serverNow-Date.now();S.dash=m.data;if(S.open&&S.tab!=='connect'&&!S.claiming)render();else updateCountdowns();break;
    case 'social':S.friends=m.friends||[];S.invites=m.invites||[];S.recent=m.recent||[];refreshPresence();if(S.open&&S.tab==='connect')render();break;
@@ -66,7 +66,7 @@
    case 'match':S.queue=false;S.preparing=false;startMatch(m.room);break;
    case 'kit-update':if(S.match?.room.id===m.matchId&&S.match.room.kitPending){S.match.room.kit=m.kit;window.LegacyCustomization?.onlineUpdate(m.kit);}break;
    case 'kit-final':if(S.match?.room.id===m.matchId){const room={...S.match.room,kit:m.kit,kitPending:false,waiting:false};window.LegacyCustomization?.closeSelection();S.match=null;startMatch(room);}break;
-   case 'snapshot':applySnapshot(m.data);break;
+   case 'snapshot':applySnapshot(window.LegacyParity?.unpack?.(m.data)??m.data);break;
    case 'result':showResult(m.data);break;
    case 'claimed':S.claiming=false;location.reload();break;
    case 'error':S.preparing=false;S.claiming=false;notice(m.message);if(S.open)render();break;

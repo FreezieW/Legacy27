@@ -1,3 +1,7 @@
+## V47.2 candidate – Set Pieces & Goalkeeper Fixes (NOT LIVE)
+
+Production V47.1 confirmed live on Render `dep-dcbvbam7bikc73920vjg` at 08.12.2026 13:23:54 CET. V47.2 branch `v472-setpieces-keeper` implements contact-triggered prepared penalty dives, a nominal shared-physics free-kick preview, camera/mirrored curve corrections, expanded Last Attack recognition and slower ordinary keeper movement. V47.1 optimizations/rank thresholds retained; new proof version 47.2, old proofs preserved. Initial full CI 48061354644 passed. Final expanded CI 48062354012 pending. See [docs/V47.2.md](docs/V47.2.md). No user-data reset, infrastructure change or unverified production release.
+
 ## V47.1 release authorization – 08.12.2026
 Owner explicitly authorized publication and will perform personal gameplay testing, superseding the earlier conditional hold. Focused CI 48057120530 green (code 7d9334a9eebc49769d9f83f703dfccad0a9aee73); measured render p95 10.3→9.2, 10.3→8.2, 12.6→8.0 ms in software-rendered Chromium. Total frame intervals still show substantial stalls, and real-device/live online performance is not yet validated. The only post-CI code change is the V47.1 news entry. Full application integration and live verification remain pending; retain Render build/startup safety gates. No gameplay, proof version, user-data migration or infrastructure change. Production remains V47.0 until Render confirms V47.1 live.
 

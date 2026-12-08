@@ -1,3 +1,7 @@
+## V47 candidate – 2026-12-08 (NOT LIVE)
+
+V47 Advanced Football Mechanics is implemented on branch `v47-advanced-football`; focused tests passed in CI 48022236854, further browser/physics and full release checks pending. Production remains V46.6.5. See [docs/V47.md](docs/V47.md) for exact scope, verification, limitations and release gate. No production deployment or user-data changes.
+
 > **V46.6.4 deployment started:** Render `dep-dcbi1cui0phs73bre620` for `a929cb7b`, 07.12.2026 22:10 CET, live verification pending. Full CI 47918301049 failed at intermittent training-start timeout on desktop; smaller viewports and focused graphics passed. Owner authorized release; safety gates retained. See [docs/V46.6.4.md](docs/V46.6.4.md).
 
 > **V46.6.4 release authorization:** owner explicitly requested production publication despite pending full application integration; focused graphics tests passed, previous training-start timeouts disclosed. Render safety gates retained. Production status pending verification. See [docs/V46.6.4.md](docs/V46.6.4.md).

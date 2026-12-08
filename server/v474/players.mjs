@@ -207,6 +207,8 @@ st.kind=this.v474Technique||b.shotPhysics?.v47Technique||b.shotPhysics?.variant|
     const crouch=.04*st.miss+.045*shield+(keeper?.12:0)+.16*(p.stumbleTimer>0?arc(p.stumbleTimer/.55):0)+.45*slide+.5*dive;
     const lift=(dive&&p.diveHeight==='high'?.39*dive:0)+(p.v465JumpY||0)+(p.wallJump>0?.16:0)+aerial*(header?.34:bike?.48:.1)+(celebration&&style===0?Math.abs(cheer)*.13:0);
     function point(x,y,z){
+      // Move the entire head and its attachments together through contact and recovery.
+      if(y>1.49&&Math.abs(x)<.14)z+=header*.072*clamp((y-1.49)/.1,0,1);
       const dy=y-.89,ry=dy*cp-z*sp,rz=z*cp+dy*sp,rx=x*cr+ry*sr;
       return [p.x+h*(cs*rx+sn*rz),h*(.89+ry*cr-x*sr-crouch+lift),p.z+h*(-sn*rx+cs*rz)];
     }
@@ -252,7 +254,7 @@ st.kind=this.v474Technique||b.shotPhysics?.v47Technique||b.shotPhysics?.variant|
     limb('arm',point(0,1.43,0),point(0,1.54,0),.108,.12,skin);
     const head=1.64+breath-.025*st.miss;
     const headWidth=clamp(model.headScale||1,.9,1.12)*(model.body==='strong'?1.035:model.body==='slim'?.965:1);
-    limb('face',point(0,head-.117,.008),point(0,head+.134,.014+header*.08),.177*headWidth,.202,skin);
+    limb('face',point(0,head-.117,.008),point(0,head+.134,.014),.177*headWidth,.202,skin);
     if(model.hairStyle==='long'||model.hairStyle==='bun')blob('sphere',0,head+.015,-.088,.145,.12,.088,hair);
     if(model.hairStyle==='curly')for(const side of [-1,1])blob('sphere',side*.063,head+.088,-.005,.074,.089,.147,hair);
     const crop=model.hairStyle==='buzz'?.046:model.hairStyle==='curly'?.095:.073;
@@ -308,7 +310,8 @@ st.kind=this.v474Technique||b.shotPhysics?.v47Technique||b.shotPhysics?.variant|
         ankle[0]+=dx*amount;ankle[2]+=dz*amount;
         ankle[1]=.082*h;
       }else st[footKey]=null;
-      if(!dive&&!bike&&!slide)ankle[1]=Math.max(.075*h,ankle[1]);
+      ankle[1]=Math.max(.075*h,ankle[1]);
+      if(slide>.1){knee[1]=Math.max(.104*h,knee[1]);}
       // Bend the knee towards the player's facing direction while the boot is planted.
       if(!slide&&!bike&&!dive){
         const dx=ankle[0]-hip[0],dy=ankle[1]-hip[1],dz=ankle[2]-hip[2],len=Math.hypot(dx,dy,dz)||1;
@@ -338,8 +341,18 @@ st.kind=this.v474Technique||b.shotPhysics?.v47Technique||b.shotPhysics?.variant|
         hand[0]+=tx*weight*dominant;hand[1]+=ty*weight*dominant;hand[2]+=tz*weight*dominant;
         for(let axis=0;axis<3;axis++)elbow[axis]=elbow[axis]*(1-weight)+(.48*hand[axis]+.52*shoulder[axis])*weight;
       }
+      if(dive||throwIn){
+        // Keep the forearm connected when reaching laterally or overhead.
+        for(let axis=0;axis<3;axis++)elbow[axis]=.48*shoulder[axis]+.52*hand[axis];
+        elbow[0]+=side*.055*cs;elbow[2]-=side*.055*sn;
+      }
       limb('arm',elbow,shoulder,.122,.129,shirt);
       limb('arm',hand,elbow,.083,.086,skin);
+      if(keeper&&close){
+        const wrist=hand.map((v,k)=>v*.82+elbow[k]*.18);
+        limb('arm',hand,wrist,.114,.117,shorts);
+        draw('sphere',hand[0]+side*.044*h,hand[1]+.014*h,hand[2]+.025*h,.048*h,.075*h,.052*h,trim,yaw);
+      }
       draw('sphere',...hand,(keeper?.122:.075)*h,(keeper?.154:.101)*h,.084*h,keeper?trim:skin,yaw);
     }
     batch?.flush();

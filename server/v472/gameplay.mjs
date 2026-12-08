@@ -25,8 +25,8 @@ export function patchV472Engine(source){
  "const lateral=sp.type==='penalty'?.85:-.72;c={x:sp.x-dx*len-dz*lateral,y:(sp.type==='penalty'?3.25:3.9)*(portrait?1.18:1),z:sp.z-dz*len+dx*lateral};t={x:lerp(sp.x,s*FIELD_X,sp.type==='penalty'?.68:.53),y:sp.type==='penalty'?1.32:1.65,z:sp.type==='penalty'?sp.z*.32:lerp(sp.z,0,.53)};");
  replace("a.spin=-aim.side*dir*(60+curve*190)*amount*clamp(power/.62,.30,1.15);a.curve=dir*Math.min(3.2,Math.abs(a.spin)*a.speed*.00033*T*T);",
  "a.spin=-dir*(60+curve*190)*amount*clamp(power/.62,.30,1.15);a.curve=aim.side*dir*Math.min(3.2,Math.abs(a.spin)*a.speed*.00033*T*T);");
- replace("b.vx=dx/d*speed;b.vz=dz/d*speed;b.vy=launchY;\n  b.spin=spin;b.y=.28;",
- "if(standard?.kind==='freekick'){Object.assign(b,this.v472FreeLaunch(b,aim,standard,targetZ,desiredY));}else{b.vx=dx/d*speed;b.vz=dz/d*speed;b.vy=launchY;b.spin=spin;b.y=.28;}");
+ replace("b.vx=dx/d*speed;b.vz=dz/d*speed;b.vy=launchY;\n  b.spin=spin;b.y=variant==='lowDriven'?.24:.28;",
+ "if(standard?.kind==='freekick'){Object.assign(b,this.v472FreeLaunch(b,aim,standard,targetZ,desiredY));}else{b.vx=dx/d*speed;b.vz=dz/d*speed;b.vy=launchY;b.spin=spin;b.y=variant==='lowDriven'?.24:.28;}");
  replace("b.vx+=b.vz*b.spin*.001*dt;b.vz-=b.vx*b.spin*.001*dt;\n   b.spin*=Math.exp(-1.1*dt);","this.v472SpinStep(b,dt);");
  replace("if((x>FIELD_X-38&&front&&forward&&Math.abs(carrier.z)<FIELD_Z-1.5)||(near&&forward&&(front||x>FIELD_X-12&&Math.abs(carrier.z)<13))){team=t;ax=x;progress=front;immediate=near&&x>FIELD_X-10&&Math.abs(carrier.z)<10&&front;}",
  "const goalLane=Math.abs(carrier.z)<FIELD_Z-1.5,third=x>FIELD_X-40&&goalLane,openBreak=x>5&&front&&forward&&goalLane&&carrier.vx*d>4.5&&!g.players.some(q=>q.team!==t&&q.index!==0&&q.x*d>x+1&&Math.abs(q.z-carrier.z)<9);if(openBreak||third&&(forward||front||near)){team=t;ax=x;progress=front;immediate=near&&x>FIELD_X-10&&Math.abs(carrier.z)<10&&front;}");

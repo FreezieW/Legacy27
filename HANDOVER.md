@@ -1,3 +1,6 @@
+## Deployment decision – 08.12.2026
+Owner requested V47 deployment now. Code d2fde5b1abcf63e2563926ca1d1dc062fd748ea5: [CI 48023366149](https://github.com/FreezieW/Legacy27/actions/runs/48023366149) passed npm test, focused V47 gameplay and corrected Chromium control test, historical V46.6.2 regression, market, rewards/replay, graphics and menu/progress checks. Full run failed at pre-existing training-start wait (20 s, 820×1180, test-v43-browser.mjs:136); later tests skipped, cause unconfirmed. No full CI success or physical-device/visual acceptance claimed. Proceed with requested deployment of unchanged tested gameplay, retaining mandatory Render startup/preflight/health gates; no assertions disabled, no production data/infrastructure changes. Until Render confirms live, production remains V46.6.5 (f9f5cc98).
+
 ## V47 candidate – 2026-12-08 (NOT LIVE)
 
 V47 Advanced Football Mechanics is implemented on branch `v47-advanced-football`; expanded focused tests passed in CI 48022792097; full CI failed a historical offline/online counter assertion and another run failed the training browser check. Corrected visual acceptance CI 48023366149 remains pending. Production remains V46.6.5. See [docs/V47.md](docs/V47.md) for exact scope, verification, limitations and release gate. No production deployment or user-data changes.

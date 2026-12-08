@@ -25,6 +25,8 @@ let stage='create isolated schema';
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function tx(fn){const c=await pool.connect();try{await c.query('BEGIN');const r=await fn(c);await c.query('COMMIT');return r;}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}}
 function step(name){stage=name;console.log('V40 integration: '+name);}
+// Each disposable preflight request uses a fresh HTTP connection; no retries of account writes.
+function isolatedFetch(url,options={}){const headers=new Headers(options.headers);headers.set('Connection','close');return fetch(url,{...options,headers});}
 async function waitFor(fn,ms=15000){const until=Date.now()+ms;while(Date.now()<until){const v=await fn();if(v)return v;await delay(35);}throw Error('Timed out: '+stage);}
 function socketClient(url,cookie,origin){
  const ws=new WebSocket(url,{headers:{Cookie:cookie,Origin:origin}});sockets.add(ws);
@@ -56,21 +58,24 @@ try{
  await waitFor(()=>{if(childError)throw Error('Isolated application exited');return port;});
  step('isolated application health and database migration');
  const base='http://127.0.0.1:'+port,wsURL='ws://127.0.0.1:'+port+'/v40/ws';
- await waitFor(async()=>{try{const r=await fetch(base+'/health',{signal:AbortSignal.timeout(2000)});if(!r.ok)return false;const h=await r.json();return h.database&&h.version==='V41';}catch{return false;}});
+ await waitFor(async()=>{try{const r=await isolatedFetch(base+'/health',{signal:AbortSignal.timeout(2000)});if(!r.ok)return false;const h=await r.json();return h.database&&h.version==='V41';}catch{return false;}});
  step('verify shared V41 offline response');
- assert.equal(await (await fetch(base+'/offline',{signal:AbortSignal.timeout(10000)})).text(),(await import('../server/v434/presentation.mjs')).decorateCards((await import('../server/v41/gameplay.mjs')).gameplayV41Html((await import('../server/match-start-fix.mjs')).repairMatchStart(source),'47.0')),'offline exact shared V41 HTML with V43.4 visual adapter');
+ assert.equal(await (await isolatedFetch(base+'/offline',{signal:AbortSignal.timeout(10000)})).text(),(await import('../server/v434/presentation.mjs')).decorateCards((await import('../server/v41/gameplay.mjs')).gameplayV41Html((await import('../server/match-start-fix.mjs')).repairMatchStart(source),'47.0')),'offline exact shared V41 HTML with V43.4 visual adapter');
  const accounts=[];
  step('real registration, save, authentication, news and assets');
  for(let i=0;i<4;i++){
    const name='Fixture'+i, password=randomBytes(18).toString('hex');
-   const reg=await fetch(base+'/register',{method:'POST',headers:{Origin:base},body:new URLSearchParams({name,password}),redirect:'manual'});
+   step('real registration fixture '+i);
+   const reg=await isolatedFetch(base+'/register',{method:'POST',headers:{Origin:base},body:new URLSearchParams({name,password}),redirect:'manual'});
    assert.equal(reg.status,303);const cookie=reg.headers.get('set-cookie').split(';')[0];
-   const resp=await fetch(base+'/api/save',{method:'PUT',headers:{Cookie:cookie,Origin:base,'Content-Type':'application/json'},body:JSON.stringify({revision:0,operationId:randomUUID(),state:saved})});assert.equal(resp.status,200);
+   step('real save fixture '+i);
+   const resp=await isolatedFetch(base+'/api/save',{method:'PUT',headers:{Cookie:cookie,Origin:base,'Content-Type':'application/json'},body:JSON.stringify({revision:0,operationId:randomUUID(),state:saved})});assert.equal(resp.status,200);
    const id=(await pool.query('SELECT id FROM legacy_users WHERE name=$1',[name])).rows[0].id;
    accounts.push({id,cookie,name});
  }
- const game=await fetch(base+'/game',{headers:{Cookie:accounts[0].cookie}});assert.equal(game.status,200);assert((await game.text()).includes('/v40/client.js'));
- for(const path of ['client.js','client.css','news.svg','parity.js'])assert.equal((await fetch(base+'/v40/'+path)).status,200);
+ step('real authenticated game and assets');
+ const game=await isolatedFetch(base+'/game',{headers:{Cookie:accounts[0].cookie}});assert.equal(game.status,200);assert((await game.text()).includes('/v40/client.js'));
+ for(const path of ['client.js','client.css','news.svg','parity.js'])assert.equal((await isolatedFetch(base+'/v40/'+path)).status,200);
  const unauth=new WebSocket(wsURL,{headers:{Origin:base}});sockets.add(unauth);
  assert.equal(await new Promise(resolve=>{unauth.on('unexpected-response',(_,r)=>{r.resume();resolve(r.statusCode);});unauth.on('error',()=>{});setTimeout(()=>resolve(0),5000).unref();}),401);
  const badOrigin=new WebSocket(wsURL,{headers:{Origin:'https://invalid.example',Cookie:accounts[0].cookie}});sockets.add(badOrigin);
@@ -157,7 +162,7 @@ try{
  const freshStore=new CompetitiveStore({pool,tx,config:cfg,clock:()=>now});assert.equal((await freshStore.dashboard(a)).entry.finals.points,74);
  assert.equal(Number((await pool.query('SELECT count(*) FROM legacy_v40_participants WHERE active')).rows[0].count),0);
  step('all real PostgreSQL and WebSocket integration checks passed');
-}catch(e){console.error('V40 INTEGRATION FAILED at '+stage+': '+String(e.message).replace(/postgres(?:ql)?:\/\/\S+/gi,'[redacted]').slice(0,250));process.exitCode=1;}
+}catch(e){console.error('V40 INTEGRATION FAILED at '+stage+': '+String(e.message).replace(/postgres(?:ql)?:\/\/\S+/gi,'[redacted]').slice(0,250));const code=e.cause?.code||e.code;if(typeof code==='string'&&/^[A-Z0-9_]+$/.test(code))console.error('V40 integration error code: '+code);process.exitCode=1;}
 finally{
  for(const ws of sockets)try{ws.terminate();}catch{}
  if(child&&child.exitCode===null){child.kill('SIGTERM');await Promise.race([once(child,'exit'),delay(4000)]);if(child.exitCode===null){child.kill('SIGKILL');await Promise.race([once(child,'exit'),delay(1000)]);}}

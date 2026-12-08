@@ -9,10 +9,10 @@ import {gameplayV41Html} from '../server/v41/gameplay.mjs';
 import {repairMatchStart} from '../server/match-start-fix.mjs';
 import '../server/v40/parity.js';
 const source=readFileSync(new URL('../public/index.html',import.meta.url),'utf8'),dt=1/60;
-const makeReplay=compileReplayEngine(source,'47.0'),makeOnline=compileOnlineEngine(source,'47.0'),prior=compileReplayEngine(source,'46.6.5');
+const makeReplay=compileReplayEngine(source,'47.0'),makeOnline=compileOnlineEngine(source,'47.0'),priorOnline=compileOnlineEngine(source,'46.6.5'),prior=compileReplayEngine(source,'46.6.5');
 const html=gameplayV41Html(repairMatchStart(source),'47.0');for(const m of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(m[1].trim())new Function(m[1]);assert(html.includes('v47-joy'));assert(html.includes('LAST ATTACK'));
 function opts(){const r=Array.from({length:22},(_,i)=>({id:'V47'+i,first:'Test',last:'Player'+i,pos:i%11===0?'TW':i%11===8?'LF':i%11===10?'RF':'ST',stats:{PAC:85,SHO:84,PAS:82,DRI:80,DEF:79,PHY:83,REF:80,HAN:80},ovr:81,height:182,skills:4}));return {home:r.slice(0,11),away:r.slice(11),quality:'medium',formation:'4-3-3',awayFormation:'4-3-3',minutes:4,difficulty:3};}
-function setup(on=false,seed=10,old=false){if(on)Math.random=seededRandom(seed);const g=on?makeOnline(opts()):(old?prior:makeReplay)(opts(),seed);g.restart=null;g.goalFlow=null;g.paused=false;g.v440Intro=null;g.v440IntroDone=true;g.seconds=20;return g;}
+function setup(on=false,seed=10,old=false){if(on)Math.random=seededRandom(seed);const g=on?(old?priorOnline:makeOnline)(opts()):(old?prior:makeReplay)(opts(),seed);g.restart=null;g.goalFlow=null;g.paused=false;g.v440Intro=null;g.v440IntroDone=true;g.seconds=20;return g;}
 const side=t=>t===0?1:-1,ctrl=(g,t)=>g.controllers?g.controllers[t]:g;
 const as=(g,t,f)=>g.controllers?g.withTeam(t,f):f();
 function ball(g,props){Object.assign(g.ball,{x:0,y:.23,z:0,vx:0,vy:0,vz:0,spin:0,owner:null,from:9,lock:0,shotPhysics:null,passTravel:null,passTarget:null,passFromTeam:null,passAssist:0,v41Flight:null,v41Loose:null,v41Rotation:0,saveBlockedBy:-1,...props});}

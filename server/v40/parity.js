@@ -33,7 +33,7 @@ function controls(game,side){
  const k=game.keys||{};let left=!!(k.ArrowLeft||k.KeyA),right=!!(k.ArrowRight||k.KeyD),up=!!(k.ArrowUp||k.KeyW),down=!!(k.ArrowDown||k.KeyS);
  if(side){[left,right]=[right,left];[up,down]=[down,up];}
  const direction=side?-1:1;
- return {type:'controls',x:clamp(Number(game.stick?.x)||0,-1.7,1.7)*direction,z:clamp(Number(game.stick?.z)||0,-1.7,1.7)*direction,keys:(left?1:0)|(right?2:0)|(up?4:0)|(down?8:0),sprint:!!(game.sprint||k.ShiftLeft||k.ShiftRight),second:!!game.secondDefender,charge:clamp(Number(game.shotCharging)||0,0,1),...(game.v47Enabled?{secondary:{x:clamp(Number(game.v47Stick?.x)||0,-1,1),z:clamp(Number(game.v47Stick?.z)||0,-1,1),active:!!game.v47Stick?.active}}:{})};
+ return {type:'controls',x:clamp(Number(game.stick?.x)||0,-1.7,1.7)*direction,z:clamp(Number(game.stick?.z)||0,-1.7,1.7)*direction,keys:(left?1:0)|(right?2:0)|(up?4:0)|(down?8:0),sprint:!!(game.sprint||k.ShiftLeft||k.ShiftRight),second:!!game.secondDefender,charge:clamp(Number(game.shotCharging)||0,0,1),...(game.v47Enabled&&game.v47Stick?.active?{secondary:{x:clamp(Number(game.v47Stick?.x)||0,-1,1),z:clamp(Number(game.v47Stick?.z)||0,-1,1),active:!!game.v47Stick?.active}}:{})};
 }
 // V46.5.1 render-only motion. Each packet is still a complete authoritative state.
 // The local player advances using the same updateUser/integration as offline,

@@ -31,7 +31,7 @@ export function patchV472Engine(source){
  replace("if((x>FIELD_X-38&&front&&forward&&Math.abs(carrier.z)<FIELD_Z-1.5)||(near&&forward&&(front||x>FIELD_X-12&&Math.abs(carrier.z)<13))){team=t;ax=x;progress=front;immediate=near&&x>FIELD_X-10&&Math.abs(carrier.z)<10&&front;}",
  "const goalLane=Math.abs(carrier.z)<FIELD_Z-1.5,third=x>FIELD_X-40&&goalLane,openBreak=x>5&&front&&forward&&goalLane&&carrier.vx*d>4.5&&!g.players.some(q=>q.team!==t&&q.index!==0&&q.x*d>x+1&&Math.abs(q.z-carrier.z)<9);if(openBreak||third&&(forward||front||near)){team=t;ax=x;progress=front;immediate=near&&x>FIELD_X-10&&Math.abs(carrier.z)<10&&front;}");
  replace("if(team===null||s.graceTeam!==null&&team!==s.graceTeam)return false;",`if(s.graceTeam!==null&&carrier&&carrier.team!==s.graceTeam){
-   const attacking=s.graceTeam,dir=sign(attacking),contested=carrier.index!==0&&carrier.x*dir>FIELD_X-24&&Math.abs(carrier.z)<24&&g.players.some(q=>q.team===attacking&&q.index!==0&&dist(q,carrier)<1.9);
+   const attacking=s.graceTeam,dir=sign(attacking),contested=now-(s.v47Started??now)<12&&carrier.index!==0&&carrier.x*dir>FIELD_X-24&&Math.abs(carrier.z)<24&&g.players.some(q=>q.team===attacking&&q.index!==0&&dist(q,carrier)<1.9);
    if(!contested||now-(s.v472DefTouch??now)>.30)return false;
    if(s.v472DefTouch==null)s.v472DefTouch=now;
    s.lastAttack=true;return true;

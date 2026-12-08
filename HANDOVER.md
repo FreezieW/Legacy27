@@ -1,3 +1,6 @@
+## V47.3 release approval and final CI – 08.12.2026
+Owner approved publication. Final CI 48097234402 on 0eaacf2d2fb836bffd2b6ed07f3758e8a2bd85cd completed successfully; actual job logs confirm V473 focused tests, all six complete simulated matches (1 -> 11 corners), historical regressions, isolated HTTP/PostgreSQL app, V40 real PostgreSQL/WebSocket preflight, and browser tests at 844×390, 820×590 and 1440×900 including all four corner flags, actual PASS/FLANKEN pointer actions and restored controls. Tablet overlap fixed and verified. Only documentation changed after tested commit. No production data migration/reset, new paid infrastructure or unrelated gameplay change. Production publication approved; V47.2 remains confirmed live until Render reports V47.3 live. Physical-device and human multiplayer acceptance remain outstanding.
+
 ## V47.3 – Corner Kick Rework & Goalkeeper Balancing – 08.12.2026 (candidate)
 V47.2 production baseline confirmed live on Render deployment dep-dcc1t4u1egvs73fa9sag, commit 5986802630446bab272ae72b88e3e69b54847ce9, finished 15:18:35 UTC (16:18 CET). V47.3 candidate branch v473-corner-keeper; new version 47.3 shared offline/online engine and historical proof compatibility. See docs/V47.3.md. Publication requires successful final CI and Render startup; no data migration/reset, new infrastructure, reward, roster, or price changes.
 

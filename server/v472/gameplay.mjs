@@ -16,9 +16,9 @@ export function patchV472Engine(source){
  replace("dive:r.v47Dive?{...r.v47Dive}:null,started:false","dive:r.v47Dive?{...r.v47Dive,at:this.seconds,origin:keeper.z}:null,started:false");
  replace("this.setpieceFlightCam={type:'penalty',team:r.team,x:r.x,z:r.z,remaining:1.05};","this.setpieceFlightCam={type:'penalty',team:r.team,x:r.x,z:r.z,remaining:1.05};this.v47KeeperStep(0);");
  replace("  if(!f.dive&&f.manual&&age<1.10)commit(this,f,f.team,secondary(this,f.team));\n  // commit stores the selection on the given object, not on the input packet.\n  if(!f.dive&&f.v47Dive)f.dive=f.v47Dive;\n","  // Manual selection is locked at actual ball release. AI still observes the ball after its reaction delay.\n");
- replace("targetSpeed=b.shotPhysics?.v4665Kind==='penalty'&&this.penaltyFlight?.defender===p.team?8.8+reflex*2.7:(p.keeperThreat?15.5:10.8)+reflex*4.4;",
- "targetSpeed=b.shotPhysics?.v4665Kind==='penalty'&&this.penaltyFlight?.defender===p.team?8.8+reflex*2.7:p.diveTimer>0?(p.keeperThreat?15.5:10.8)+reflex*4.4:(p.keeperThreat?7.4:5.0)+reflex*(p.keeperThreat?2.3:1.8);");
- replace("const aiResponse=isKeeper?12.5:","const aiResponse=isKeeper?(this.penaltyFlight?.defender===p.team||p.diveTimer>0?12.5:8.5):");
+ replace("if(isKeeper){const reflex=(p.info.stats.REF||73)/100;targetSpeed=b.shotPhysics?.v4665Kind==='penalty'&&this.penaltyFlight?.defender===p.team?8.8+reflex*2.7:(p.keeperThreat?15.5:10.8)+reflex*4.4;}",
+ "const v472ShotResponse=isKeeper&&b.owner===null&&!!b.shotPhysics&&b.vx*(p.team===0?-1:1)>1&&this.v439Shot?.team!==p.team;if(isKeeper){const reflex=(p.info.stats.REF||73)/100;targetSpeed=b.shotPhysics?.v4665Kind==='penalty'&&this.penaltyFlight?.defender===p.team?8.8+reflex*2.7:p.diveTimer>0||v472ShotResponse?(p.keeperThreat?15.5:10.8)+reflex*4.4:(p.keeperThreat?7.4:5.0)+reflex*(p.keeperThreat?2.3:1.8);}");
+ replace("const aiResponse=isKeeper?12.5:","const aiResponse=isKeeper?(this.penaltyFlight?.defender===p.team||p.diveTimer>0||v472ShotResponse?12.5:8.5):");
  replace("c={x:-FIELD_X-6.7,y:3.9,z:0};t={x:sp.x+3,y:1.15,z:0};","c={x:-FIELD_X-11.2,y:3.85,z:0};t={x:sp.x+2.6,y:1.10,z:0};");
  replace("const len=sp.type==='penalty'?7.6:clamp(distGoal*.25,6.6,10.8),dx=(s*FIELD_X-sp.x)/Math.max(1,distGoal),dz=-sp.z/Math.max(1,distGoal);",
  "const len=sp.type==='penalty'?7.6:clamp(distGoal*.33,12.2,15.0)+(portrait?2.0:0),dx=(s*FIELD_X-sp.x)/Math.max(1,distGoal),dz=-sp.z/Math.max(1,distGoal);");

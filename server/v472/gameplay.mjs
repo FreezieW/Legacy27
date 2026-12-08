@@ -25,6 +25,8 @@ export function patchV472Engine(source){
  "const lateral=sp.type==='penalty'?.85:-.72;c={x:sp.x-dx*len-dz*lateral,y:(sp.type==='penalty'?3.25:3.9)*(portrait?1.18:1),z:sp.z-dz*len+dx*lateral};t={x:lerp(sp.x,s*FIELD_X,sp.type==='penalty'?.68:.53),y:sp.type==='penalty'?1.32:1.65,z:sp.type==='penalty'?sp.z*.32:lerp(sp.z,0,.53)};");
  replace("a.spin=-aim.side*dir*(60+curve*190)*amount*clamp(power/.62,.30,1.15);a.curve=dir*Math.min(3.2,Math.abs(a.spin)*a.speed*.00033*T*T);",
  "a.spin=-dir*(60+curve*190)*amount*clamp(power/.62,.30,1.15);a.curve=aim.side*dir*Math.min(3.2,Math.abs(a.spin)*a.speed*.00033*T*T);");
+ // Long direct free kicks remain physical: lower effective strike efficiency and larger execution dispersion only at exceptional range.
+ replace("a.y=clamp(a.y+v.y*.39,.12,3.4);return a;","a.y=clamp(a.y+v.y*.39,.12,3.4);const far=clamp((aim.distance-38)/20,0,1);a.speed*=1-.22*far;a.spread*=1+1.6*far;a.vertical*=1+.8*far;return a;");
  replace("b.vx=dx/d*speed;b.vz=dz/d*speed;b.vy=launchY;\n  b.spin=spin;b.y=variant==='lowDriven'?.24:.28;",
  "if(standard?.kind==='freekick'){Object.assign(b,this.v472FreeLaunch(b,aim,standard,targetZ,desiredY));}else{b.vx=dx/d*speed;b.vz=dz/d*speed;b.vy=launchY;b.spin=spin;b.y=variant==='lowDriven'?.24:.28;}");
  replace("b.vx+=b.vz*b.spin*.001*dt;b.vz-=b.vx*b.spin*.001*dt;\n   b.spin*=Math.exp(-1.1*dt);","this.v472SpinStep(b,dt);");

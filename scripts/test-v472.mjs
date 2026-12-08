@@ -64,13 +64,25 @@ function shotSamples(d,old=false,pen=false){
   counts[result]++;
  }return counts;
 }
+function openSamples({d,z,depth,variant},old){
+ const counts={goals:0,saves:0,other:0},launch=[];
+ for(let seed=1;seed<=24;seed++){
+  const g=setup(false,seed,old),p=g.players[9],k=g.players[11];g.active=9;
+  for(const q of g.players)Object.assign(q,{x:q.team===0?-48:48,z:30+q.index*.4,vx:0,vz:0});
+  Object.assign(p,{x:60-d,z,face:Math.atan2(d,-z),vx:0,vz:0,aiTimer:1000});Object.assign(k,{x:60-depth,z:0,vx:0,vz:0,face:-Math.PI/2,diveTimer:0});
+  Object.assign(g.ball,{x:p.x+.61,y:.23,z:p.z,owner:9,from:9,lock:0,shotPhysics:null,v41Flight:null});g.shotAimZ=z>0?-.75:.65;
+  g.releaseShot(9,.66,variant);const b=g.ball;launch.push([b.vx,b.vy,b.vz,b.spin,b.shotPhysics.targetZ,b.shotPhysics.desiredY]);
+  let result='other';for(let j=0;j<240;j++){g.seconds+=dt;g.updateAI(dt);g.v4651IntegratePlayer(k,dt);g.moveBall(dt);g.resolveKeepers(dt);if(g.saves[1]){result='saves';break;}if(b.x>60){if(Math.abs(b.z)<3.66&&b.y<2.44)result='goals';break;}if(b.owner!==null||b.vx<.1)break;}
+  counts[result]++;
+ }return {counts,launch};
+}
 function actualClock(on,half){const g=setup(on),idx=9,p=g.players[idx];g.half=half;g.halfSeconds=120;g.seconds=half*120+8;g.v439Clock=null;g.v439ClockPacket();g.v439Clock.added=3;g.v439Clock.lost=8;
  Object.assign(p,{x:32,z:5,vx:0,vz:0,face:Math.PI/2});if(on)g.controllers[0].active=idx;else g.active=idx;Object.assign(g.ball,{x:p.x,z:p.z,owner:idx,shotPhysics:null,v41Flight:null});
  g.updateUser=()=>{};g.updateAI=()=>{};g.movePlayers=()=>{};g.moveBall=()=>{};g.resolveKeepers=()=>{};g.checkPossession=()=>{};g.checkGoalAndOut=()=>{};
  g.tick(dt);assert(g.v439ClockPacket().lastAttack&&!g.ended&&!g.onHalf);g.ball.owner=11;g.tick(dt);assert(half===1?g.onHalf:g.ended);assert(!g.v439ClockPacket().lastAttack);
 }
 const originalRandom=Math.random;try{
- const before=setup(false,10,true),after=setup();for(const k of ['v41KeeperContact','resolveKeepers','resolveWallBlock','v464FreeBall','kickPass','v41Loft','v4662Plan','v4665PlanRuns','v4665RunTarget','updateStandingTackles','updateSlides','checkGoalAndOut'])assert.equal(after[k].toString(),before[k].toString(),k+' regression');assert(!before.v472Enabled);
+ const before=setup(false,10,true),after=setup();for(const k of ['v41KeeperContact','v4662KeeperTarget','v4653LongFlight','keeperRelease','resolveKeepers','resolveWallBlock','v464FreeBall','kickPass','v41Loft','v4662Plan','v4665PlanRuns','v4665RunTarget','updateStandingTackles','updateSlides','checkGoalAndOut'])assert.equal(after[k].toString(),before[k].toString(),k+' regression');assert(!before.v472Enabled);
  for(const on of [false,true])for(const t of on?[0,1]:[1])for(const x of [-.8,0,.8])for(const y of x?[-.65,0,.65]:[0])console.log('V472 penalty',on,t,penalty(on,t,x,y));
  for(const on of [false,true])for(const t of on?[0,1]:[0])for(const [x,y] of [[-.8,0],[.8,0],[.8,-.4],[0,.8],[0,0]])for(const [d,power] of [[18,.48],[22,.65],[36,.82],[60,.70]])fk(on,t,x,y,d,power);
  for(const on of [false,true])for(const t of [0,1])last(on,t);
@@ -78,6 +90,9 @@ const originalRandom=Math.random;try{
  for(const on of [false,true])for(const half of [1,2])actualClock(on,half);
  const oldShots=Object.fromEntries([18,22,50,60,70].map(d=>[d,shotSamples(d,true)])),newShots=Object.fromEntries([18,22,50,60,70].map(d=>[d,shotSamples(d)]));console.log('V472 free kick outcome sample',JSON.stringify({before:oldShots,after:newShots}));assert(newShots[18].goals+newShots[22].goals>0);assert(newShots[50].goals<=3&&newShots[60].goals<=2&&newShots[70].goals===0);
  const pk=shotSamples(11,false,true);console.log('V472 penalty outcome sample',JSON.stringify(pk));assert(pk.goals>0&&pk.saves>0&&pk.goals<36);
+ const openCases=[{name:'near',d:10,z:0,depth:2,variant:'normal'},{name:'near-post',d:18,z:12,depth:2,variant:'normal'},{name:'long',d:28,z:0,depth:2,variant:'power'},{name:'one-on-one',d:12,z:0,depth:7,variant:'normal'},{name:'lob',d:17,z:0,depth:9,variant:'chip'}],openResults=[];
+ for(const test of openCases){const a=openSamples(test,true),b=openSamples(test,false);assert.deepEqual(a.launch,b.launch,'ordinary shot launch unchanged '+test.name);openResults.push({case:test.name,before:a.counts,after:b.counts});}
+ console.log('V472 ordinary shot keeper outcomes',JSON.stringify(openResults));assert(openResults.some(x=>x.after.saves>0),'keeper still saves ordinary shots');
  const peaks={before:keeperSpeed(true),after:keeperSpeed(false)};console.log('V472 keeper normal AI peak velocity',peaks);assert(peaks.after<peaks.before&&peaks.after>0);
  for(const html of [gameplayV41Html(repairMatchStart(source),'47.2'),decorateV42(gameplayV41Html(decorateParity(decorateV40(repairMatchStart(source))),'47.2'))]){assert(html.includes('name="legacy-release" content="47.2"'));assert(html.includes('at:58500'));for(const m of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(m[1].trim())new Function(m[1]);}
  console.log('V472 focused setpiece, clock, keeper, shared HTML and historical regression passed');

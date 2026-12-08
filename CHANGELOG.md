@@ -1,3 +1,7 @@
+## V47.1 candidate – Performance & Squad Battles (NOT LIVE)
+
+Candidate branch `v471-performance-squad-battles`: both browser/server rank tables share immutable 3× thresholds; points, pending historical rewards and existing users preserved. Render and online client allocation optimizations retain V47.0 authoritative engine and historical proof version. Focused CI 48057120530 passed build, rank/point and V47 gameplay/online motion checks; physical device and end-to-end live stutter elimination not verified. Do not deploy until the owner's conditional release gate is met. See [docs/V47.1.md](docs/V47.1.md). Production remains V47.0.
+
 ## V47 candidate – 2026-12-08 (NOT LIVE)
 
 V47 Advanced Football Mechanics is implemented on branch `v47-advanced-football`; expanded focused tests passed in CI 48022792097; full CI failed a historical offline/online counter assertion and another run failed the training browser check. Corrected visual acceptance CI 48023366149 remains pending. Production remains V46.6.5. See [docs/V47.md](docs/V47.md) for exact scope, verification, limitations and release gate. No production deployment or user-data changes.

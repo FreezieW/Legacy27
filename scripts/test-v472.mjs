@@ -54,12 +54,30 @@ function keeperSpeed(old){
  const g=setup(false,19,old),q=g.players[11],c=g.players[9];g.active=9;Object.assign(q,{x:57,z:-3,vx:0,vz:0});Object.assign(c,{x:43,z:12,vx:0,vz:0,aiTimer:1000});Object.assign(g.ball,{x:c.x,z:c.z,owner:9,shotPhysics:null,lock:0});
  let peak=0;for(let i=0;i<45;i++){g.seconds+=dt;g.updateAI(dt);peak=Math.max(peak,Math.hypot(q.vx,q.vz));g.v4651IntegratePlayer(q,dt);}return peak;
 }
+function shotSamples(d,old=false,pen=false){
+ const counts={goals:0,saves:0,other:0};
+ for(let seed=1;seed<=36;seed++){
+  const g=setup(false,seed,old);for(const q of g.players)if(q.index!==0){q.x=-35;q.z=25;}
+  g.beginRestart(pen?'penalty':'freekick',0,60-d,0);const r=g.restart;r.elapsed=.8;r.aimZ=seed%2?.75:-.75;r.aimY=pen?.35:.2+(seed%3)*.25;r.contactX=seed%4===0?0:.65;r.contactY=seed%4===0?.8:seed%4===1?-.4:0;
+  g.takeRestart(false,.55+(seed%4)*.12,true,pen&&seed%5===0?'up':'');const b=g.ball;let result='other';
+  for(let n=0;n<420;n++){g.seconds+=dt;g.updateAI(dt);g.movePlayers(dt);g.moveBall(dt);g.resolveWallBlock(dt);g.resolveKeepers(dt);if(b.x>=60&&Math.abs(b.z)<3.66&&b.y<2.44){result='goals';break;}if(g.saves[1]||b.owner===11){result='saves';break;}if(g.restart||b.x>61||Math.abs(b.z)>40)break;}
+  counts[result]++;
+ }return counts;
+}
+function actualClock(on,half){const g=setup(on),idx=9,p=g.players[idx];g.half=half;g.halfSeconds=120;g.seconds=half*120+8;g.v439Clock=null;g.v439ClockPacket();g.v439Clock.added=3;g.v439Clock.lost=8;
+ Object.assign(p,{x:32,z:5,vx:0,vz:0,face:Math.PI/2});if(on)g.controllers[0].active=idx;else g.active=idx;Object.assign(g.ball,{x:p.x,z:p.z,owner:idx,shotPhysics:null,v41Flight:null});
+ g.updateUser=()=>{};g.updateAI=()=>{};g.movePlayers=()=>{};g.moveBall=()=>{};g.resolveKeepers=()=>{};g.checkPossession=()=>{};g.checkGoalAndOut=()=>{};
+ g.tick(dt);assert(g.v439ClockPacket().lastAttack&&!g.ended&&!g.onHalf);g.ball.owner=11;g.tick(dt);assert(half===1?g.onHalf:g.ended);assert(!g.v439ClockPacket().lastAttack);
+}
 const originalRandom=Math.random;try{
  const before=setup(false,10,true),after=setup();for(const k of ['v41KeeperContact','kickPass','v41Loft','v4662Plan','v4665PlanRuns','v4665RunTarget','updateStandingTackles','updateSlides','checkGoalAndOut'])assert.equal(after[k].toString(),before[k].toString(),k+' regression');assert(!before.v472Enabled);
  for(const on of [false,true])for(const t of on?[0,1]:[1])for(const x of [-.8,0,.8])for(const y of x?[-.65,0,.65]:[0])console.log('V472 penalty',on,t,penalty(on,t,x,y));
  for(const on of [false,true])for(const t of on?[0,1]:[0])for(const [x,y] of [[-.8,0],[.8,0],[.8,-.4],[0,.8],[0,0]])for(const [d,power] of [[18,.48],[22,.65],[36,.82],[60,.70]])fk(on,t,x,y,d,power);
  for(const on of [false,true])for(const t of [0,1])last(on,t);
  const network=new AuthorityMatch(online,opts());network.game.beginRestart('penalty',1,-49,0);network.game.restart.elapsed=.8;network.game.controllers[0].v47Stick={x:.8,z:.5,active:true};network.game.withTeam(1,()=>network.game.tickRestart(dt));const snap=network.snapshot();assert(!('v47Dive' in snap.restart));assert(!('v47Dive' in snapshotFor(snap,1).restart));assert.equal(snap.players[0].diveTimer,0);
+ for(const on of [false,true])for(const half of [1,2])actualClock(on,half);
+ const oldShots=Object.fromEntries([18,22,50,60,70].map(d=>[d,shotSamples(d,true)])),newShots=Object.fromEntries([18,22,50,60,70].map(d=>[d,shotSamples(d)]));console.log('V472 free kick outcome sample',JSON.stringify({before:oldShots,after:newShots}));assert(newShots[18].goals+newShots[22].goals>0);assert(newShots[50].goals<=3&&newShots[60].goals<=2&&newShots[70].goals===0);
+ const pk=shotSamples(11,false,true);console.log('V472 penalty outcome sample',JSON.stringify(pk));assert(pk.goals>0&&pk.saves>0&&pk.goals<36);
  const peaks={before:keeperSpeed(true),after:keeperSpeed(false)};console.log('V472 keeper normal AI peak velocity',peaks);assert(peaks.after<peaks.before&&peaks.after>0);
  for(const html of [gameplayV41Html(repairMatchStart(source),'47.2'),decorateV42(gameplayV41Html(decorateParity(decorateV40(repairMatchStart(source))),'47.2'))]){assert(html.includes('name="legacy-release" content="47.2"'));assert(html.includes('at:58500'));for(const m of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(m[1].trim())new Function(m[1]);}
  console.log('V472 focused setpiece, clock, keeper, shared HTML and historical regression passed');

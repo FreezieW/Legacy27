@@ -38,7 +38,7 @@ function scenario(v,on,kind,mirror=false){const g=setup(v,on),side=mirror?-1:1,t
  if(owner===offset+9)Object.assign(g.players[owner],{x:(x-.6)*side,z:z*side});
  ball(g,{x:x*side,z:z*side,owner,from:opp+9,vx:vx*side,passFromTeam:owner===null?1-team:null});
  const plans=v===newV?g.v4662Plan(team,g.ball):g.players.slice(offset,offset+11).map(p=>g.defensiveShape(p,g.ball));
- const manual=g.players[offset+10],before=[manual.vx,manual.vz];g.updateAI(dt);assert.deepEqual([manual.vx,manual.vz],before,'manual excluded');
+ const manual=g.players[offset+10],before=[manual.vx,manual.vz];const savedRandom=Math.random;let fixtureSeed=0x4662;try{Math.random=()=>{fixtureSeed^=fixtureSeed<<13;fixtureSeed^=fixtureSeed>>>17;fixtureSeed^=fixtureSeed<<5;return (fixtureSeed>>>0)/4294967296;};g.updateAI(dt);}finally{Math.random=savedRandom;}assert.deepEqual([manual.vx,manual.vz],before,'manual excluded');
  const metrics=plans.slice(1).map((p,i)=>({i:i+1,x:+(p.x*side).toFixed(3),z:+(p.z*side).toFixed(3),a:p.assignment||p.role,c:!!p.chase,vx:+(g.players[offset+i+1].vx*side).toFixed(4),vz:+(g.players[offset+i+1].vz*side).toFixed(4)}));
  return {g,metrics,plans,side,offset};}
 for(const kind of ['central','wide','counter','through','turnover','overload','backpass','switch','step','possession']){

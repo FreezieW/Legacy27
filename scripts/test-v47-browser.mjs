@@ -4,7 +4,7 @@ import {chromium} from 'playwright';
 import {gameplayV41Html} from '../server/v41/gameplay.mjs';
 import {repairMatchStart} from '../server/match-start-fix.mjs';
 const src=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
-const revision=process.argv.includes('--v471')?'47.1':'47.0';let html=gameplayV41Html(repairMatchStart(src),revision);
+const revision=process.argv.includes('--v472')?'47.2':process.argv.includes('--v471')?'47.1':'47.0';let html=gameplayV41Html(repairMatchStart(src),revision);
 const marker="window.LegacyCard=(id,size='tiny')=>";
 assert(html.includes(marker));
 const hook=()=>{window.__v47Fixture={setup(type,team){if(game)game.stop();root.classList.remove('hidden','match-menu-open');document.body.style.overflow='hidden';byId('match-overlay')?.classList.add('hidden');const r=Array.from({length:22},(_,i)=>({id:'V47'+i,first:'Test',last:'Player'+i,pos:i%11===0?'TW':'ST',stats:{PAC:85,SHO:84,PAS:82,DRI:80,DEF:79,PHY:83,REF:80,HAN:80},ovr:81,height:182,skills:4}));game=new window.LegacyMatch(byId('game-canvas'),{home:r.slice(0,11),away:r.slice(11),quality:'medium',formation:'4-3-3',minutes:4},{onRestart(type,team){showRestart(type,team);},onSetpieceAim(value,height){updateSetpieceAimUI(value,height);},onV47Frame(g){v47Frame(g);}});game.v440IntroDone=true;game.v440Intro=null;game.running=true;game.paused=false;game.seconds=20;game.beginRestart(type,team,(team===0?1:-1)*(type==='penalty'?49:38),0);game.restart.elapsed=.8;game.render();},get(){return game;},tick(n=1){for(let i=0;i<n;i++){game.seconds+=1/60;game.tickRestart(1/60);}game.render();}};};
@@ -25,5 +25,6 @@ try{for(const viewport of [{width:844,height:390},{width:820,height:590},{width:
  await page.evaluate(()=>{const f=window.__v47Fixture,g=f.get();g.takeRestart(false,.65,true);g.render();});assert(!(await page.locator('#v47-joy').isVisible()));
  await page.evaluate(()=>window.__v47Fixture.setup('penalty',0));assert(!(await page.locator('#v47-joy').isVisible()));await page.screenshot({path:'v47-checks/'+viewport.width+'-penalty.png'});
  await page.evaluate(()=>window.__v47Fixture.setup('penalty',1));assert(await page.locator('#v47-joy').isVisible());await page.screenshot({path:'v47-checks/'+viewport.width+'-keeper.png'});
+ if(revision==='47.2'){const result=await page.evaluate(()=>{const f=window.__v47Fixture,g=f.get(),q=g.players[0];g.v47Stick={x:-.8,z:.6,active:true};f.tick(10);const first=g.restart.v47Dive.dir,standing=q.diveTimer===0;g.v47Stick={x:.8,z:-.6,active:true};f.tick(10);const next=g.restart.v47Dive.dir,stillStanding=q.diveTimer===0;g.takeRestart(false,.65,true);g.render();return {first,next,standing,stillStanding,dive:q.diveTimer};});assert(result.standing&&result.stillStanding&&result.first!==result.next&&result.dive>0);assert(!(await page.locator('#v47-joy').isVisible()));await page.screenshot({path:'v47-checks/'+viewport.width+'-keeper-release.png'});console.log('V472 actual browser preparation/release',result);}
  assert.deepEqual(errors,[]);console.log('V47 browser controls and screenshots',viewport,values);await page.close();
 }}finally{await browser.close();}

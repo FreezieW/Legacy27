@@ -1,3 +1,7 @@
+## V47.1 candidate – Performance & Squad Battles (NOT LIVE)
+
+Candidate branch `v471-performance-squad-battles`: both browser/server rank tables share immutable 3× thresholds; points, pending historical rewards and existing users preserved. Render and online client allocation optimizations retain V47.0 authoritative engine and historical proof version. Focused CI 48057120530 passed build, rank/point and V47 gameplay/online motion checks; physical device and end-to-end live stutter elimination not verified. Do not deploy until the owner's conditional release gate is met. See [docs/V47.1.md](docs/V47.1.md). Production remains V47.0.
+
 ## V47 LIVE – 08.12.2026, 10:14:59 CET
 Render deployment dep-dcbsgilg1s2s73ak1of0 confirmed live on fd46102b4ab90d2266465363fd18a84b05c9eefd. Retry with isolated HTTP connection fix succeeded; V42 actual HTTP/PostgreSQL integration passed including migration, save guard, economy, auctions, verified full match, process restart, expiry and WebSocket customization. Isolated test schema removed; production migration_ready, v42_market_ready, v40_ready (maxMatches:4), Render health accepted. No full green browser CI claimed: historical training-start timeout remains documented; no interactive production match or physical-device visual acceptance performed. No production data reset or paid infrastructure. This supersedes prior candidate/pending status.
 

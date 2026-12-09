@@ -1,6 +1,6 @@
-## V48.3 — release candidate verified
+## V48.3 — LIVE
 
-V48.3 Intelligent Player Switching & Gameplay Stability: goal-side/interception-based manual defense selection, more physically reachable near saves, cached forecasts, bounded renderer reuse and mobile shader batching, 10s Squad Battles/Rivals halftime. All three CI jobs passed in [48336726383](https://github.com/FreezieW/Legacy27/actions/runs/48336726383); extra browser timing and consecutive match checks passed in [48337062846](https://github.com/FreezieW/Legacy27/actions/runs/48337062846). Additional run had an intermittent pre-existing V45 randomized rare-count assertion; economy code unchanged, successful full regression in verified run. No claim all real-device lags eliminated. See [docs/V48.3.md](docs/V48.3.md). Production remains V48.2 until Render confirms live.
+V48.3 LIVE — 09.12.2026, 16:42:52 MEZ (Render dep-dccnb1qvcj2c73c9c0jg). Runtime commit 6f47f686c2eef9797ad83aff2fc41fdcdecfcbad; CI [48336726383](https://github.com/FreezieW/Legacy27/actions/runs/48336726383) and [48337062846](https://github.com/FreezieW/Legacy27/actions/runs/48337062846) fully green after retry of existing randomized V45 test. Render build and both startup preflights passed, isolated schemas removed. Intelligent defensive switch, keeper reachable interception, bounded forecast/render reuse, 10s Squad Battles/Rivals halftime. Existing data retained; no paid resources. News released; reload for new tickets. See [docs/V48.3.md](docs/V48.3.md) for measurements and limits: mixed software-render FPS, no confirmed elimination of live scheduler stalls, physical-device balance and performance pending.
 
 ## V48.2 — LIVE
 

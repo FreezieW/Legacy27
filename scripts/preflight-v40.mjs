@@ -65,7 +65,7 @@ checks:try{
  const base='http://127.0.0.1:'+port,wsURL='ws://127.0.0.1:'+port+'/v40/ws';
  await waitFor(async()=>{try{const r=await isolatedFetch(base+'/health',{signal:AbortSignal.timeout(2000)});if(!r.ok)return false;const h=await r.json();return h.database&&h.version==='V41';}catch{return false;}},deploy?45000:15000);
  step('verify shared V41 offline response');
- assert.equal(await (await isolatedFetch(base+'/offline',{signal:AbortSignal.timeout(deploy?30000:10000)})).text(),(await import('../server/v434/presentation.mjs')).decorateCards((await import('../server/v41/gameplay.mjs')).gameplayV41Html((await import('../server/match-start-fix.mjs')).repairMatchStart(source),'48.2')),'offline exact shared V41 HTML with V43.4 visual adapter');
+ assert.equal(await (await isolatedFetch(base+'/offline',{signal:AbortSignal.timeout(deploy?30000:10000)})).text(),(await import('../server/v434/presentation.mjs')).decorateCards((await import('../server/v41/gameplay.mjs')).gameplayV41Html((await import('../server/match-start-fix.mjs')).repairMatchStart(source),'48.3')),'offline exact shared V41 HTML with V43.4 visual adapter');
  const accounts=[];
  step('real registration, save, authentication, news and assets');
  for(let i=0;i<4;i++){

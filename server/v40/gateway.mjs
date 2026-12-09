@@ -156,7 +156,7 @@ export class CompetitiveGateway{
    const squads=record.clubs.map(c=>rosterFromState(this.catalog,c.state));
    const kits=this.customization?await this.customization.pair(record.users):null;
    if(this.closed||record.users.some(id=>!this.clients.has(id)))throw Error('Opponent disconnected');
-   const authority=new AuthorityMatch(this.make,{home:squads[0].players,away:squads[1].players,formation:squads[0].formation,awayFormation:squads[1].formation,minutes:this.minutes,difficulty:3,zoom:2.05,autoSwitch:true,onlineAutoSwitch:squads.map(s=>s.autoSwitch),decisive:record.mode==='playoffs'||record.mode==='finals'});
+   const authority=new AuthorityMatch(this.make,{mode:record.mode,home:squads[0].players,away:squads[1].players,formation:squads[0].formation,awayFormation:squads[1].formation,minutes:this.minutes,difficulty:3,zoom:2.05,autoSwitch:true,onlineAutoSwitch:squads.map(s=>s.autoSwitch),decisive:record.mode==='playoffs'||record.mode==='finals'});
    this.registry.begin(record.id,record.users,record.mode);
    // Do not retain complete save state or credentials in active match memory.
    const room={snapshotSlot:this.snapshotSlot++%3,record:{id:record.id,mode:record.mode,users:record.users},names:record.clubs.map(x=>x.name),squads,authority,created:this.clock(),ready:new Set(record.users.filter(id=>!this.clients.get(id)?.parity)),started:false,finishing:false,pending:null,retryAt:0,lastSnapshot:null};

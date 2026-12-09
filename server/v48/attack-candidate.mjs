@@ -1,5 +1,5 @@
 // V48 development candidate: attacking decisions and run persistence only.
-// Intentionally not selected by any production version dispatcher.
+// Selected only by the V48.0 version dispatcher; older replay engines stay unchanged.
 export function patchV48Attack(source){
  const replace=(a,b)=>{if(source.split(a).length!==2)throw Error('V48 attack anchor: '+a.slice(0,100));source=source.replace(a,()=>b);};
  const a=source.indexOf('if(p.team===1){p.aiTimer-=dt;'),b=source.indexOf('if(false){p.aiTimer-=dt;');

@@ -96,6 +96,26 @@ try{
  view.skipGoalReplay();assert.equal(sent.at(-1).type,'skipReplay');
  replica.connection(false);assert(view.paused);replica.connection(true);replica.dispose();
  assert(!node('match-root').classes.has('match-menu-open'));
+ const local=new win.LegacyMatch(canvas,opts,{}),rendered=[];
+ local.render=()=>rendered.push({active:local.active,charge:local.shotCharging,skill:local.players[local.active].skill?.kind});
+ const actions=[];
+ const predicted=P.createReplica(local,{id:'pose-test',side:0,names:['Home','Away'],mode:'rivals'},message=>{actions.push(message);return true;},ui);
+ const snapshot={...m.snapshot(),waiting:false,restart:null,stadium:null,onHalf:false,paused:false,goalFlow:null,offside:null};
+ snapshot.ball={...snapshot.ball,owner:snapshot.active[0]};
+ predicted.apply(snapshot);
+ const active=local.active;
+ local.shotCharging=0;
+ local.action('shoot',.8,'down');local.render();
+ assert.equal(rendered.at(-1).charge,.8);assert.equal(local.shotCharging,0);
+ local.action('switch');local.render();assert.notEqual(rendered.at(-1).active,active);assert.equal(local.active,active);
+ local.players[active].skillCooldown=0;
+ local.action('skill',.5,'left');local.render();
+ assert(rendered.at(-1).skill);assert(!local.players[active].skill);
+ const ack=actions.at(-1).inputSeq;
+ predicted.apply({...snapshot,seq:snapshot.seq+1,inputAck:[ack,0]});
+ local.render();assert(!rendered.at(-1).skill);
+ assert.equal(actions.filter(m=>m.type==='action').length,3);
+ predicted.dispose();
 }finally{globalThis.document=priorDoc;}
 console.log('V40.1 original MatchGame replica UI lifecycle, event deduplication and network action forwarding passed (DOM fixtures)');
 

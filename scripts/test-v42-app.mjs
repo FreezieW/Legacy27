@@ -57,18 +57,31 @@ try{
  const a=await reg('LegacyFixture'),b=await reg('BuyerFixture');
  if(!deploy&&process.argv.includes('--netcode-receipt')){
   const accounts=[a,b],before=await Promise.all(accounts.map(user=>req(user,'club')));
-  await (await import('./test-v475-browsers.mjs')).runBrowsers(base,accounts);
+  const mode=process.env.V475_MODE||'rivals';
+  if(mode==='playoffs'){
+   const {CompetitiveStore}=await import('../server/v40/store.mjs');
+   const config=JSON.parse(readFileSync(new URL('../server/v40/config.json',import.meta.url)));
+   const tx=async fn=>{const c=await pool.connect();try{await c.query('BEGIN');const value=await fn(c);await c.query('COMMIT');return value;}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}};
+   const store=new CompetitiveStore({pool,tx,config});
+   for(const user of accounts){
+    await store.dashboard(user.id);
+    await pool.query("UPDATE legacy_v40_profiles SET progress=jsonb_set(progress,'{qualification}',$2::jsonb) WHERE user_id=$1",[user.id,String(config.champions.entryPoints)]);
+    await store.enter(user.id);
+   }
+  }
+  await (await import('./test-v475-browsers.mjs')).runBrowsers(base,accounts,mode);
   const receipts=(await pool.query("SELECT p.user_id AS home_id,m.economy_receipt FROM legacy_v40_matches m JOIN legacy_v40_participants p ON p.match_id=m.id AND p.side=0 WHERE m.status='finished'")).rows;
   assert.equal(receipts.length,1);
   const receipt=receipts[0].economy_receipt;
   for(let i=0;i<2;i++){
    const side=receipts[0].home_id===accounts[i].id?0:1;
-   assert(receipt.rewards[side].total>0&&receipt.progress[side].mode==='rivals');
+   assert(receipt.rewards[side].total>0);
+   if(mode!=='friendly')assert.equal(receipt.progress[side].mode,mode);
    const after=await req(accounts[i],'club');
    assert.equal(after.state.coins-before[i].state.coins,receipt.rewards[side].total);
    assert(receipt.season[side]&&Number.isFinite(receipt.season[side].xp));
   }
-  console.log('V47.5 browser result, both club coin deltas, Season receipt and Rivals progression verified.');
+  console.log('V47.5 browser result, both coin deltas and mode-specific receipt verified:',mode);
  }else if(!deploy&&process.argv.includes('--menu-only')){await req(b,'club');const {testMenuPolishBrowser}=await import('./test-v4663-browser.mjs');await testMenuPolishBrowser({base,buyer:b});console.log('V4663 focused isolated browser suite passed');}else{
  const old=economy.prepare(null),star=economy.catalog.players.find(p=>p.ovr>=90&&p.rarity!=='pro');assert(star);
  old.cards.push({id:'old-high-rated',playerId:star.id,type:star.type||'common',tradeable:true,games:7,goals:4,assists:1});old.coins=20000000;

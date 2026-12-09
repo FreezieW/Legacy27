@@ -1,0 +1,21 @@
+name: V48.2 keeper verification
+on:
+  push:
+    branches: [dev/v482-keeper-restoration]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  keeper:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --omit=dev
+      - run: npm run build
+      - run: node scripts/test-v482-keeper.mjs
+      - run: node scripts/test-v48-attack-candidate.mjs
+      - run: npm test

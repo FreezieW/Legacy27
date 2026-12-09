@@ -27,7 +27,7 @@ try{
  const user=randomUUID(),other=randomUUID();
  for(const id of [user,other]){await pool.query('INSERT INTO legacy_users(id,name,name_key,salt,password_hash) VALUES($1,$2,$2,$3,$3)',[id,id,'fixture']);await pool.query('INSERT INTO legacy_clubs(user_id,state) VALUES($1,$2::jsonb)',[id,JSON.stringify(host.economy.prepare(null))]);await host.ensureClub(id);}
  const view=async()=> (await host.clubView(user)).state;
- const make=compileReplayEngine(original,'47.3');
+ const make=compileReplayEngine(original,'48.0');
  const simulate=(t,m=make)=>{let g,result;g=m(t.options,t.seed,{onFoul:()=>resetControls(g),onHalf:()=>resetControls(g),onEnd:r=>{resetControls(g);result=r;}});g.paused=false;const recorder=attachTraceRecorder(g),chunks=[];let offset=0;
  for(let i=0;i<60000&&!g.ended;i++){if(g.onHalf){g.continueHalf();continue;}if(g.restart?.team===0)g.action(g.restart.type==='penalty'?'shoot':'pass',.6);else if(i%100===0)g.action('through',.6,'up');g.stick={x:i%120<60?.6:-.3,z:.15};g.tick(1/60);if(recovery&&!g.ended&&i%300===299){const c=recorder.checkpoint(offset);if(c?.events.length){chunks.push(c);offset+=c.events.length;}}}
  assert(g.ended,'normal full match completed');return {trace:recorder.finish(),score:result.score,chunks};};

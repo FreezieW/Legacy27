@@ -244,7 +244,8 @@ function createReplica(game,room,send,ui){
  function drawCue(render,args){
   if(!cue)return render(...args);
   const age=(performance.now()-cue.start)/1000,p=game.players[cue.index];
-  if(age>.14||game.active!==cue.index||!p||game.paused){cue=null;return render(...args);}
+  const maxAge=cue.selection===undefined?.14:.35;
+  if(age>maxAge||game.active!==cue.index||!p||game.paused){cue=null;return render(...args);}
   const active=game.active,charge=game.shotCharging,prior=cue.key?p[cue.key]:null;
   const key=cue.key;
   try{

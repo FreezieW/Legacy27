@@ -1,3 +1,7 @@
+## V48 – DEVELOPMENT CHECKPOINT (NOT LIVE)
+
+Separate branch `dev/v48-offensive-ai-keeper`. Production remains V47.5. Source diagnosis, isolated keeper and attack patches, focused tests and remaining release gates: [docs/V48.md](docs/V48.md). Both patches are deliberately inactive in the production version dispatcher. Initial keeper matrix and focused attack checks passed in CI 48294905329 / 48295053969; later keeper corridor revision a0f43cc awaits separate acceptance. No production changes, no release authorization based on partial tests, no paid resources. Resume from this branch and the documented test evidence, not from assumptions about a completed V48.
+
 ## V47.5 – Online Performance & Netcode · LIVE
 
 Am 9. Dezember 2026 um 12:27 Uhr MEZ meldete Render den getesteten Commit `41c1ff0` als live. Der öffentliche Healthcheck bestätigt PostgreSQL. Die ausgelieferten Dateien für WebSocket-Client und Matchdarstellung stimmen bytegenau mit GitHub überein. Im reproduzierbaren Test sank die mittlere Snapshot-Größe von 7.530 auf 2.637 Byte. Geräte-FPS und die Belastungsgrenze auf Render sind weiterhin offen. [Messwerte und Testanleitung](docs/V47.5.md) · [GitHub-Testlauf](https://github.com/FreezieW/Legacy27/actions/runs/48244696114).

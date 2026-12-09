@@ -1,4 +1,4 @@
-// V48 development candidate. Deliberately not selected by the production version dispatcher.
+// V48 keeper decisions, selected only by the V48.0 version dispatcher.
 // The patch is applied to the composed V47.3 simulation (V47.5 runtime baseline),
 // not to the archived source. Historical proof versions are left alone.
 export function patchV48Engine(source){

@@ -17,12 +17,12 @@
   backdrop.append(panel);root.append(backdrop);
   surfaces[mode]={backdrop,panel,content:panel.querySelector('.v40-content'),message:panel.querySelector('.v40-message')};
  }
- document.body.append(root);
+ const privacy=document.createElement('label');privacy.id='v481-privacy-setting';privacy.hidden=true;privacy.innerHTML='<input type="checkbox" data-v481-permission> <span>Freunden das Zuschauen erlauben</span>';root.append(privacy);document.body.append(root);
  const privacyKey=()=> 'legacy27-spectator:'+S.id;
- function spectatorPreference(allowed){S.spectatorAllowed=!!allowed;try{localStorage.setItem(privacyKey(),String(S.spectatorAllowed));}catch{}send({type:'spectator-preference',allowed:S.spectatorAllowed});if(S.open&&S.tab==='connect')render();}
+ function spectatorPreference(allowed){S.spectatorAllowed=!!allowed;try{localStorage.setItem(privacyKey(),String(S.spectatorAllowed));}catch{}send({type:'spectator-preference',allowed:S.spectatorAllowed});privacy.querySelector('input').checked=S.spectatorAllowed;if(S.open&&S.tab==='connect')render();}
  function spectatorCount(count){S.spectatorCount=Math.max(0,Math.min(4,Number(count)||0));const root=document.getElementById('match-root');if(!root)return;let n=document.getElementById('v481-viewers');if(!n){n=document.createElement('span');n.id='v481-viewers';root.append(n);}n.hidden=!S.spectatorCount;n.textContent='Zuschauer: '+S.spectatorCount;}
  const homeView=()=>!window.LegacyV42Host?.view||window.LegacyV42Host.view()==='home';
- function syncFriendButton(){ $('v40-connect').hidden=!!S.match||!!window.LegacyV40Local?.inMatch()||S.open||!homeView(); }
+ function syncFriendButton(){ $('v40-connect').hidden=!!S.match||!!window.LegacyV40Local?.inMatch()||S.open||!homeView();privacy.hidden=!S.connected||S.open||!!S.match||window.LegacyV42Host?.view?.()!=='settings';privacy.querySelector('input').checked=S.spectatorAllowed; }
  function hideSurfaces(){for(const v of Object.values(surfaces)){v.backdrop.hidden=true;v.content.replaceChildren();v.message.textContent='';}syncFriendButton();}
  function matchMenu(mode){return mode==='rivals'?'rivals':mode==='friendly'?'connect':'champions';}
  function send(data,force=false){if(!S.connected||S.ws?.readyState!==1){notice('Online-Verbindung wird hergestellt.');return false;}if(data.type==='controls'&&!force&&S.ws.bufferedAmount>2048)return false;S.ws.send(JSON.stringify(data));return true;}
@@ -187,7 +187,7 @@
    half(){m.replica?.half();},result(data){m.replica?.finish(data);}
   };
   try{const game=window.LegacyV40Local.start(online);if(!game||!m.replica)throw Error('Originales Match konnte nicht gestartet werden');}
-  catch(e){notice(e.message);console.error(e);m.replica?.dispose();window.LegacyV40Local?.stop();S.match=null;const mode=matchMenu(room.mode);if(mode==='connect')close();else open(mode);syncFriendButton();}
+  catch(e){if(room.spectator)send({type:'spectator-leave'});notice(e.message);console.error(e);m.replica?.dispose();window.LegacyV40Local?.stop();S.match=null;const mode=matchMenu(room.mode);if(mode==='connect')close();else open(mode);syncFriendButton();}
  }
  function applySnapshot(s){S.match?.replica?.apply(s);}
  function showResult(data){if(!S.match||S.match.ended)return;S.match.ended=true;if(!S.match.replica){const mode=matchMenu(S.match.room.mode);stopMatch();if(mode==='connect')close();else open(mode);notice('Match beendet.');return;}S.match.replica.finish(data);}

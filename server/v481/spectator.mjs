@@ -111,7 +111,8 @@ export class SpectatorHub{
    if(s.offline&&!s.final&&now-s.last>12000){this.closeStream(s,'Offline-Übertragung getrennt.');continue;}
    // Active input/tick/snapshot work has already run. Bounded ephemeral sends;
    // slow spectator sockets never accumulate delayed snapshots.
-   while(s.frames.length&&s.frames[0].at<=now){
+   while(s.frames.length>3&&s.frames[3].at<=now){s.frames.shift();this.metrics.dropped++;}
+   for(let delivered=0;delivered<3&&s.frames.length&&s.frames[0].at<=now;delivered++){
     const f=s.frames.shift();
     for(const id of s.viewers){
      const c=this.g.clients.get(id);if(!c||!this.watching.has(id))continue;

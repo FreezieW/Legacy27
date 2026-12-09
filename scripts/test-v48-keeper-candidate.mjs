@@ -17,6 +17,13 @@ function compile(source){
  return opts=>new win.LegacyMatch(canvas,opts,{});
 }
 const makers=base.map(s=>[compile(s),compile(patchV48Engine(s))]);
+// Verify the production dispatch composes both candidates and retains presentation.
+const integrated=gameplayV41Html(repairMatchStart(original),'48.0');
+assert(integrated.includes('name="legacy-release" content="48.0"'));
+assert(integrated.includes('v48AttackOptions')&&integrated.includes('v48KeeperPlan'));
+const integratedSource=onlineEngineSource(original,'48.0');
+assert(integratedSource.includes('v48AttackOptions')&&integratedSource.includes('v48KeeperPlan'));
+compile(integratedSource);
 let seed=1;function random(){seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return(seed>>>0)/4294967296;}
 function setup(on,version,s){
  seed=s;const pos=['TW','RV','IV','IV','LV','ZM','ZM','ZOM','LF','ST','RF'];

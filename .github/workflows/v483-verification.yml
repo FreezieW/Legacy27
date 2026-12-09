@@ -1,0 +1,19 @@
+name: V48.3 candidate verification
+on:
+  push:
+    branches: [dev/v483-stability]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  gameplay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --omit=dev
+      - run: npm run build
+      - run: node scripts/test-v483-gameplay.mjs

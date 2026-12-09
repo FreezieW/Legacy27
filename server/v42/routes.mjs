@@ -48,7 +48,7 @@ export function createMarketRouter({store,authenticate,publicOrigin,log=()=>{}})
     else if(action==='offline-buy')result=await store.offlineBuy(user,b.op,b.cycle,b.playerId);
     else if(action==='quicksell')result=await store.quicksell(user,b.op,b.id);
     else if(action==='economy')result=await store.economyAction(user,b.op,b.action,b.args||{});
-    else if(action==='match-start'){if(b.engineVersion!=='48.0')return send(res,409,{error:'Neue Gameplay-Version verfügbar. Bitte lade die Seite neu.'});result=await store.matchStart(user,b.op,b.mode,b.club);}
+    else if(action==='match-start'){if(b.engineVersion!=='48.2')return send(res,409,{error:'Neue Gameplay-Version verfügbar. Bitte lade die Seite neu.'});result=await store.matchStart(user,b.op,b.mode,b.club);}
     else if(action==='match-finish')result=await store.matchFinish(user,b.id,b.trace);
     else if(action==='match-checkpoint')result=await store.checkpoint(user,b.id,b.offset,b.trace);
     else return send(res,404,{error:'Not found'});

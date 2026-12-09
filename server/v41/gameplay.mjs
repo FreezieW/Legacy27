@@ -1,4 +1,4 @@
-import {patchV482Keeper} from '../v482/keeper.mjs';
+import {patchV482Keeper,patchV482Presentation} from '../v482/keeper.mjs';
 import {patchV481Stadium} from '../v481/stadium.mjs';
 import {patchV48Attack} from '../v48/attack-candidate.mjs';
 import {patchV48Engine} from '../v48/keeper-candidate.mjs';
@@ -57,7 +57,7 @@ export function patchV41Engine(source,version='46.5.2'){
 }
 export function gameplayV41Html(html,version='46.5.2'){
  // V48.2 keeps V48.1 stadium and applies the same versioned keeper patch as authority/proof.
- if(version==='48.2'){const rendered=gameplayV41Html(html,'48.1'),start=rendered.indexOf('/* LEGACY 27 — self-contained WebGL'),end=rendered.indexOf('</script>',start);if(start<0||end<=start)throw Error('Missing keeper renderer');return (rendered.slice(0,start)+patchV482Keeper(rendered.slice(start,end))+rendered.slice(end)).replace('name="legacy-release" content="48.1"','name="legacy-release" content="48.2"');}
+ if(version==='48.2'){const rendered=gameplayV41Html(html,'48.1'),start=rendered.indexOf('/* LEGACY 27 — self-contained WebGL'),end=rendered.indexOf('</script>',start);if(start<0||end<=start)throw Error('Missing keeper renderer');return patchV482Presentation(rendered.slice(0,start)+patchV482Keeper(rendered.slice(start,end))+rendered.slice(end)).replace('name="legacy-release" content="48.1"','name="legacy-release" content="48.2"');}
  // V48.1 only changes presentation; proof engine remains 48.0.
  if(version==='48.1')return patchV481Stadium(gameplayV41Html(html,'48.0')).replace('name="legacy-release" content="48.0"','name="legacy-release" content="48.1"');
  if(version==='47.1')return patchV471Html(gameplayV41Html(html,'47.0'));

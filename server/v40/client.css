@@ -44,3 +44,5 @@
 #match-root.v481-spectator #match-home-v37{visibility:visible!important;pointer-events:auto!important}
 #v481-viewers{position:absolute;right:12px;top:15%;z-index:90;padding:5px 9px;border-radius:4px;background:rgba(12,21,30,.78);color:#e8f3f0;font:600 11px/1.2 Arial,sans-serif;pointer-events:none}
 #match-root.v481-spectator #v40-parity-status{color:#fff;background:#9c253b;padding:5px 10px}
+
+#v481-privacy-setting{position:fixed;right:16px;bottom:16px;z-index:61;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 32px);padding:10px 14px;border:1px solid #4dacae;border-radius:10px;background:#10293e;color:#eef6ff;font-size:13px;box-shadow:0 6px 20px #0006}#v481-privacy-setting input{width:18px;height:18px;accent-color:#66d7bb}#match-root.v481-spectator #v47-joy,#match-root.v481-spectator #action-grid{display:none!important}

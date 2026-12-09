@@ -14,7 +14,7 @@ function keeperRestoration(){
  function impact(g,p,b){
   const s=side(p),ball={x:b.x,y:b.y,z:b.z,vx:b.vx,vy:b.vy,vz:b.vz,spin:b.spin||0,owner:null,from:b.from,shotPhysics:{variant:b.shotPhysics.variant}},dummy={ball,players:[],wallContext:null};
   if((b.x-p.x)*s<-.58)return null;
-  let before={x:ball.x,y:ball.y,z:ball.z},last=null;
+  let before={x:ball.x,y:ball.y,z:ball.z};
   for(let n=1;n<=39;n++){
    g.v472SpinStep(ball,1/60);g.v464FreeBall.call(dummy,1/60);
    if(!ball.shotPhysics||ball.vx*s>=0)break;
@@ -23,7 +23,7 @@ function keeperRestoration(){
     const f=clamp(a/Math.max(.00001,a-d),0,1);
     return {x:p.x,y:lerp(before.y,ball.y,f),z:lerp(before.z,ball.z,f),t:(n-1+f)/60,vx:ball.vx,vy:ball.vy,vz:ball.vz};
    }
-   before={x:ball.x,y:ball.y,z:ball.z};last=ball;
+   before={x:ball.x,y:ball.y,z:ball.z};
   }
   return null;
  }
@@ -50,7 +50,7 @@ function keeperRestoration(){
   st.attempted=true;st.kind=choice.kind;
   p.diveTotal=choice.total;p.diveTimer=choice.total;p.diveDirection=choice.direction;
   // V47.4 renderer and V47.5 snapshots already carry this pose selector.
-  p.diveHeight=choice.kind==='high'?'high':'low';
+  p.diveHeight=choice.kind; // high vs non-high collision dimensions are unchanged
  }
  proto.v48KeeperPlan=function(p,b,dt){
   if(!this.v48OpenShot(p,b)){p.v482Read=null;return previous.call(this,p,b,dt);}
@@ -106,4 +106,17 @@ function keeperRestoration(){
   // the actual observed path. This avoids chasing an unreachable depth.
   return {x:p.x,z:clamp(q.z,-6.8,6.8)};
  };
+}
+
+// V48.2 only: use the existing V47.4 joint rig and the existing diveHeight
+// snapshot field. No meshes, dimensions, collision tests or new wire fields.
+export function patchV482Presentation(html){
+ const rep=(a,b)=>{if(html.split(a).length!==2)throw Error('V48.2 pose anchor '+a.slice(0,100));html=html.replace(a,()=>b);};
+ // V48's deflection leaves 'from' as the shooter, so the existing rig's
+ // parry arm cue was unreachable for these real saves.
+ rep("const parry=b?.saveBlockedBy===i&&b?.from===i&&!owns&&b.lock>0;","const parry=b?.saveBlockedBy===i&&!owns&&b.lock>0&&(b.from===i||(keeper&&!b.shotPhysics&&Number.isInteger(b.from)&&this.players[b.from]?.team!==p.team));");
+ rep("const lift=(dive&&p.diveHeight==='high'?.39*dive:0)","const lift=(dive*(p.diveHeight==='high'?.39:p.diveHeight==='mid'?.15:0))");
+ rep("const ankleX=side*(footSet+.025*shield)+(kicking&&st.kind==='finesse'?kick*.16:0)+side*.115+swing*lateral*.22+sweep;","const saveFoot=keeper&&p.diveHeight==='foot'&&side===Math.sign((p.diveDirection||1)*sn)?dive:0;\n      const ankleX=side*(footSet+.025*shield)+(kicking&&st.kind==='finesse'?kick*.16:0)+side*.115+swing*lateral*.22+sweep+side*.14*saveFoot;");
+ rep("dive*(p.diveHeight==='high'?.68:.36)","dive*(p.diveHeight==='high'?.68:p.diveHeight==='mid'?.49:.36)");
+ return html;
 }

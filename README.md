@@ -1,6 +1,6 @@
-## V48.2 — Goalkeeper Rebalancing & Diving Restoration (candidate)
+## V48.2 — LIVE
 
-Shared keeper-only decision patch; short-range visible-flight reaction and restored dive/foot/mid/high/jump selection, real contact gate retained, V47.4 parry cue restored. Final matrix and Chromium, six full matches, wire/load and historical gameplay tests passed in [48315236227](https://github.com/FreezieW/Legacy27/actions/runs/48315236227). Integration still running at this checkpoint. V48.1 remains live until Render confirms V48.2. Historical proof versions preserved; V48.2 new tickets require reload. No data migration or paid resources. [Measured results and remaining edge cases](docs/V48.2.md).
+V48.2 LIVE — 09.12.2026, 14:55:20 MEZ (Render dep-dcclor5bedkc73emdg3g). Runtime commit 87b6ed70444f4e7e9d1378a04ca2fd1a686bb742; final CI [48315236227](https://github.com/FreezieW/Legacy27/actions/runs/48315236227) fully green, Render build and both startup preflights passed, isolated schemas removed. Existing production data retained; no paid resources. News released. Historical proof versions preserved; reload for V48.2 new tickets. See [docs/V48.2.md](docs/V48.2.md) for measured keeper results and limitations (small 12m improvement, difficult 17m chip fixture without attempt, human/device and detailed animation validation outstanding).
 
 ## V48.1 — LIVE
 

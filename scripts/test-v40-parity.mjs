@@ -97,7 +97,7 @@ try{
  replica.connection(false);assert(view.paused);replica.connection(true);replica.dispose();
  assert(!node('match-root').classes.has('match-menu-open'));
  const hud=[],local=new win.LegacyMatch(canvas,opts,{onUpdate:d=>hud.push(d.possessing)}),rendered=[];
- local.render=()=>rendered.push({active:local.active,charge:local.shotCharging,skill:local.players[local.active].skill?.kind,x:local.players[local.active].x,cameraX:local.cameraX,poseElapsed:local.players[local.active].v41Pose?.elapsed});
+ local.render=()=>rendered.push({active:local.active,charge:local.shotCharging,skill:local.players[local.active].skill?.kind,x:local.players[local.active].x,cameraX:local.cameraX,poseElapsed:local.players[local.active].v41Pose?.elapsed,slide:local.players[local.active].slide?.elapsed,tackle:local.players[local.active].standTackle?.elapsed,skillTime:local.players[local.active].skill?.time,dive:local.players[0].diveTimer});
  const actions=[];
  const predicted=P.createReplica(local,{id:'pose-test',side:0,names:['Home','Away'],mode:'rivals'},message=>{actions.push(message);return true;},ui);
  const snapshot={...m.snapshot(),waiting:false,restart:null,stadium:null,onHalf:false,paused:false,goalFlow:null,offside:null};
@@ -160,6 +160,28 @@ try{
   time=10460;
   predicted.apply({...correction,seq:correction.seq+2,inputAck:[rejectedSequence,0]});
   local.render();assert.equal(rendered.at(-1).active,next,'authoritative selection wins if prediction disagrees');
+  const motion=globalThis.LegacyParity.createMotion(local,{},null,true);
+  const projected=globalThis.LegacyParity.project({...correction,tick:0},0);
+  const cases=[{player:2,ball:0},{player:-5,ball:0},{player:0,ball:1.5}];
+  const camera=[];
+  for(const entry of cases){
+   motion.clear();
+   const old={...projected,cameraX:0,cameraZ:0};
+   const newPacket={...old,cameraX:entry.ball,tick:3,players:old.players.map((p,i)=>i===next?{...p,x:p.x+entry.player}:p)};
+   motion.ingest(old,newPacket,0);
+   const frames=[0,17,34,50,67].map(now=>motion.sample(now).cameraX);
+   if(!entry.ball)assert(frames.every(x=>x===0),'player correction is independent of camera');
+   else assert(frames.every((x,i)=>!i||x>=frames[i-1])&&frames.at(-1)===entry.ball,'camera follows confirmed target progressively');
+   camera.push({entry,frames});
+  }
+  const actionStates=(progress,remaining)=>players.map((p,i)=>i===next?{...p,slide:{elapsed:progress},standTackle:{elapsed:progress},skill:{time:progress}}:i===0?{...p,diveTimer:remaining}:p);
+  const animation={...correction,seq:correction.seq+3,players:actionStates(.1,.55)};
+  time=10500;predicted.apply(animation);local.render();
+  time=10550;predicted.apply({...animation,seq:animation.seq+1,players:actionStates(.15,.5)});local.render();
+  time=10600;predicted.apply(animation);local.render();
+  const phases=rendered.at(-1);
+  assert.deepEqual([phases.slide,phases.tackle,phases.skillTime,phases.dive],[.15,.15,.15,.5]);
+  console.log('camera and animation corrections',JSON.stringify({camera,phases}));
   console.log('switch trace',JSON.stringify({activeBefore,samples,confirmed:local.active}));
  }finally{delete performance.now;}
  predicted.dispose();

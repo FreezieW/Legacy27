@@ -51,7 +51,8 @@ checks:try{
  step('start actual application in isolated schema');
  let port=0,childError=false;
  console.log('V40 isolated application: launching Node child on loopback');
- child=spawn(process.execPath,['server/index.mjs'],{env:{...process.env,NODE_ENV:'test',PORT:'0',V40_ENABLED:'1',V40_PREFLIGHT:'0',V42_ENABLED:'0',V40_TEST_SCHEMA:schema},stdio:['ignore','pipe','pipe']});
+ const probe=process.env.V483_CONTACT_PROBE==='1'&&!deploy?['--import','./scripts/diag-contact-probe.mjs']:[];
+ child=spawn(process.execPath,[...probe,'server/index.mjs'],{env:{...process.env,NODE_ENV:'test',PORT:'0',V40_ENABLED:'1',V40_PREFLIGHT:'0',V42_ENABLED:'0',V40_TEST_SCHEMA:schema},stdio:['ignore','pipe','pipe']});
  child.on('spawn',()=>console.log('V40 isolated application: child spawned'));
  child.on('exit',(code,signal)=>{childError=true;console.log('V40 isolated application: child exit code='+code+' signal='+signal);});
  child.on('error',e=>{childError=true;console.error('V40 isolated application: spawn error '+(e.code||'unknown'));});

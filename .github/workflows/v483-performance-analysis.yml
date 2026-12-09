@@ -1,0 +1,19 @@
+name: V48.3 online performance follow-up
+on:
+  push:
+    branches: [dev/v483-performance-analysis]
+permissions:
+  contents: read
+jobs:
+  regressions:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --omit=dev
+      - run: npm test
+      - run: node scripts/test-v483-gameplay.mjs && node scripts/test-v483-half.mjs
+      - run: node scripts/test-v475-interpolation.mjs && node scripts/test-v481-spectator.mjs

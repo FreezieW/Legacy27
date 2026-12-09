@@ -10,8 +10,8 @@ export async function runBrowsers(base,accounts,mode='rivals'){
    const page=await browser.newPage({viewport:{width:640,height:360}});
    page.on('pageerror',err=>pageErrors.push(err.message.slice(0,200)));
    await page.context().addCookies([{name:account.cookie.split('=')[0],value:account.cookie.slice(account.cookie.indexOf('=')+1),url:base}]);
-   await page.addInitScript(()=>{
-    const test=window.lab={frames:[],sizes:[],results:[],errors:[],received:0,skipped:0,resumed:false,actionIndex:0,last:0};
+   await page.addInitScript(contactProbe=>{
+    const test=window.lab={frames:[],sizes:[],results:[],errors:[],received:0,skipped:0,resumed:false,actionIndex:0,last:0,contactProbe,contacts:[],contactFrame:[],quarters:[[],[],[],[]],contactAt:0};
     const Original=window.WebSocket;
     window.WebSocket=class extends Original{
      send(data){
@@ -63,14 +63,36 @@ export async function runBrowsers(base,accounts,mode='rivals'){
      }
     },60);
     let previous;
-    function frame(t){if(test.running&&previous)test.frames.push(t-previous);previous=t;requestAnimationFrame(frame);}
+    function frame(t){if(test.running&&previous){
+      test.frames.push(t-previous);
+      const g=test.scene;
+      if(g?.seconds>0&&g.halfSeconds>0)test.quarters[Math.min(3,Math.floor(2*g.seconds/g.halfSeconds))].push(t-previous);
+      if(test.pendingContact){
+       test.contactFrame.push(Date.now()-test.pendingContact);
+       test.pendingContact=0;
+      }
+     }previous=t;requestAnimationFrame(frame);}
     requestAnimationFrame(frame);
-   });
+   },process.env.V483_CONTACT_PROBE==='1');
    await page.goto(base+'/game');
    await page.waitForFunction(()=>window.lab.ready);
    await page.evaluate(()=>{
     const original=LegacyParity.createReplica;
-    LegacyParity.createReplica=function(...args){const replica=original(...args);window.lab.replica=replica;window.lab.scene=args[0];return replica;};
+    LegacyParity.createReplica=function(...args){const replica=original(...args),lab=window.lab;
+     lab.replica=replica;lab.scene=args[0];
+     if(lab.contactProbe){
+      const apply=replica.apply;
+      replica.apply=function(s){
+       const button=document.querySelector('#action-grid [data-action]');
+       const before=button?.dataset.action;
+       apply.call(this,s);
+       const after=button?.dataset.action,contact=s.labContact;
+       if(before&&before!==after&&contact?.owner===s.ball.owner&&contact.at>lab.contactAt&&!s.restart&&!s.offside){
+        lab.contactAt=contact.at;lab.contacts.push(Date.now()-contact.at);lab.pendingContact=contact.at;
+       }
+      };
+     }
+     return replica;};
    });
    return page;
   }));
@@ -78,7 +100,7 @@ export async function runBrowsers(base,accounts,mode='rivals'){
   const profiles=process.env.V475_RECOVERY==='1'?['missing','reconnect']:full?[50,100]:process.env.V475_MATRIX==='1'?[20,50,100,150,200,'jitter','stall']: [0];
   for(const [round,profile] of profiles.entries()){
    await Promise.all(pages.map(page=>page.evaluate(({profile,round})=>{
-    if(round){lab.replica.quit();lab.frames=[];lab.sizes=[];}
+    if(round){lab.replica.quit();lab.frames=[];lab.sizes=[];lab.contacts=[];lab.contactFrame=[];lab.quarters=[[],[],[],[]];}
     lab.profile=profile;
    },{profile,round})));
    await new Promise(resolve=>setTimeout(resolve,400));
@@ -95,7 +117,9 @@ export async function runBrowsers(base,accounts,mode='rivals'){
   await Promise.all(pages.map(page=>page.waitForFunction(n=>lab.results.length>n&&lab.scene?.ended,round,{timeout:full?500000:mode==='playoffs'?180000:55000})));
   const reports=await Promise.all(pages.map(page=>page.evaluate(()=>{
    const sorted=lab.frames.sort((a,b)=>a-b);
-   return {resumed:lab.resumed,skipped:lab.skipped,scores:lab.results,snapshots:lab.sizes.length,bytes:lab.sizes.reduce((a,b)=>a+b,0)/lab.sizes.length,frames:sorted.length,p95:sorted[Math.floor(sorted.length*.95)],p99:sorted[Math.floor(sorted.length*.99)],heap:performance.memory?.usedJSHeapSize,replica:lab.replica?.performance(),errors:lab.errors};
+   const p95=samples=>samples.length?[...samples].sort((a,b)=>a-b)[Math.floor(samples.length*.95)]:null;
+   const contact=lab.contactProbe?{samples:lab.contacts.length,domP95:p95(lab.contacts),nextFrameP95:p95(lab.contactFrame),nextFrameSamples:lab.contactFrame.length,quarterP95:lab.quarters.map(p95)}:undefined;
+   return {contact,resumed:lab.resumed,skipped:lab.skipped,scores:lab.results,snapshots:lab.sizes.length,bytes:lab.sizes.reduce((a,b)=>a+b,0)/lab.sizes.length,frames:sorted.length,p95:sorted[Math.floor(sorted.length*.95)],p99:sorted[Math.floor(sorted.length*.99)],heap:performance.memory?.usedJSHeapSize,replica:lab.replica?.performance(),errors:lab.errors};
   })));
   assert.deepEqual(pageErrors,[]);
   assert.deepEqual(reports[0].scores,reports[1].scores);

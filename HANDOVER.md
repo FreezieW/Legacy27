@@ -1,3 +1,7 @@
+## V48.3.1 – Direkterer Online-Spielerwechsel · LIVE
+
+Render hat Commit `90d4882` am 9. Dezember 2026 um 17:41:27 Uhr MEZ veröffentlicht. Der neu ausgewählte Spieler reagiert im kontrollierten Test ab dem ersten Messframe auf Bewegungseingaben. Die endgültige Auswahl und Matchentscheidungen bleiben beim Server. Zwei vollständige, aufeinanderfolgende Rivals-Matches über WebSockets, Auszahlungen und die Regressionstests sind geprüft. Healthcheck und Netzwerkdateien wurden live verifiziert. Die Messung auf einer echten Geräte-GPU steht aus. [Messprotokoll](docs/V48.3-performance-analysis.md) · [GitHub-Testlauf](https://github.com/FreezieW/Legacy27/actions/runs/48348977108)
+
 ## V48.3 — LIVE
 
 V48.3 LIVE — 09.12.2026, 16:42:52 MEZ (Render dep-dccnb1qvcj2c73c9c0jg). Runtime commit 6f47f686c2eef9797ad83aff2fc41fdcdecfcbad. Final CI [48337062846](https://github.com/FreezieW/Legacy27/actions/runs/48337062846) all three jobs green after rerun of an existing randomized V45 pack test; no economy code or test assertion changed. Render build and both startup preflights passed, isolated schemas removed. News released; no production reset, no paid resources. Reload for V48.3 new tickets. See [docs/V48.3.md](docs/V48.3.md) for controlled keeper, switching, halftime, renderer and netcode results and limitations. Mixed FPS on software GPU; physical-device acceptance and production load improvements not established.

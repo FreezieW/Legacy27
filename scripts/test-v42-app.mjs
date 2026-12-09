@@ -55,7 +55,9 @@ try{
  step('start real application with additive migrations');await start();
  const original=readFileSync(new URL('../public/index.html',import.meta.url),'utf8'),economy=compileLegacyEconomy(original);
  const a=await reg('LegacyFixture'),b=await reg('BuyerFixture');
- if(!deploy&&process.argv.includes('--netcode-receipt')){
+ if(!deploy&&process.argv.includes('--netcode-load')){
+  await (await import('./test-v475-concurrent.mjs')).testConcurrent({base,reg,req,pool});
+ }else if(!deploy&&process.argv.includes('--netcode-receipt')){
   const accounts=[a,b],before=await Promise.all(accounts.map(user=>req(user,'club')));
   const mode=process.env.V475_MODE||'rivals';
   if(mode==='playoffs'){

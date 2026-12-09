@@ -1,6 +1,6 @@
-## V48.5 – Online Jitter & Synchronization Recovery
+## V48.5 – Online Jitter & Synchronization Recovery · LIVE
 
-Der Online-Client gleicht die lokale Bewegung zum Zeitpunkt des Snapshots ab. Zwei vollständige Rivals-Partien je Version auf isolierten GitHub-Runnern ergaben bei 50/100 ms zusätzlicher RTT insgesamt 125 harte Korrekturen in V48.4 und eine im Kandidaten. Software-Rendering p95 jeweils 116,7 ms. [Messprotokoll und Freigabestatus](docs/V48.5.md).
+Render hat Commit `1c110389` am 9. Dezember 2026 um 22:49:34 MEZ veröffentlicht. Healthcheck, Datenbankverbindung und ausgelieferte Clientdateien sind verifiziert. Der Online-Client gleicht die lokale Bewegung zum Zeitpunkt des Snapshots ab. Zwei vollständige Rivals-Partien je Version auf isolierten GitHub-Runnern ergaben bei 50/100 ms zusätzlicher RTT insgesamt 125 harte Korrekturen in V48.4 und eine im Kandidaten. Software-Rendering p95 jeweils 116,7 ms. [Messprotokoll und Freigabestatus](docs/V48.5.md).
 
 ## V48.4 – Hybrid Crowd Rendering & Stadium Redesign · FREIGEGEBEN, Deployment ausstehend
 

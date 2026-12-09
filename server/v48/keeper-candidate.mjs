@@ -68,6 +68,10 @@ function keeperRuntime(){
    if(depth<-.12||Math.abs(ball.z)>FIELD_Z||!ball.shotPhysics||ball.vx*s>=0)break;
    if(n%3!==0||depth>12||depth<1.38||Math.abs(ball.z)>8.5||ball.y>2.65)continue;
    const move=Math.max(0,t-remaining),coast=Math.min(t,remaining),x0=p.x+p.vx*coast*.55,z0=p.z+p.vz*coast*.55;
+   const depthLimit=Math.max(3.2,(p.x-goal)*s),targetDepth=clamp(depth,1.4,depthLimit);
+   // Only plan at points inside the actual movement corridor; the former
+   // first-reachable candidate could lie ahead of the clamped steering target.
+   if(Math.abs(depth-targetDepth)>.42)continue;
    const dx=ball.x-x0,dz=ball.z-z0,need=Math.hypot(dx,dz),against=need>.001?Math.max(0,-(p.vx*dx+p.vz*dz)/need):0;
    // Account for finite acceleration and changing direction, not distance / speed alone.
    const accel=8.5,delay=against/Math.max(max*accel,1),travel=max*Math.max(0,move-delay-(1-Math.exp(-accel*move))/accel);
@@ -77,7 +81,7 @@ function keeperRuntime(){
    const cost=needBody-travel+Math.max(0,ball.y-1.80)*1.5;
    const point={x:ball.x,z:ball.z,y:ball.y,t,reachable,cost};
    if(!fall||cost<fall.cost)fall=point;
-   if(reachable&&(!best||t<best.t))best=point;
+   if(reachable&&(!best||cost<best.cost-.12))best=point;
   }
   return best||fall;
  }

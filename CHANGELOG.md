@@ -1,6 +1,6 @@
-## V48 – INTEGRATED RELEASE CANDIDATE (NOT LIVE)
+## V48 — LIVE
 
-Owner requested publication. Engine 48.0 enabled on `dev/v48-offensive-ai-keeper` for both online and offline; historical proof dispatch preserved. Code `ec68e974788f0815ff0ffc912760c8960775de45`, CI [48298576958](https://github.com/FreezieW/Legacy27/actions/runs/48298576958): gameplay, six complete scripted games, wire/load regression, npm test and 20-match settlement/recovery suite passed. HTTP/WebSocket/browser acceptance pending. See [docs/V48.md](docs/V48.md) for measurements and unresolved scope. V47.5 remains live until Render confirms V48. No production data changes or new paid resources.
+V48.0 LIVE — 09.12.2026, 13:19:59 MEZ (Render dep-dcckbt6q1p3s738fv9a0). Runtime commit 54270f616e015ab5730c311d19412626586b0519; CI [48298576958](https://github.com/FreezieW/Legacy27/actions/runs/48298576958) fully green, Render build and both startup preflights passed. Production schema preserved; isolated test schemas removed. News released. See [docs/V48.md](docs/V48.md) for measurements and remaining limitations (mixed 20–25m balance, all animation/attack patterns not exhaustively demonstrated, physical-device/live human acceptance pending).
 
 ## V47.5 – Online Performance & Netcode · LIVE
 

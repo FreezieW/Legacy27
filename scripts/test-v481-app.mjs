@@ -76,6 +76,34 @@ export async function testSpectatorApp({base,reg,req,pool,accounts}){
   const after=(await req(view,'club')).state;
   for(const key of ['coins','xp','matches','wins','draws','losses','goals'])assert.equal(after[key],before[key],key+' changed for spectator');
   assert.equal(Number((await pool.query('SELECT count(*) FROM legacy_v40_participants WHERE user_id=$1',[view.id])).rows[0].count),0);
+  // Real offline source: start Squad Battles through its existing UI, then
+  // request the stream from a connected confirmed friend. No synthetic engine.
+  const host=await browser.newPage({viewport:{width:844,height:390}});host.on('pageerror',e=>errors.push(e.message));
+  await host.context().addCookies([{name:a.cookie.split('=')[0],value:a.cookie.slice(a.cookie.indexOf('=')+1),url:base}]);
+  await host.addInitScript(()=>{const W=window.WebSocket;window.lab={messages:[],sent:[]};window.WebSocket=class extends W{constructor(...a){super(...a);lab.socket=this;this.addEventListener('message',e=>lab.messages.push(JSON.parse(e.data)));}send(raw){lab.sent.push(JSON.parse(raw));return super.send(raw);}};});
+  await host.goto(base+'/game');await host.waitForFunction(()=>window.lab.messages.some(m=>m.type==='social'));
+  if(await host.locator('#boot-skip').isVisible())await host.locator('#boot-skip').click();
+  await host.locator('#legacy-boot').waitFor({state:'detached'});
+  await host.locator('[data-page="settings"]:visible').first().click();
+  await host.locator('#v481-privacy-setting').waitFor({state:'visible'});
+  await host.locator('#v481-privacy-setting input').check();
+  await host.waitForFunction(()=>lab.messages.some(m=>m.type==='spectator-preference'&&m.allowed===true));
+  await host.evaluate(()=>window.LegacyV42Host.back());
+  await host.locator('[data-page="play"]:visible').first().click();
+  await host.locator('[data-page="squadBattles"]:visible').first().click();
+  await host.locator('[data-sb-play]:visible').first().click();
+  await host.waitForFunction(()=>window.LegacyV40Local?.spectatorSource()?.mode==='squad',null,{timeout:35000});
+  await until(()=>pv.last('presence')?.friends.some(f=>f.id===a.id&&f.live?.watchable&&f.live.mode==='squad'),'offline presence');
+  assert.equal(await host.evaluate(()=>lab.sent.filter(m=>m.type==='spectator-state').length),0);
+  pv.messages.length=0;pv.frames=0;pv.send({type:'spectator-join',target:a.id});
+  await until(()=>pv.last('spectator-start')?.room.mode==='squad','actual Squad Battles metadata');
+  await until(()=>pv.frames>0,'actual Squad Battles frames');
+  const bytes=pv.messages.filter(m=>m.type==='spectator-frame').map(m=>Buffer.byteLength(JSON.stringify(m)));
+  assert(bytes.length>0&&bytes.every(x=>x<24000));
+  pv.send({type:'spectator-leave'});await host.waitForFunction(()=>lab.messages.some(m=>m.type==='spectator-demand'&&m.active===false));
+  const sent=await host.evaluate(()=>lab.sent.filter(m=>m.type==='spectator-state').length);await delay(400);
+  assert.equal(await host.evaluate(()=>lab.sent.filter(m=>m.type==='spectator-state').length),sent);
+  console.log('V48.1 actual offline Squad Battles source, privacy settings and demand-stop passed, first frame bytes '+bytes[0]);
   assert.deepEqual(errors,[]);
   console.log('V48.1 authenticated spectator browser '+JSON.stringify(metrics));
  }finally{if(browser)await browser.close();for(const p of peers)p.ws.terminate();}

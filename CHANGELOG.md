@@ -1,6 +1,6 @@
 ## V48 – UNRELEASED DEVELOPMENT CHECKPOINT
 
-Separate branch `dev/v48-offensive-ai-keeper`. Production remains V47.5. Source diagnosis, isolated keeper and attack patches, focused tests and remaining release gates: [docs/V48.md](docs/V48.md). Both patches are deliberately inactive in the production version dispatcher. Initial keeper matrix and focused attack checks passed in CI 48294905329 / 48295053969; later keeper corridor revision a0f43cc awaits separate acceptance. No production changes, no release authorization based on partial tests, no paid resources. Resume from this branch and the documented test evidence, not from assumptions about a completed V48.
+Separate branch `dev/v48-offensive-ai-keeper`. Production remains V47.5. Source diagnosis, isolated keeper and attack patches, focused tests and remaining release gates: [docs/V48.md](docs/V48.md). Both patches are deliberately inactive in the production version dispatcher. Initial keeper matrix and focused attack checks passed in CI 48294905329 / 48295053969; later keeper corridor revision a0f43cc passed focused CI 48295421241; full integration and 20–25m mixed-shot balancing remain open. No production changes, no release authorization based on partial tests, no paid resources. Resume from this branch and the documented test evidence, not from assumptions about a completed V48.
 
 ## V47.5 – Online Performance & Netcode · LIVE
 

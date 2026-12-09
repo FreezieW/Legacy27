@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import {compileOnlineEngine} from '../server/v40/authority.mjs';
 import {seededRandom} from '../server/v42/trace.mjs';
 const source=readFileSync(new URL('../public/index.html',import.meta.url),'utf8'),dt=1/60;
-const versions=process.argv.includes('--v482')?['48.0','48.2']:process.argv.includes('--v48')?['47.3','48.0']:['47.2','47.3'];
+const versions=process.argv.includes('--v483')?['48.2','48.3']:process.argv.includes('--v482')?['48.0','48.2']:process.argv.includes('--v48')?['47.3','48.0']:['47.2','47.3'];
 const makers=Object.fromEntries(versions.map(v=>[v,compileOnlineEngine(source,v)]));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),side=t=>t===0?1:-1;
 function opts(seed){const p=Array.from({length:22},(_,i)=>({id:'V473MATCH'+i,first:'Bot',last:'Player'+i,pos:['TW','RV','IV','IV','LV','ZM','ZM','ZOM','LF','ST','RF'][i%11],stats:{PAC:75+i%11,SHO:74+i%11,PAS:82,DRI:80,DEF:79,PHY:73+i%11,REF:80,HAN:80},ovr:81,height:174+i%11*2,skills:4}));const formation=seed===1?'4-3-3':seed===2?'4-2-4':'4-4-2';return {home:p.slice(0,11),away:p.slice(11),quality:'medium',formation,awayFormation:formation,minutes:4,difficulty:3};}

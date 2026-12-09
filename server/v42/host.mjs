@@ -10,7 +10,7 @@ import {matchReward,competitiveMatchReward} from './economy-config.mjs';
 import {seasonAction,seasonView,recordSeasonMatch} from '../v46/store.mjs';
 import {pickView,redeemPick} from '../v462/picks.mjs';
 import {friendlyEligible,noReward} from './friendly-rewards.mjs';
-export const MATCH_ENGINE_VERSION='47.3';
+export const MATCH_ENGINE_VERSION='48.0';
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const fail=m=>{throw Error(m);};
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -181,7 +181,7 @@ export class MarketHost extends MarketStore{
    const clubs=await this.clubs(c,[user]),before=clubs.get(user),locked=await this.locked(c,user);
    // Original result formula, with the result supplied only by the headless verifier.
    const input={...await this.repairBattle(c,user,before),squad:row.squad};
-   const reward=row.mode==='friendly'&&!await friendlyEligible(c,user,id)?noReward('Matchbelohnung bereits registriert'):row.mode==='squad'&&['46.5.3','46.6.2','46.6.5','47.0','47.2','47.3'].includes(row.engine_version)?competitiveMatchReward(proof.result.score):matchReward(proof.result.score);
+   const reward=row.mode==='friendly'&&!await friendlyEligible(c,user,id)?noReward('Matchbelohnung bereits registriert'):row.mode==='squad'&&['46.5.3','46.6.2','46.6.5','47.0','47.2','47.3','48.0'].includes(row.engine_version)?competitiveMatchReward(proof.result.score):matchReward(proof.result.score);
    const r=this.economy.settleVerified(input,{mode:row.mode,result:proof.result,battle:row.battle,reward},locked);
    r.state.squad=before.squad;
    for(const id of proof.scorers){const card=r.state.cards.find(x=>x.playerId===id);if(card&&!locked.has(card.id))card.goals=(card.goals||0)+1;}

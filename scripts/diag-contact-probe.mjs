@@ -7,11 +7,11 @@ for (const name of ['tick', 'input']) {
  AuthorityMatch.prototype[name] = function (...args) {
   const before = this.game.ball.owner;
   const result = original.apply(this, args);
-  if (before !== this.game.ball.owner) contact.set(this, {at: Date.now(), owner: this.game.ball.owner});
+  if (before !== this.game.ball.owner) contact.set(this, {at: Date.now(), from: before, owner: this.game.ball.owner});
   return result;
  };
 }
 const snapshot = AuthorityMatch.prototype.snapshot;
 AuthorityMatch.prototype.snapshot = function () {
- return {...snapshot.call(this), labContact: contact.get(this)};
+ return {...snapshot.call(this), labContact: contact.get(this), labSnapshotAt: Date.now()};
 };

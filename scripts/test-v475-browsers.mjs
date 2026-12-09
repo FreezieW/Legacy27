@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import {mkdir,writeFile} from 'node:fs/promises';
+import {installTrace} from './diag-v485-trace.mjs';
 import {chromium} from 'playwright';
 
 export async function runBrowsers(base,accounts,mode='rivals'){
@@ -8,6 +10,16 @@ export async function runBrowsers(base,accounts,mode='rivals'){
  try{
   const pages=await Promise.all(accounts.map(async account=>{
    const page=await browser.newPage({viewport:{width:640,height:360}});
+   if(process.env.V485_TRACE_DIR){
+    const cdp=await page.context().newCDPSession(page);
+    await cdp.send('Network.enable');
+    const wire=page.labWire={rx:0,tx:0};
+    for(const [event,key] of [['Received','rx'],['Sent','tx']]){
+     cdp.on('Network.webSocketFrame'+event,({response})=>{
+      wire[key]+=Buffer.byteLength(response.payloadData,response.opcode===2?'base64':'utf8');
+     });
+    }
+   }
    page.on('pageerror',err=>pageErrors.push(err.message.slice(0,200)));
    await page.context().addCookies([{name:account.cookie.split('=')[0],value:account.cookie.slice(account.cookie.indexOf('=')+1),url:base}]);
    await page.addInitScript(contactProbe=>{
@@ -103,6 +115,7 @@ export async function runBrowsers(base,accounts,mode='rivals'){
      }
      return replica;};
    });
+   if(process.env.V485_TRACE_DIR)await page.evaluate(installTrace);
    return page;
   }));
   const full=process.env.V475_FULL_MATCHES==='1';
@@ -112,6 +125,7 @@ export async function runBrowsers(base,accounts,mode='rivals'){
     if(round){lab.replica.quit();lab.frames=[];lab.sizes=[];lab.contacts=[];lab.contactSnapshot=[];lab.delivery=[];lab.contactFrame=[];lab.quarters=[[],[],[],[]];}
     lab.profile=profile;
    },{profile,round})));
+   for(const page of pages)if(page.labWire){page.labWire.rx=0;page.labWire.tx=0;}
    await new Promise(resolve=>setTimeout(resolve,400));
   if(mode==='friendly'){
    const message=(p,data)=>p.evaluate(m=>lab.socket.send(JSON.stringify(m)),data);
@@ -123,7 +137,23 @@ export async function runBrowsers(base,accounts,mode='rivals'){
    await pages[1].waitForFunction(()=>lab.invites?.length);
    await message(pages[1],{type:'inviteResponse',id:await pages[1].evaluate(()=>lab.invites[0].id),action:'accept'});
   }else await Promise.all(pages.map(page=>page.evaluate(mode=>lab.socket.send(JSON.stringify({type:'queue',mode})),mode)));
+  if(process.env.V485_TRACE_DIR){
+   await mkdir(process.env.V485_TRACE_DIR,{recursive:true});
+   await Promise.all(pages.map(async(page,i)=>{
+    await page.waitForFunction(()=>lab.running&&lab.trace?.frames.some(f=>f.players.length===22)&&!lab.scene?.restart);
+    await page.screenshot({path:process.env.V485_TRACE_DIR+'/match-'+round+'-client-'+i+'.png',timeout:15000});
+   }));
+  }
   await Promise.all(pages.map(page=>page.waitForFunction(n=>lab.results.length>n&&lab.scene?.ended,round,{timeout:full?500000:mode==='playoffs'?180000:55000})));
+  if(process.env.V485_TRACE_DIR){
+   const dir=process.env.V485_TRACE_DIR;
+   await mkdir(dir,{recursive:true});
+   await Promise.all(pages.map(async(page,i)=>{
+    const trace=await page.evaluate(()=>lab.trace);
+    trace.payloadBytes={...page.labWire};
+    await writeFile(dir+'/round-'+round+'-client-'+i+'.json',JSON.stringify(trace));
+   }));
+  }
   const reports=await Promise.all(pages.map(page=>page.evaluate(()=>{
    const sorted=lab.frames.sort((a,b)=>a-b);
    const p95=samples=>samples.length?[...samples].sort((a,b)=>a-b)[Math.floor(samples.length*.95)]:null;

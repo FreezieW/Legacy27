@@ -15,7 +15,7 @@ const scenes=[
  ['penalty',{x:43,y:3,z:0},{x:60,y:1,z:0}],
  ['goal',{x:35,y:6,z:10},{x:50,y:2,z:5}],
  ['cinematic',{x:-40,y:18,z:22},{x:-70,y:8,z:0}],
- ['close',{x:70,y:4,z:0},{x:77,y:3,z:0}],
+ ['close',{x:57,y:3,z:0},{x:77,y:3,z:0}],
  ['limbs',{x:0,y:20,z:38},{x:10,y:2,z:-10}]
 ];
 const browser=await chromium.launch({args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-precise-memory-info']});
@@ -75,6 +75,7 @@ try{
  const stand=b.find(r=>r.scene==='endstand'),base=a.find(r=>r.scene==='endstand');
  assert(stand.spritePeople>0&&stand.spriteInstances===stand.spritePeople&&stand.spriteTriangles===2*stand.spritePeople,'instanced billboard geometry');
  assert(stand.triangles<base.triangles,'endstand whole-scene geometry must decrease');
+ const close=b.find(r=>r.scene==='close');assert(close.people>0&&close.people>close.spritePeople,'close camera retains actual 3D spectators');
  assert(b.find(r=>r.scene==='limbs').fans>0,'pitch invasion must still render');
  assert.equal(b.find(r=>r.scene==='limbs').fans,a.find(r=>r.scene==='limbs').fans,'pitch invasion count retained');
  console.log('V48.4 candidate focused browser checks passed; physical-device GPU and actual camera-flow acceptance still required.');

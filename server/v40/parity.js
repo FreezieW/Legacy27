@@ -182,7 +182,7 @@ function createReplica(game,room,send,ui){
  homeLabel.textContent=short(own);awayLabel.textContent=short(opponent);homeLabel.title=own;awayLabel.title=opponent;
  $('match-home-v37').textContent=spectator?'ZUSCHAUEN BEENDEN':'⌂ MATCH AUFGEBEN';
  $('match-mode').textContent=mode;
- const status=document.createElement('span');status.id='v40-parity-status';status.className='v40-parity-status';status.textContent='ONLINE · '+opponent;root.appendChild(status);if(spectator){root.classList.add('v481-spectator');status.textContent='LIVE · 8 S VERZÖGERUNG';}
+ const status=document.createElement('span');status.id='v40-parity-status';status.className='v40-parity-status';status.textContent='ONLINE · '+opponent;root.appendChild(status);if(spectator){root.classList.add('v481-spectator');status.textContent='ÜBERTRAGUNG WIRD GELADEN · 8 S VERZÖGERUNG';}
  function panel(kind,data={}){
   const half=kind==='half',end=kind==='end',title=end?(data.abandon?'MATCH ABGEBROCHEN':'ABPFIFF'):half?'HALBZEIT':'MATCHMENÜ';
   const score=data.score||game.score;

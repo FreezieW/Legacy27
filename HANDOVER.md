@@ -1,6 +1,6 @@
-## V47.5 – Online Performance & Netcode · Entwicklung
+## V47.5 – Online Performance & Netcode · LIVE
 
-Entwicklungsbranch `dev/v47.5-netcode`. Messungen, Grenzen und Testanleitung stehen in [V47.5](docs/V47.5.md). V47.4 ist die zuletzt bestätigte Live-Version.
+Am 9. Dezember 2026 um 12:27 Uhr MEZ meldete Render den getesteten Commit `41c1ff0` als live. Der öffentliche Healthcheck bestätigt PostgreSQL. Die ausgelieferten Dateien für WebSocket-Client und Matchdarstellung stimmen bytegenau mit GitHub überein. Im reproduzierbaren Test sank die mittlere Snapshot-Größe von 7.530 auf 2.637 Byte. Geräte-FPS und die Belastungsgrenze auf Render sind weiterhin offen. [Messwerte und Testanleitung](docs/V47.5.md) · [GitHub-Testlauf](https://github.com/FreezieW/Legacy27/actions/runs/48244696114).
 
 ## V47.4 — Spielermodelle und Animationen · LIVE
 

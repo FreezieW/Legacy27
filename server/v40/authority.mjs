@@ -65,7 +65,11 @@ export function compileOnlineEngine(verifiedOriginal,version='46.5.2'){
   };
 }
 export const visualPlayerKeys=['x','z','vx','vz','face','anim','stamina','card','diveTimer','diveDirection','diveTotal','diveHeight','slide','standTackle','stumbleTimer','skill','skillOffsetX','skillOffsetZ','wallJump','keeperThreat','v41Pose','v465JumpY','skillCooldown'];
-const copy=(o,keys)=>Object.fromEntries(keys.filter(k=>o[k]!==undefined).map(k=>[k,o[k]]));
+function copy(o,keys){
+ const selected={};
+ for(const key of keys)if(o[key]!==undefined)selected[key]=o[key];
+ return selected;
+}
 import {observeMatch} from '../v46/stats.mjs';
 export class AuthorityMatch{
   constructor(make,opts){

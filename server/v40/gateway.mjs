@@ -32,7 +32,7 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export class CompetitiveGateway{
  constructor({store,make,catalog,config,clock=()=>Date.now(),log=()=>{},minutes=2,customization=null}){
   this.customization=customization;this.store=store;this.make=make;this.catalog=catalog;this.config=config;this.clock=clock;this.log=log;this.minutes=minutes;
-  this.registry=new MatchRegistry(config.matchmaking,clock);this.clients=new Map();this.rooms=new Map();this.pumping=false;this.sweepBusy=false;this.frame=0;this.closed=false;this.transportMetrics=freshMetrics();
+  this.registry=new MatchRegistry(config.matchmaking,clock);this.clients=new Map();this.rooms=new Map();this.pumping=false;this.sweepBusy=false;this.frame=0;this.snapshotSlot=0;this.closed=false;this.transportMetrics=freshMetrics();
  }
  send(client,data,ephemeral=false,encoded=null){
   if(!client||client.socket.readyState!==1)return false;
@@ -153,7 +153,7 @@ export class CompetitiveGateway{
    const authority=new AuthorityMatch(this.make,{home:squads[0].players,away:squads[1].players,formation:squads[0].formation,awayFormation:squads[1].formation,minutes:this.minutes,difficulty:3,zoom:2.05,autoSwitch:true,onlineAutoSwitch:squads.map(s=>s.autoSwitch),decisive:record.mode==='playoffs'||record.mode==='finals'});
    this.registry.begin(record.id,record.users,record.mode);
    // Do not retain complete save state or credentials in active match memory.
-   const room={record:{id:record.id,mode:record.mode,users:record.users},names:record.clubs.map(x=>x.name),squads,authority,created:this.clock(),ready:new Set(record.users.filter(id=>!this.clients.get(id)?.parity)),started:false,finishing:false,pending:null,retryAt:0,lastSnapshot:null};
+   const room={snapshotSlot:this.snapshotSlot++%3,record:{id:record.id,mode:record.mode,users:record.users},names:record.clubs.map(x=>x.name),squads,authority,created:this.clock(),ready:new Set(record.users.filter(id=>!this.clients.get(id)?.parity)),started:false,finishing:false,pending:null,retryAt:0,lastSnapshot:null};
    if(kits)room.kitSelection=makeSelection(kits,this.clock());
    room.started=!room.kitSelection&&room.ready.size===2;this.rooms.set(record.id,room);
    for(const id of record.users){const c=this.clients.get(id);c.token++;this.send(c,{type:'queue',active:false});this.startPacket(c,room);}
@@ -163,6 +163,8 @@ export class CompetitiveGateway{
  snapshot(room){
   const s=room.authority.snapshot();s.waiting=!room.started;s.tick=this.frame;
   s.inputAck=room.record.users.map(id=>{const c=this.clients.get(id);return c?.inputRoom===room.record.id?c.lastInput:0;});room.lastSnapshot=s;room.lastSnapshotFrame=this.frame;
+  const cadence=s.onHalf?12:3,slot=room.snapshotSlot??0;
+  room.nextSnapshotFrame=this.frame+1+(slot-(this.frame+1)%cadence+cadence)%cadence;
   this.registry.update(room.record.id,s.score,Math.min(120,s.time/s.maxTime*90));
   const start=performance.now(),cache=new Map();
   this.transportMetrics.snapshots++;
@@ -200,7 +202,7 @@ export class CompetitiveGateway{
  noteScheduler(gapMs,steps,discardedMs){if(!this.rooms.size)return;const m=this.transportMetrics;m.schedulerMaxGapMs=Math.max(m.schedulerMaxGapMs,gapMs);m.burstTicks+=Math.max(0,steps-1);m.discardedWallMs+=discardedMs;}
  tick(emit=true){
   if(this.closed)return;
-  this.frame++;const started=performance.now();
+  this.frame++;if(!this.rooms.size)return;const started=performance.now();
   const now=this.clock();
   for(const room of this.rooms.values()){
    if(room.finishing){if(!room.saving&&now>=room.retryAt)void this.persistResult(room);continue;}
@@ -211,7 +213,7 @@ export class CompetitiveGateway{
    if(!room.started){if(room.ready.size===2||now-room.created>=15000){room.started=true;this.snapshot(room);}else{if(this.frame%6===0)this.snapshot(room);continue;}}
    try{
     const wasHalf=room.authority.game.onHalf;room.authority.tick(now);
-    if(room.authority.result||wasHalf!==room.authority.game.onHalf||(emit&&this.frame-(room.lastSnapshotFrame??0)>=(room.authority.game.onHalf?12:3)))this.snapshot(room);
+    if(room.authority.result||wasHalf!==room.authority.game.onHalf||(emit&&this.frame>=(room.nextSnapshotFrame??0)))this.snapshot(room);
     if(room.authority.result)this.finish(room);
    }catch(e){this.log('v40_engine_error',{code:e.name||'error'});this.finish(room,{abandon:true});}
   }

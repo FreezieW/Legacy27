@@ -43,4 +43,5 @@ jobs:
           V40_PREFLIGHT: '1'
           V475_BROWSERS: '1'
           V475_MATRIX: '1'
+      - run: node scripts/test-v42-app.mjs --netcode-receipt
       - run: node scripts/test-v42-app.mjs

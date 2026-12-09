@@ -55,7 +55,21 @@ try{
  step('start real application with additive migrations');await start();
  const original=readFileSync(new URL('../public/index.html',import.meta.url),'utf8'),economy=compileLegacyEconomy(original);
  const a=await reg('LegacyFixture'),b=await reg('BuyerFixture');
- if(!deploy&&process.argv.includes('--menu-only')){await req(b,'club');const {testMenuPolishBrowser}=await import('./test-v4663-browser.mjs');await testMenuPolishBrowser({base,buyer:b});console.log('V4663 focused isolated browser suite passed');}else{
+ if(!deploy&&process.argv.includes('--netcode-receipt')){
+  const accounts=[a,b],before=await Promise.all(accounts.map(user=>req(user,'club')));
+  await (await import('./test-v475-browsers.mjs')).runBrowsers(base,accounts);
+  const receipts=(await pool.query("SELECT p.user_id AS home_id,m.economy_receipt FROM legacy_v40_matches m JOIN legacy_v40_participants p ON p.match_id=m.id AND p.side=0 WHERE m.status='finished'")).rows;
+  assert.equal(receipts.length,1);
+  const receipt=receipts[0].economy_receipt;
+  for(let i=0;i<2;i++){
+   const side=receipts[0].home_id===accounts[i].id?0:1;
+   assert(receipt.rewards[side].total>0&&receipt.progress[side].mode==='rivals');
+   const after=await req(accounts[i],'club');
+   assert.equal(after.state.coins-before[i].state.coins,receipt.rewards[side].total);
+   assert(receipt.season[side]&&Number.isFinite(receipt.season[side].xp));
+  }
+  console.log('V47.5 browser result, both club coin deltas, Season receipt and Rivals progression verified.');
+ }else if(!deploy&&process.argv.includes('--menu-only')){await req(b,'club');const {testMenuPolishBrowser}=await import('./test-v4663-browser.mjs');await testMenuPolishBrowser({base,buyer:b});console.log('V4663 focused isolated browser suite passed');}else{
  const old=economy.prepare(null),star=economy.catalog.players.find(p=>p.ovr>=90&&p.rarity!=='pro');assert(star);
  old.cards.push({id:'old-high-rated',playerId:star.id,type:star.type||'common',tradeable:true,games:7,goals:4,assists:1});old.coins=20000000;
  const buyer=economy.prepare(null);buyer.coins=20000000;

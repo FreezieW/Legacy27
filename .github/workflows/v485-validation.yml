@@ -1,0 +1,63 @@
+name: V48.5 final isolated validation
+on:
+  push:
+    branches: [dev/v485-jitter]
+    paths: ['.github/workflows/v485-validation.yml','scripts/diag-v485*','server/v40/parity.js','server/v42/presentation.mjs']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [matrix, recovery, isolation, loss]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: fixture
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:fixture@127.0.0.1:5432/postgres
+      V40_PREFLIGHT: '1'
+      V475_BROWSERS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --omit=dev && npm run build
+      - run: npm install --no-save --package-lock=false playwright@1.56.1 && npx playwright install chromium --with-deps
+      - if: matrix.scenario == 'matrix'
+        run: V475_MATRIX=1 node scripts/preflight-v40.mjs
+      - if: matrix.scenario == 'recovery'
+        run: V475_RECOVERY=1 node scripts/preflight-v40.mjs
+      - if: matrix.scenario == 'loss'
+        run: |
+          sudo tc qdisc add dev lo root netem loss 0.3%
+          trap 'sudo tc qdisc del dev lo root' EXIT
+          node scripts/preflight-v40.mjs
+          sudo tc -s qdisc show dev lo
+      - if: matrix.scenario == 'isolation'
+        run: |
+          python -m pip install matplotlib
+          npm test
+          node scripts/diag-v485-squad.mjs
+          V485_TRACE_DIR=/tmp/v485-isolation node scripts/preflight-v40.mjs
+          git show 7371234:server/v40/parity.js > /tmp/old-parity.js
+          for i in 0 1; do
+            dir=/tmp/v485-isolation/replay-$i
+            node scripts/diag-v485-replay.mjs /tmp/v485-isolation/round-0-client-$i.json /tmp/old-parity.js "$dir"
+            python scripts/diag-v485-chart.py "$dir"
+          done
+      - if: always() && matrix.scenario == 'isolation'
+        uses: actions/upload-artifact@v4
+        with:
+          name: frame-analysis
+          path: /tmp/v485-isolation
+          retention-days: 7

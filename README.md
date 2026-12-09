@@ -1,3 +1,7 @@
+## V48.5 – Online Jitter & Synchronization Recovery
+
+Der Online-Client gleicht die lokale Bewegung zum Zeitpunkt des Snapshots ab. Zwei vollständige Rivals-Partien je Version auf isolierten GitHub-Runnern ergaben bei 50/100 ms zusätzlicher RTT insgesamt 125 harte Korrekturen in V48.4 und eine im Kandidaten. Software-Rendering p95 jeweils 116,7 ms. [Messprotokoll und Freigabestatus](docs/V48.5.md).
+
 ## V48.4 – Hybrid Crowd Rendering & Stadium Redesign · FREIGEGEBEN, Deployment ausstehend
 
 Nutzer hat Veröffentlichung ausdrücklich beauftragt. Finaler Runtime-Kandidat `d9d9233` (nur Dokumentation danach), [CI 48364179229](https://github.com/FreezieW/Legacy27/actions/runs/48364179229): alle drei Jobs grün. 464 Zuschauer = 928 Sprite-Dreiecke; gesamte Szene hinter Tor 107868 → 21668 (-79,9 %). Seitliche Tribüne 149708 → 34188; Nahaufnahme 346 Personen, davon 79 3D; Platzsturm weiterhin 68 Fans auf dem Feld. Drei vollständige Offline-Matches je Version mit Stichprobenrendering, Online-Replica-Messungen, echte isolierte PostgreSQL-/WebSocket- und Reward-Integration bestanden. Software-WebGL-Frametimes bleiben gemischt, keine garantierte FPS-Steigerung oder physische Geräte-GPU-Messung. Keine Änderung an Gameplay-Engine/Proof 48.3, keine Produktionsdatenmigration oder kostenpflichtigen Ressourcen. Render-Build, Startup und Live-Status noch zu bestätigen. Siehe [docs/V48.4.md](docs/V48.4.md).

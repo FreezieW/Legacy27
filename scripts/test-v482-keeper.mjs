@@ -17,7 +17,11 @@ function compile(source){
  return opts=>new win.LegacyMatch(canvas,opts,{});
 }
 const current=gameplayV41Html(repairMatchStart(original),'48.1');const a=current.indexOf('/* LEGACY 27 — self-contained WebGL');const modern=[current.slice(a,current.indexOf('</script>',a)),onlineEngineSource(original,'48.0')];
-const makers=base.map((s,i)=>[compile(s),compile(modern[i]),compile(patchV482Keeper(modern[i]))]);
+const latest=gameplayV41Html(repairMatchStart(original),'48.2'),j=latest.indexOf('/* LEGACY 27 — self-contained WebGL');
+assert(latest.includes('name="legacy-release" content="48.2"')&&latest.includes('legacy-player-presentation" content="47.4"')&&latest.includes('v481Visible')&&latest.includes('saveFoot'));
+const next=[latest.slice(j,latest.indexOf('</script>',j)),onlineEngineSource(original,'48.2')];
+assert.equal(next[1],patchV482Keeper(modern[1]),'server uses exact shared keeper patch');
+const makers=base.map((s,i)=>[compile(s),compile(modern[i]),compile(next[i])]);
 // Verify the production dispatch composes both candidates and retains presentation.
 const integrated=gameplayV41Html(repairMatchStart(original),'48.0');
 assert(integrated.includes('name="legacy-release" content="48.0"'));
@@ -92,7 +96,7 @@ try{
    rows.push({case:test,versions:sums});
   }
   const total=filter=>[0,1,2].map(i=>rows.filter(filter).reduce((a,r)=>{for(const key of ['goal','save','other','attempts','dives','jumps','failedAttempts','unreactedGoals','contacts'])a[key]=(a[key]||0)+r.versions[i][key];a.peak=Math.max(a.peak||0,r.versions[i].peak);return a;},{}));
-  const summary={online:!!on,trials:matrix.length*24,ticks,elapsedMs:Math.round(performance.now()-began),all:total(()=>true),near:total(r=>r.case.distance<=16),far:total(r=>r.case.distance>=20),distance:[5,8,12,16,20,25,30].map(distance=>({distance,versions:total(r=>r.case.distance===distance)})),kinds:[0,1,2].map(i=>rows.reduce((a,r)=>{for(const [k,v] of Object.entries(r.versions[i].kinds))a[k]=(a[k]||0)+v;return a;},{}))};
+  const summary={online:!!on,trials:matrix.length*24,ticks,elapsedMs:Math.round(performance.now()-began),all:total(()=>true),near:total(r=>r.case.distance<=16),far:total(r=>r.case.distance>=20),distance:[5,8,12,16,20,25,30].map(distance=>({distance,versions:total(r=>r.case.distance===distance)})),lowDrivenNear:total(r=>r.case.distance<=16&&r.case.variant==='lowDriven'),kinds:[0,1,2].map(i=>rows.reduce((a,r)=>{for(const [k,v] of Object.entries(r.versions[i].kinds))a[k]=(a[k]||0)+v;return a;},{}))};
   console.log('V48.2 keeper summary '+JSON.stringify(summary));
   console.log('V48.2 reference '+JSON.stringify(rows.slice(0,8)));
   environments.push(summary);
@@ -100,7 +104,8 @@ try{
   assert(summary.near[2].dives>summary.near[1].dives,'dive restoration');
   assert(summary.near[2].save>summary.near[1].save,'near saves must improve');
   assert(summary.near[2].unreactedGoals<summary.near[1].unreactedGoals,'silent goals');
-  assert(summary.far[2].save>=summary.far[1].save*.98,'distance regression');
+  assert.deepEqual(['goal','save','other'].map(k=>summary.far[2][k]),['goal','save','other'].map(k=>summary.far[1][k]),'distance outcome regression');
+  assert(summary.lowDrivenNear[2].save>=summary.lowDrivenNear[1].save,'low-driven save regression');
  }
  // Away human aim in online differs from offline AI aim by design (also in V47.5).
  // Compare identical home input rows exactly, then compare both keeper sides

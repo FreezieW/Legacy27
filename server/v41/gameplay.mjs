@@ -1,3 +1,4 @@
+import {patchV481Stadium} from '../v481/stadium.mjs';
 import {patchV48Attack} from '../v48/attack-candidate.mjs';
 import {patchV48Engine} from '../v48/keeper-candidate.mjs';
 import {installPlayerPresentation} from '../v474/players.mjs';
@@ -53,6 +54,8 @@ export function patchV41Engine(source,version='46.5.2'){
  return version==='47.0'?patchV47Engine(patchV4665Engine(patchV4662Engine(patchV4653Engine(patchV4652Engine(base))))):version==='46.6.5'?patchV4665Engine(patchV4662Engine(patchV4653Engine(patchV4652Engine(base)))):version==='46.6.2'?patchV4662Engine(patchV4653Engine(patchV4652Engine(base))):version==='46.5.3'?patchV4653Engine(patchV4652Engine(base)):version==='46.5.2'?patchV4652Engine(base):base;
 }
 export function gameplayV41Html(html,version='46.5.2'){
+ // V48.1 only changes presentation; proof engine remains 48.0.
+ if(version==='48.1')return patchV481Stadium(gameplayV41Html(html,'48.0')).replace('name="legacy-release" content="48.0"','name="legacy-release" content="48.1"');
  if(version==='47.1')return patchV471Html(gameplayV41Html(html,'47.0'));
  const start=html.indexOf('/* LEGACY 27 — self-contained WebGL'),end=html.indexOf('</script>',start);
  if(start<0||end<=start)throw Error('Missing original V41 engine');

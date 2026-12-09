@@ -19,7 +19,7 @@ export function compileReplayEngine(original,version='46.5.2'){
    ["2.5+5.8*statUnit(p,'DRI')+3.1*statUnit(p,'PAC')-.9*35/54","2.5+5.8*statUnit(p,'DRI')+4.0*statUnit(p,'PAC')-1.8*35/54"],
    ["2.0+4.2*statUnit(p,'DRI')+2.4*statUnit(p,'PAC')-.7*35/54","2.0+4.2*statUnit(p,'DRI')+3.1*statUnit(p,'PAC')-1.4*35/54"]];
   for(const [a,b] of pairs){if(source.split(a).length!==2)throw Error('Historical replay anchor mismatch');source=source.replace(a,b);}
- }else if(!['46.5.1','46.5.2','46.5.3','46.6.2','46.6.5','47.0','47.2','47.3'].includes(version))throw Error('Unsupported replay version');
+ }else if(!['46.5.1','46.5.2','46.5.3','46.6.2','46.6.5','47.0','47.2','47.3','48.0'].includes(version))throw Error('Unsupported replay version');
  const program=new Function('window','document','GameData','performance','requestAnimationFrame','console','Math',source);
  return (opts,seed,callbacks={})=>{
   const ctx={},canvas={clientWidth:960,clientHeight:540,width:960,height:540,getContext:k=>k==='2d'?ctx:null};

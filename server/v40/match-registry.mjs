@@ -31,7 +31,7 @@ export class MatchRegistry{
     if(last!==undefined&&this.clock()-last<=this.config.presenceTimeoutMs&&local)return {status:'playing',...local};
     return {status:last!==undefined&&this.clock()-last<=this.config.presenceTimeoutMs?'online':'offline'};
   }
-  setActivity(id,value){if(value===null){this.activity.delete(id);return;}if(!value||!['squad','training','offlineFriendly'].includes(value.mode)||!Array.isArray(value.score)||value.score.length!==2||value.score.some(n=>!Number.isSafeInteger(n)||n<0||n>1000)||!Number.isFinite(value.minute)||value.minute<0||value.minute>90)throw Error('Invalid local activity');this.activity.set(id,{mode:value.mode,score:[...value.score],minute:value.minute});}
+  setActivity(id,value){if(value===null){this.activity.delete(id);return;}if(!value||!['squad','draft','training','offlineFriendly'].includes(value.mode)||!Array.isArray(value.score)||value.score.length!==2||value.score.some(n=>!Number.isSafeInteger(n)||n<0||n>1000)||!Number.isFinite(value.minute)||value.minute<0||value.minute>90)throw Error('Invalid local activity');this.activity.set(id,{mode:value.mode,score:[...value.score],minute:value.minute});}
   enqueue(id,mode,division){
     if(!MODES.has(mode)||mode==='friendly'||!Number.isInteger(division)||division<0||division>10)throw Error('Invalid queue');
     if(this.byAccount.has(id)||this.activity.has(id))throw Error('Already playing');

@@ -14,7 +14,9 @@ function compile(source){
  new Function('window','document','GameData','performance','requestAnimationFrame','console',source)(win,{getElementById:()=>canvas},{players:[]},{now:()=>0},()=>{}, {warn(){},log(){},error(){}});
  return opts=>new win.LegacyMatch(canvas,opts,{});
 }
-const makers=base.map(s=>compile(patchV48Attack(s)));
+const current=gameplayV41Html(repairMatchStart(original),'48.0');
+const currentStart=current.indexOf('/* LEGACY 27 — self-contained WebGL');
+const makers=[compile(current.slice(currentStart,current.indexOf('</script>',currentStart))),compile(onlineEngineSource(original,'48.0'))];
 function setup(on,team){
  const pos=['TW','RV','IV','IV','LV','ZM','ZM','ZOM','LF','ST','RF'];
  const roster=Array.from({length:22},(_,i)=>({id:'V48A'+i,first:'Fixture',last:'Player'+i,pos:pos[i%11],stats:{PAC:80,SHO:82,PAS:82,DRI:80,DEF:79,PHY:80,REF:80,HAN:80},ovr:81,height:182,skills:4}));

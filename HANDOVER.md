@@ -1,3 +1,7 @@
+## V48.3 — release candidate verified
+
+V48.3: manual defensive interception selection, physically reachable keeper saves and cached forecasts, bounded renderer reuse and mobile shader batching, ten-second Squad Battles/Rivals halftime. All three CI jobs passed in [48336726383](https://github.com/FreezieW/Legacy27/actions/runs/48336726383); additional browser match-series tests passed in [48337062846](https://github.com/FreezieW/Legacy27/actions/runs/48337062846). See [docs/V48.3.md](docs/V48.3.md) for measured results, intermittent existing V45 assertion and limitations. Runtime remains V48.2 until Render confirms release. No economy or database changes.
+
 ## V48.2 — LIVE
 
 V48.2 LIVE — 09.12.2026, 14:55:20 MEZ (Render dep-dcclor5bedkc73emdg3g). Runtime commit 87b6ed70444f4e7e9d1378a04ca2fd1a686bb742; final CI [48315236227](https://github.com/FreezieW/Legacy27/actions/runs/48315236227) fully green, Render build and both startup preflights passed, isolated schemas removed. Existing production data retained; no paid resources. News released. Historical proof versions preserved; reload for V48.2 new tickets. See [docs/V48.2.md](docs/V48.2.md) for measured keeper results and limitations (small 12m improvement, difficult 17m chip fixture without attempt, human/device and detailed animation validation outstanding).

@@ -11,7 +11,7 @@ function spatial(obj,side){
  const o={...obj};if(!side)return o;
  for(const k of ['x','z','vx','vz','dx','dz','aimZ','keeperChoice','skillOffsetX','skillOffsetZ','diveDirection'])if(Number.isFinite(o[k]))o[k]=-o[k];
  if(Number.isFinite(o.face))o.face+=Math.PI;
- for(const k of ['index','owner','from','scorer','target'])if(Number.isInteger(o[k]))o[k]=swapIndex(o[k],side);
+ for(const k of ['index','owner','from','scorer','target','saveBlockedBy'])if(Number.isInteger(o[k]))o[k]=swapIndex(o[k],side);
  if(Number.isInteger(o.team))o.team=swapTeam(o.team,side);
  if(o.slide)o.slide=spatial(o.slide,side);
  if(o.standTackle)o.standTackle=spatial(o.standTackle,side);
@@ -206,10 +206,11 @@ function createReplica(game,room,send,ui){
  function pushInput(force=false){
   if(disposed||finished||disconnected||previous?.onHalf)return;
   const now=performance.now();
-  const packet=controls(game,side),encoded=JSON.stringify(packet);
+  const packet=controls(game,side);
   const moving=!!(packet.x||packet.z||packet.keys);
   const release=lastMoving&&!moving;
   if(!force&&!release&&now-lastMove<35)return;
+  const encoded=JSON.stringify(packet);
   if(!force&&encoded===lastPayload&&now-lastKeep<750)return;
   if(room.id){packet.inputSeq=++sequence;packet.matchId=room.id;}
   if(send(packet,force||release)===false)return;

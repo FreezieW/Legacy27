@@ -18,3 +18,13 @@ Object.assign(raw,{owner:11,from:11,shotPhysics:null});g.keeperHold=.4;
 for(const side of [0,1]){const v=globalThis.LegacyParity.project(m.snapshot(),side);assert.equal(v.ball.held,true);assert.equal(v.ball.owner,side?0:11);}
 raw.owner=8;const ball=m.snapshot().ball;assert(!('technique' in ball)&&!('held' in ball));
 console.log('Eight action cues, both viewer perspectives, keeper ownership and reset passed.');
+
+Object.assign(raw,{owner:null,from:11,saveBlockedBy:11,lock:.18});
+for(const side of [0,1]){
+ const view=globalThis.LegacyParity.project(m.snapshot(),side);
+ assert.equal(view.ball.saveBlockedBy,side?0:11);
+ assert.equal(view.ball.lock,.18);
+}
+delete raw.saveBlockedBy;raw.lock=0;
+assert.equal(m.snapshot().ball.saveBlockedBy,null);
+console.log('Keeper contact lock and defender index mirrored and cleared.');

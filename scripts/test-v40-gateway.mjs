@@ -30,6 +30,14 @@ async function test(G,A,C,R,source,config,assert){
  for(let i=0;i<12;i++)g.tick();
  const a=home.latest('snapshot').data,b=away.latest('snapshot').data;
  assert(a.seq===b.seq&&JSON.stringify(a.score)===JSON.stringify(b.score)&&a.time===b.time,'identical authoritative snapshots');
+ const controls={type:'controls',x:1,z:0,keys:0,second:false,sprint:true,charge:0,inputSeq:1,matchId:room.record.id};
+ home.receive(controls);
+ home.receive({...controls,x:-1});
+ home.receive({...controls,x:-1,inputSeq:2,matchId:'old-room'});
+ assert(room.authority.game.controllers[0].stick.x===1,'duplicate and old-room controls ignored');
+ home.receive({...controls,x:0,sprint:false,inputSeq:3});
+ g.snapshot(room);
+ assert(home.latest('snapshot').data.inputAck[0]===3&&room.authority.game.controllers[0].stick.x===0,'release acknowledged');
  away.receive({type:'result',score:[999,0]});await drain();assert(away.latest('error').message==='Unsupported request','forged result rejected');
  const disconnectedId=room.record.users[1];away.close();now+=5000;await g.sweep();assert(g.rooms.has(room.record.id),'grace interval');
  const reconnected=new Socket();g.connect({id:disconnectedId,name:'Return'},reconnected);assert(reconnected.latest('match').room.id===room.record.id,'reconnect resumes same match');

@@ -22,7 +22,7 @@ let pool,child,readiness,created=false;
 const deploy=process.argv.includes('--deploy');
 // Free Render instances may take more than 30s to compile the application.
 // Keep strict bounded startup and overall deadlines; never bypass assertions.
-const watchdog=setTimeout(()=>{console.error('V40 INTEGRATION DEADLINE at '+stage);child?.kill('SIGKILL');process.exit(1);},deploy?360000:180000);
+const watchdog=setTimeout(()=>{console.error('V40 INTEGRATION DEADLINE at '+stage);child?.kill('SIGKILL');process.exit(1);},process.env.V475_FULL_MATCHES==='1'?1200000:process.env.V475_MATRIX==='1'?420000:deploy?360000:180000);
 const sockets=new Set();
 let stage='create isolated schema';
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
@@ -36,7 +36,7 @@ function socketClient(url,cookie,origin){
  const inbox=[];ws.on('message',x=>{const m=JSON.parse(x.toString());inbox.push(m);if(m.type==='hello')ws.send(JSON.stringify({type:'parity'}));if(m.type==='match')setTimeout(()=>{if(ws.readyState===1)ws.send(JSON.stringify({type:'ready'}));},100);});ws.on('error',()=>{});
  return {ws,inbox,send:m=>ws.send(JSON.stringify(m)),take:async(type,p=()=>true)=>waitFor(()=>{const i=inbox.findIndex(m=>m.type===type&&p(m));return i<0?null:inbox.splice(i,1)[0];}),close:()=>ws.terminate()};
 }
-try{
+checks:try{
  if(deploy){
    readiness=await bindDeployReadiness(Number(process.env.PORT||3000),'0.0.0.0');
    console.log('V40 deploy readiness port bound; HTTP 503 until integration completes');
@@ -79,7 +79,13 @@ try{
    accounts.push({id,cookie,name});
  }
  step('real authenticated game and assets');
- if(process.env.V475_BROWSERS==='1')await (await import('./test-v475-browsers.mjs')).runBrowsers(base,accounts.slice(0,2));
+ if(process.env.V475_BROWSERS==='1'){
+  await (await import('./test-v475-browsers.mjs')).runBrowsers(base,accounts.slice(0,2));
+  if(process.env.V475_FULL_MATCHES==='1'){
+   assert.equal(Number((await pool.query('SELECT count(*) FROM legacy_v40_participants WHERE active')).rows[0].count),0);
+   break checks;
+  }
+ }
  const game=await isolatedFetch(base+'/game',{headers:{Cookie:accounts[0].cookie}});assert.equal(game.status,200);assert((await game.text()).includes('/v40/client.js'));
  for(const path of ['client.js','client.css','news.svg','parity.js'])assert.equal((await isolatedFetch(base+'/v40/'+path)).status,200);
  const unauth=new WebSocket(wsURL,{headers:{Origin:base}});sockets.add(unauth);

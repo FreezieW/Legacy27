@@ -1,3 +1,7 @@
+## V47.5 – Online Performance & Netcode · Entwicklung
+
+Entwicklungsbranch `dev/v47.5-netcode`. Messungen, Grenzen und Testanleitung stehen in [V47.5](docs/V47.5.md). V47.4 ist die zuletzt bestätigte Live-Version.
+
 ## V47.4 — Spielermodelle und Animationen · LIVE
 
 Render meldete dep-dcc7jomk1f9s73bsujf0 für Commit 6563c48f187f8b9a1a91e0a63cf9344cc38c48ef am 2026-12-08T21:48:19.388611Z als live. Die öffentliche Spielseite liefert die Darstellung 47.4, der Healthcheck bestätigt die Datenbank. [Finaler Testlauf](https://github.com/FreezieW/Legacy27/actions/runs/48109127454) und [Dokumentation mit Spielaufnahmen](docs/V47.4.md).

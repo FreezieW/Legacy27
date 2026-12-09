@@ -28,3 +28,22 @@ for(let i=0;i<1800;i++){
 }
 function report(a){a.sort((x,y)=>x-y);return {mean:a.reduce((x,y)=>x+y)/a.length,p95:a[Math.floor(a.length*.95)],max:a.at(-1)};}
 console.log(JSON.stringify({samples:sizes.length,bytes:report(sizes),serializeMs:report(costs),tickMs:report(ticks)}));
+
+if(process.argv.includes('--load')){
+ const make=compileOnlineEngine(source,'47.3');
+ for(const count of [1,2,3,4]){
+  const rooms=Array.from({length:count},()=>new AuthorityMatch(make,{home:roster,away:roster,formation:'4-3-3',minutes:2}));
+  const work=[],cpu=process.cpuUsage();
+  for(let i=0;i<1800;i++){
+   const start=performance.now();
+   for(const room of rooms){
+    if(i%90===0)room.input(0,{type:'action',action:'pass',power:.6});
+    room.tick(i*1000/60);
+    if(i%3===0)snapshotPayload({type:'snapshot',data:room.snapshot()},true);
+   }
+   work.push(performance.now()-start);
+  }
+  const elapsed=process.cpuUsage(cpu);
+  console.log(JSON.stringify({rooms:count,simulatedSeconds:30,cpuMs:(elapsed.system+elapsed.user)/1000,workMs:report(work),ticksOverBudget:work.filter(t=>t>1000/60).length}));
+ }
+}

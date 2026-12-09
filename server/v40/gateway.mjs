@@ -240,5 +240,5 @@ export class CompetitiveGateway{
    await this.pump();
   }finally{this.sweepBusy=false;}
  }
- close(){this.closed=true;for(const c of this.clients.values())c.socket.close(1001,'Server restart');this.clients.clear();}
+ close(){this.closed=true;this.spectators.dispose();for(const c of this.clients.values())c.socket.close(1001,'Server restart');this.clients.clear();}
 }

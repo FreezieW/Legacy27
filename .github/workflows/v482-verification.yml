@@ -18,4 +18,65 @@ jobs:
       - run: npm run build
       - run: node scripts/test-v482-keeper.mjs
       - run: node scripts/test-v48-attack-candidate.mjs
+      - run: node scripts/test-v473-matches.mjs --v482
+      - run: node scripts/test-v475-wire.mjs --v48 --load && node scripts/test-v475-wire.mjs --v482 --load
+      - run: node scripts/test-v473.mjs && node scripts/test-v474-network.mjs && node scripts/test-v475-interpolation.mjs && node scripts/test-v481-spectator.mjs
+      - run: node scripts/test-v472.mjs && node scripts/test-v47.mjs && node scripts/test-v4665.mjs && node scripts/test-v4662.mjs
       - run: npm test
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --omit=dev
+      - run: npm run build
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install chromium --with-deps
+      - run: node scripts/test-v482-visual.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v482-keeper-poses
+          path: v482-checks/
+          if-no-files-found: ignore
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: fixture
+          POSTGRES_DB: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://fixture:fixture@127.0.0.1:5432/fixture
+      V42_TEST_ISOLATED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --omit=dev
+      - run: npm run build
+      - run: node scripts/test-v4652-rewards.mjs --v4661
+      - run: node scripts/test-v42-app.mjs
+      - run: node scripts/preflight-v40.mjs
+        env:
+          V40_PREFLIGHT: '1'
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install chromium --with-deps
+      - run: node scripts/test-v42-app.mjs --spectator
+        env:
+          V475_FULL_MATCHES: '1'
+      - run: node scripts/test-v42-app.mjs --netcode-receipt

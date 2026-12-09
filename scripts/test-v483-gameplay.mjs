@@ -20,7 +20,9 @@ const current=gameplayV41Html(repairMatchStart(original),'48.1');const a=current
 const latest=gameplayV41Html(repairMatchStart(original),'48.2'),j=latest.indexOf('/* LEGACY 27 — self-contained WebGL');
 assert(latest.includes('name="legacy-release" content="48.2"')&&latest.includes('legacy-player-presentation" content="47.4"')&&latest.includes('v481Visible')&&latest.includes('saveFoot'));
 const next=[latest.slice(j,latest.indexOf('</script>',j)),onlineEngineSource(original,'48.2')];
-const candidate=next.map(patchV483Engine);
+const shipped=gameplayV41Html(repairMatchStart(original),'48.3'),vstart=shipped.indexOf('/* LEGACY 27 — self-contained WebGL');
+assert(shipped.includes('name="legacy-release" content="48.3"')&&shipped.includes('legacy-player-presentation" content="47.4"'));
+const candidate=[shipped.slice(vstart,shipped.indexOf('</script>',vstart)),onlineEngineSource(original,'48.3')];assert.equal(candidate[1],patchV483Engine(next[1]));
 const makers=base.map((s,i)=>[compile(modern[i]),compile(next[i]),compile(candidate[i])]);
 // Verify the production dispatch composes both candidates and retains presentation.
 const integrated=gameplayV41Html(repairMatchStart(original),'48.0');

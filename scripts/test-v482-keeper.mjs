@@ -79,7 +79,7 @@ for(const screen of [false,true])for(const ref of [60,95])matrix.push({name:'vis
 for(const distance of [5,8,12,16,20,25,30])for(const power of [.42,.92])for(const ref of [60,95])matrix.push({name:'variation',distance,power,ref,variant:'lowDriven',aim:.78,keeperZ:-.8,team:ref===60?0:1});
 const originalRandom=Math.random;Math.random=random;
 try{
- const environments=[];
+ const environments=[],identicalHome=[];
  for(const on of [0,1]){
   const rows=[];const began=performance.now();let ticks=0;
   for(let n=0;n<matrix.length;n++){
@@ -96,12 +96,28 @@ try{
   console.log('V48.2 keeper summary '+JSON.stringify(summary));
   console.log('V48.2 reference '+JSON.stringify(rows.slice(0,8)));
   environments.push(summary);
+  identicalHome.push(rows.filter(r=>!r.case.team));
   assert(summary.near[2].dives>summary.near[1].dives,'dive restoration');
   assert(summary.near[2].save>summary.near[1].save,'near saves must improve');
   assert(summary.near[2].unreactedGoals<summary.near[1].unreactedGoals,'silent goals');
   assert(summary.far[2].save>=summary.far[1].save*.98,'distance regression');
  }
- for(const key of ['all','near','far','distance','kinds'])assert.deepEqual(environments[0][key],environments[1][key],'online/offline parity '+key);
+ // Away human aim in online differs from offline AI aim by design (also in V47.5).
+ // Compare identical home input rows exactly, then compare both keeper sides
+ // on identical observed ball flights, independent of shooter/control mode.
+ assert.deepEqual(identicalHome[0],identicalHome[1],'identical home inputs offline/online');
+ for(const team of [0,1])for(const z of [-2.4,-.8,0,.8,2.4])for(const y of [.23,.7,1.35,2.25]){
+  const games=[0,1].map(on=>setup(on,2,123)),out=[];
+  for(const g of games){const k=g.players[team*11],s=team===0?1:-1,b=g.ball,from=(1-team)*11+9;
+   Object.assign(k,{x:s*(-57.7),z:0,face:Math.atan2(s,0),vx:0,vz:0});
+   Object.assign(b,{x:k.x+s*3.1,y,z:z*.4,vx:-s*22,vy:0,vz:z*.6/(3.1/22),spin:0,owner:null,from,shotPhysics:{variant:y<.5?'lowDriven':'normal'},v41Flight:null});
+   g.v439Shot={index:from,team:1-team,x:k.x+s*8,z:0};const records=[];
+   for(let j=0;j<7;j++){const dest=g.v48KeeperPlan(k,b,dt);records.push({dest,kind:k.v482Read?.kind,dive:k.diveTimer,direction:k.diveDirection,height:k.diveHeight});g.moveBall(dt);g.resolveKeepers(dt);if(b.owner!==null||!b.shotPhysics)break;}
+   out.push({records,score:g.saves,ball:[b.x,b.y,b.z,b.vx,b.vy,b.vz,b.owner]});
+  }
+  assert.deepEqual(out[0],out[1],'same observed flight both keeper sides '+JSON.stringify({team,z,y}));
+ }
+ console.log('V48.2 exact identical-input home matrix and 40 both-side observed-flight parity fixtures passed');
  for(const on of [0,1]){
   const a=setup(on,1,234),b=setup(on,2,234);
   for(const name of ['v41KeeperContact','kickPass','releaseShot','v41Loft','moveBall','v464FreeBall','v4651IntegratePlayer','updateUser','startSlide','keeperRelease','updateAI','v48AttackOptions','v4665PlanRuns','v48Save'])assert.equal(a[name].toString(),b[name].toString(),name+' changed');

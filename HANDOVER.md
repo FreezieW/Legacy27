@@ -1,6 +1,6 @@
-## V48 – DEVELOPMENT CHECKPOINT (NOT LIVE)
+## V48 – INTEGRATED RELEASE CANDIDATE (NOT LIVE)
 
-Separate branch `dev/v48-offensive-ai-keeper`. Production remains V47.5. Source diagnosis, isolated keeper and attack patches, focused tests and remaining release gates: [docs/V48.md](docs/V48.md). Both patches are deliberately inactive in the production version dispatcher. Initial keeper matrix and focused attack checks passed in CI 48294905329 / 48295053969; later keeper corridor revision a0f43cc passed focused CI 48295421241; full integration and 20–25m mixed-shot balancing remain open. No production changes, no release authorization based on partial tests, no paid resources. Resume from this branch and the documented test evidence, not from assumptions about a completed V48.
+Owner requested publication. Engine 48.0 enabled on `dev/v48-offensive-ai-keeper` for both online and offline; historical proof dispatch preserved. Code `ec68e974788f0815ff0ffc912760c8960775de45`, CI [48298576958](https://github.com/FreezieW/Legacy27/actions/runs/48298576958): gameplay, six complete scripted games, wire/load regression, npm test and 20-match settlement/recovery suite passed. HTTP/WebSocket/browser acceptance pending. See [docs/V48.md](docs/V48.md) for measurements and unresolved scope. V47.5 remains live until Render confirms V48. No production data changes or new paid resources.
 
 ## V47.5 – Online Performance & Netcode · LIVE
 

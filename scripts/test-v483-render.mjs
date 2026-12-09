@@ -75,7 +75,7 @@ try{
  const html=gameplayV41Html(source,'48.3'),mark=html.indexOf('window.LegacyV465UI={render,updateReady};');
  assert(mark>0);const script=html.lastIndexOf('<script>',mark)+8;
  const page=await browser.newPage();
- await page.setContent('<div id="overlay"></div>');await page.clock.install();
+ await page.setContent('<div id="overlay"></div>');const epoch=new Date('2026-01-01T00:00:00Z');await page.clock.install({time:epoch});await page.clock.pauseAt(new Date(epoch.getTime()+1000));
  await page.addScriptTag({content:html.slice(script,html.indexOf('</script>',mark))});
  const setup=async(mode,online=false)=>page.evaluate(({mode,online})=>{
   const overlay=document.querySelector('#overlay'),players=Array.from({length:22},(_,i)=>({team:i<11?0:1,index:i%11,info:{last:'Fixture '+i,ovr:75},homeX:-48+(i%11)*8,homeZ:(i%4-1.5)*15,x:0,z:0}));
@@ -86,9 +86,9 @@ try{
  },{mode,online});
  const remaining=()=>page.locator('[data-v465-ready]').innerText();
  await setup('SQUAD BATTLES');assert((await remaining()).includes('10 s'));
- await page.clock.runFor(4000);await page.locator('[data-v465-action="facts"]').click();await page.clock.runFor(3000);assert((await remaining()).includes('3 s'));
- await page.locator('[data-v465-action="overview"]').click();await page.clock.runFor(2999);assert.equal(await page.evaluate(()=>__half.count),0);await page.clock.runFor(1);assert.equal(await page.evaluate(()=>__half.count),1);await page.clock.runFor(2000);assert.equal(await page.evaluate(()=>__half.count),1);
- await setup('SQUAD BATTLES');await page.clock.runFor(2300);await page.locator('[data-v465-action="continue"]').click();assert.equal(await page.evaluate(()=>__half.count),1);await page.clock.runFor(12000);assert.equal(await page.evaluate(()=>__half.count),1);
+ await page.clock.runFor(4000);await page.evaluate(()=>document.querySelector('[data-v465-action="facts"]').click());await page.clock.runFor(3000);assert((await remaining()).includes('3 s'),await remaining());
+ await page.evaluate(()=>document.querySelector('[data-v465-action="overview"]').click());await page.clock.runFor(2999);assert.equal(await page.evaluate(()=>__half.count),0);await page.clock.runFor(1);assert.equal(await page.evaluate(()=>__half.count),1);await page.clock.runFor(2000);assert.equal(await page.evaluate(()=>__half.count),1);
+ await setup('SQUAD BATTLES');await page.clock.runFor(2300);await page.evaluate(()=>document.querySelector('[data-v465-action="continue"]').click());assert.equal(await page.evaluate(()=>__half.count),1);await page.clock.runFor(12000);assert.equal(await page.evaluate(()=>__half.count),1);
  await setup('TRAININGSARENA');assert(await page.locator('[data-v465-ready]').isHidden());await page.clock.runFor(12000);assert.equal(await page.evaluate(()=>__half.count),0);
  await setup('RIVALS',true);assert((await remaining()).includes('10 s'));await page.clock.runFor(12000);assert.equal(await page.evaluate(()=>__half.count),0,'client may not independently continue rivals');
  console.log('V48.3 real DOM clock: Squad Battles 10s, submenu keeps deadline, manual continues once, arena unchanged, Rivals client cannot auto-continue');

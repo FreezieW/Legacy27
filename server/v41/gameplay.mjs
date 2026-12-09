@@ -1,3 +1,5 @@
+import {patchV484Crowd} from '../v484/crowd.mjs';
+import {patchV484Stadium} from '../v484/stadium.mjs';
 import {patchV483Engine} from '../v483/gameplay.mjs';
 import {patchV483Html} from '../v483/presentation.mjs';
 import {patchV482Keeper,patchV482Presentation} from '../v482/keeper.mjs';
@@ -59,6 +61,7 @@ export function patchV41Engine(source,version='46.5.2'){
  return version==='47.0'?patchV47Engine(patchV4665Engine(patchV4662Engine(patchV4653Engine(patchV4652Engine(base))))):version==='46.6.5'?patchV4665Engine(patchV4662Engine(patchV4653Engine(patchV4652Engine(base)))):version==='46.6.2'?patchV4662Engine(patchV4653Engine(patchV4652Engine(base))):version==='46.5.3'?patchV4653Engine(patchV4652Engine(base)):version==='46.5.2'?patchV4652Engine(base):base;
 }
 export function gameplayV41Html(html,version='46.5.2'){
+ if(version==='48.4')return patchV484Stadium(patchV484Crowd(gameplayV41Html(html,'48.3'))).replace('name="legacy-release" content="48.3"','name="legacy-release" content="48.4"');
  if(version==='48.3'){const rendered=gameplayV41Html(html,'48.2'),start=rendered.indexOf('/* LEGACY 27 — self-contained WebGL'),end=rendered.indexOf('</script>',start);if(start<0||end<=start)throw Error('Missing V48.3 engine');return patchV483Html(rendered.slice(0,start)+patchV483Engine(rendered.slice(start,end))+rendered.slice(end)).replace('name="legacy-release" content="48.2"','name="legacy-release" content="48.3"');}
  // V48.2 keeps V48.1 stadium and applies the same versioned keeper patch as authority/proof.
  if(version==='48.2'){const rendered=gameplayV41Html(html,'48.1'),start=rendered.indexOf('/* LEGACY 27 — self-contained WebGL'),end=rendered.indexOf('</script>',start);if(start<0||end<=start)throw Error('Missing keeper renderer');return patchV482Presentation(rendered.slice(0,start)+patchV482Keeper(rendered.slice(start,end))+rendered.slice(end)).replace('name="legacy-release" content="48.1"','name="legacy-release" content="48.2"');}

@@ -14,7 +14,7 @@ export function patchV484Crowd(html){
  rep('try{flushCrowd(this,camera);}finally{this.v483Commands.length=0;this.v440Batch=null;}r.layer=4;',
      'try{flushCrowd(this,camera);v484.flush(this);}finally{this.v483Commands.length=0;this.v440Batch=null;}r.layer=4;');
  rep('}r.v440Instance=null;',
-     '}r.v440Instance=null;v484.dispose(r);this.v484Lod=null;this.v484SpriteState=null;');
+     '}r.v440Instance=null;r.v484Dispose?.();this.v484Lod=null;this.v484SpriteState=null;');
  return html.slice(0,start)+source+html.slice(end);
 }
 
@@ -85,7 +85,7 @@ function crowdRuntime(){
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,makeAtlas());
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-   return r.v484Sprite={ext,program,quad,buffer,texture,loc,pv:gl.getUniformLocation(program,'pv'),sampler:gl.getUniformLocation(program,'atlas'),values:new Float32Array(MAX*STRIDE),count:0};
+   r.v484Dispose=()=>dispose(r);return r.v484Sprite={ext,program,quad,buffer,texture,loc,pv:gl.getUniformLocation(program,'pv'),sampler:gl.getUniformLocation(program,'atlas'),values:new Float32Array(MAX*STRIDE),count:0};
   }catch(e){if(program)gl.deleteProgram(program);if(quad)gl.deleteBuffer(quad);if(buffer)gl.deleteBuffer(buffer);if(texture)gl.deleteTexture(texture);r.v484Failed=true;console.warn('V48.4 sprite fallback',e);return null;}
   finally{if(vs)gl.deleteShader(vs);if(fs)gl.deleteShader(fs);gl.bindTexture(gl.TEXTURE_2D,oldTexture);gl.activeTexture(oldActive);r.v4664BoundMesh=null;}
  }
@@ -129,6 +129,6 @@ function crowdRuntime(){
    if(cull)gl.enable(gl.CULL_FACE);gl.depthMask(oldDepth);gl.bindTexture(gl.TEXTURE_2D,oldTexture);gl.activeTexture(oldActive);gl.useProgram(oldProgram);r.v4664BoundMesh=null;
   }
  }
- function dispose(r){const s=r.v484Sprite;if(!s)return;const gl=r.gl;gl.deleteBuffer(s.quad);gl.deleteBuffer(s.buffer);gl.deleteTexture(s.texture);gl.deleteProgram(s.program);r.v484Sprite=null;}
+ function dispose(r){const s=r.v484Sprite;if(!s)return;const gl=r.gl;gl.deleteBuffer(s.quad);gl.deleteBuffer(s.buffer);gl.deleteTexture(s.texture);gl.deleteProgram(s.program);r.v484Sprite=null;r.v484Dispose=null;}
  return {begin,person,flush,dispose};
 }

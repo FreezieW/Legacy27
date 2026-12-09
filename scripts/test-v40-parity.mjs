@@ -96,8 +96,8 @@ try{
  view.skipGoalReplay();assert.equal(sent.at(-1).type,'skipReplay');
  replica.connection(false);assert(view.paused);replica.connection(true);replica.dispose();
  assert(!node('match-root').classes.has('match-menu-open'));
- const local=new win.LegacyMatch(canvas,opts,{}),rendered=[];
- local.render=()=>rendered.push({active:local.active,charge:local.shotCharging,skill:local.players[local.active].skill?.kind});
+ const hud=[],local=new win.LegacyMatch(canvas,opts,{onUpdate:d=>hud.push(d.possessing)}),rendered=[];
+ local.render=()=>rendered.push({active:local.active,charge:local.shotCharging,skill:local.players[local.active].skill?.kind,x:local.players[local.active].x,cameraX:local.cameraX,poseElapsed:local.players[local.active].v41Pose?.elapsed});
  const actions=[];
  const predicted=P.createReplica(local,{id:'pose-test',side:0,names:['Home','Away'],mode:'rivals'},message=>{actions.push(message);return true;},ui);
  const snapshot={...m.snapshot(),waiting:false,restart:null,stadium:null,onHalf:false,paused:false,goalFlow:null,offside:null};
@@ -115,6 +115,48 @@ try{
  predicted.apply({...snapshot,seq:snapshot.seq+1,inputAck:[ack,0]});
  local.render();assert(!rendered.at(-1).skill);
  assert.equal(actions.filter(m=>m.type==='action').length,3);
+ // One delayed acknowledgement: observe the original rendered selection and canonical ownership independently.
+ const activeBefore=local.active;
+ const offline=new win.LegacyMatch(canvas,opts,{});
+ offline.active=activeBefore;offline.paused=false;offline.restart=null;
+ offline.players[activeBefore].vx=0;offline.stick={x:1,z:0};
+ const offlineX=offline.players[activeBefore].x;
+ offline.updateUser(1/60);offline.movePlayers(1/60);
+ assert.notEqual(offline.players[activeBefore].x,offlineX);
+
+ local.players.forEach((p,i)=>{p.x=i*2-25;p.z=0;p.vx=0;p.vz=0;});
+ snapshot.players=local.players.map(p=>({...p}));
+ snapshot.ball={...snapshot.ball,owner:11,x:-10,z:0};
+ let time=10000;
+ Object.defineProperty(performance,'now',{configurable:true,value:()=>time});
+ try{
+  predicted.apply({...snapshot,seq:snapshot.seq+2});
+  assert.equal(hud.at(-1),false,'defensive HUD on the possession snapshot');
+  local.render();local.stick={x:1,z:0};
+  local.action('switch');const seq=actions.at(-1).inputSeq;
+  const samples=[];
+  for(const ms of [0,17,34,80,150,190]){
+   time=10000+ms;local.render();samples.push({ms,visual:rendered.at(-1).active,canonical:local.active,x:rendered.at(-1).x});
+  }
+  const next=samples[0].visual,indices=[...snapshot.active];indices[0]=next;
+  assert.notEqual(samples[1].x,samples[0].x,'rendered selected player must move on first frame');
+  assert.equal(local.players[next].x,samples[0].x,'canonical position unchanged');
+  time=10200;predicted.apply({...snapshot,active:indices,seq:snapshot.seq+3,inputAck:[seq,0]});local.render();
+  time=10250;
+  predicted.apply({...snapshot,active:indices,ball:{...snapshot.ball,owner:next},seq:snapshot.seq+4});
+  assert.equal(hud.at(-1),true,'offensive HUD on the possession snapshot');
+  const players=snapshot.players.map((p,i)=>i===next?{...p,x:p.x+5,v41Pose:{kind:'header',elapsed:.12,duration:.6}}:p);
+  const correction={...snapshot,active:indices,players,cameraX:10,cameraZ:0,seq:snapshot.seq+5};
+  time=10300;predicted.apply(correction);local.render();
+  const firstPose=rendered.at(-1).poseElapsed;
+  time=10350;predicted.apply({...correction,seq:correction.seq+1,players:players.map((p,i)=>i===next?{...p,v41Pose:{...p.v41Pose,elapsed:.17}}:p)});local.render();
+  const cameraBeforeStale=rendered.at(-1).cameraX;
+  predicted.apply(correction);local.render();
+  assert.equal(firstPose,.12);assert.equal(rendered.at(-1).poseElapsed,.17);
+  assert.equal(rendered.at(-1).cameraX,cameraBeforeStale);
+  console.log('corrected player and animation',JSON.stringify({correctionMetres:5,cameraX:cameraBeforeStale,poseElapsed:[firstPose,rendered.at(-1).poseElapsed]}));
+  console.log('switch trace',JSON.stringify({activeBefore,samples,confirmed:local.active}));
+ }finally{delete performance.now;}
  predicted.dispose();
 }finally{globalThis.document=priorDoc;}
 console.log('V40.1 original MatchGame replica UI lifecycle, event deduplication and network action forwarding passed (DOM fixtures)');

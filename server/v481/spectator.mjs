@@ -55,8 +55,9 @@ export class SpectatorHub{
  online(id){return this.g.rooms.get(this.g.registry.byAccount.get(id));}
  presence(id){const base=this.g.registry.status(id),room=this.online(id),client=this.g.clients.get(id);if(room&&room.started&&!room.finishing&&!room.kitSelection&&this.allowed(room.record.users))return {...base,watchable:true,names:room.names};if(modes.has(base.mode)&&client?.spectatorAllowed)return {...base,watchable:true};return base;}
  counts(stream){const count=stream.viewers.size;this.metrics.peakViewers=Math.max(this.metrics.peakViewers,this.watching.size);for(const id of stream.users)this.g.send(this.g.clients.get(id),{type:'spectator-count',count});for(const id of stream.viewers)this.g.send(this.g.clients.get(id),{type:'spectator-count',count});}
- leave(c,reason=null){const stream=this.watching.get(c.id);if(!stream)return;this.watching.delete(c.id);stream.viewers.delete(c.id);if(reason)this.g.send(c,{type:'spectator-closed',reason});this.counts(stream);if(!stream.viewers.size){this.streams.delete(stream.key);if(stream.offline)this.g.send(this.g.clients.get(stream.users[0]),{type:'spectator-demand',active:false});}}
- closeStream(stream,reason){for(const id of [...stream.viewers]){const c=this.g.clients.get(id);if(c)this.leave(c,reason);else{stream.viewers.delete(id);this.watching.delete(id);}}this.streams.delete(stream.key);}
+ leave(c,reason=null){const stream=this.watching.get(c.id);if(!stream)return;this.watching.delete(c.id);stream.viewers.delete(c.id);if(reason)this.g.send(c,{type:'spectator-closed',reason});this.counts(stream);if(!stream.viewers.size){stream.frames.length=0;this.streams.delete(stream.key);if(stream.offline)this.g.send(this.g.clients.get(stream.users[0]),{type:'spectator-demand',active:false});}}
+ closeStream(stream,reason){for(const id of [...stream.viewers]){const c=this.g.clients.get(id);if(c)this.leave(c,reason);else{stream.viewers.delete(id);this.watching.delete(id);}}stream.frames.length=0;this.streams.delete(stream.key);}
+ dispose(){for(const s of this.streams.values()){s.frames.length=0;s.viewers.clear();}this.streams.clear();this.watching.clear();}
  disconnect(c){this.leave(c);for(const stream of [...this.streams.values()])if(stream.users.includes(c.id))this.closeStream(stream,'Übertragung beendet.');}
  refresh(c){const stream=this.watching.get(c.id);if(stream&&!stream.users.some(id=>this.accepted(c,id)))this.leave(c,'Freundschaft nicht mehr verfügbar.');}
  preference(c,allowed){if(typeof allowed!=='boolean')throw Error('Ungültige Zuschauerberechtigung');c.spectatorAllowed=allowed;if(!allowed)for(const stream of [...this.streams.values()])if(stream.users.includes(c.id))this.closeStream(stream,'Zuschauen wurde deaktiviert.');this.g.send(c,{type:'spectator-preference',allowed});}
@@ -83,7 +84,7 @@ export class SpectatorHub{
   else g.send(g.clients.get(target),{type:'spectator-demand',active:true,id:stream.id,mode:stream.mode});
   this.counts(stream);
  }
- capture(room,s){const stream=this.streams.get(room.record.id),now=this.g.clock();if(!stream||stream.final||now<stream.next)return;stream.next=now+SAMPLE_MS;this.enqueue(stream,spectatorSnapshot(s),now);}
+ capture(room,s){const stream=this.streams.get(room.record.id);if(!stream||stream.final)return;const now=this.g.clock();if(now<stream.next)return;stream.next=now+SAMPLE_MS;this.enqueue(stream,spectatorSnapshot(s),now);}
  enqueue(stream,s,now){
   // One encoded packet shared across every viewer, capped to eight seconds +
   // two seconds of slack. No queue if nobody watches.
@@ -105,6 +106,7 @@ export class SpectatorHub{
  end(stream,score,shootout=null){if(stream&&!stream.final)stream.final={at:this.g.clock()+DELAY_MS,data:{score:[...score],shootout:score&&Array.isArray(shootout)?[...shootout]:null}};}
  finish(room){this.end(this.streams.get(room.record.id),room.pending.score,room.pending.options.shootout);}
  flush(){
+  if(!this.streams.size)return;
   const now=this.g.clock();
   for(const s of this.streams.values()){
    if(!this.allowed(s.users)){this.closeStream(s,'Zuschauen nicht mehr erlaubt.');continue;}

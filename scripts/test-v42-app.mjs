@@ -42,7 +42,7 @@ async function reg(name){
 }
 async function req(a,route,params=null,expected=200){
  const init={headers:{Cookie:a.cookie,Origin:base},signal:AbortSignal.timeout(90000)};
- if(params!==null){init.method='POST';init.headers['Content-Type']='application/json';init.body=JSON.stringify({...params,...(route==='match-start'?{engineVersion:'47.3'}:{}),op:params.op||randomUUID()});}
+ if(params!==null){init.method='POST';init.headers['Content-Type']='application/json';init.body=JSON.stringify({...params,...(route==='match-start'?{engineVersion:'48.0'}:{}),op:params.op||randomUUID()});}
  const res=await fetch(base+'/api/v42/'+route,init),data=await res.json();assert.equal(res.status,expected,route+': '+JSON.stringify(data).slice(0,200));return data;
 }
 async function save(a,view,state,expected){
@@ -134,7 +134,7 @@ try{
  const raceOp=randomUUID();const [raceWrite,raceResolution]=await Promise.all([req(b,'match-start',{op:raceOp,mode:'friendly'}).catch(()=>null),req(b,'reconcile',{op:raceOp})]);assert(['committed','cancelled'].includes(raceResolution.status));if(raceWrite)assert.equal(raceResolution.status,'committed');else assert.equal(raceResolution.status,'cancelled');
  console.log('V43.2 atomic committed/cancelled recovery, owner isolation, delayed request rejection, concurrent reconciliation, Squad Battles and post-sale match start passed');
  step('real match ticket and deterministic full match reward');
- const t=await req(b,'match-start',{mode:'friendly'}),make=compileReplayEngine(original,'47.3');
+ const t=await req(b,'match-start',{mode:'friendly'}),make=compileReplayEngine(original,t.engineVersion);
  let g,local;g=make(t.options,t.seed,{onFoul:()=>resetControls(g),onHalf:()=>resetControls(g),onEnd:r=>{resetControls(g);local=r;}});
  g.paused=false;const recorder=attachTraceRecorder(g),chunks=[];let checkpointOffset=0;
  for(let i=0;i<60000&&!g.ended;i++){if(g.onHalf){g.continueHalf();continue;}if(g.restart?.team===0)g.action(g.restart.type==='penalty'?'shoot':'pass',.6);else if(i%100===0)g.action('through',.6,'up');g.stick={x:i%120<60?.6:-.3,z:.15};g.tick(1/60);if(!g.ended&&i%900===899){const ch=recorder.checkpoint(checkpointOffset);if(ch?.events.length){chunks.push(ch);checkpointOffset+=ch.events.length;}}}

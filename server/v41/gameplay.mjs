@@ -1,3 +1,5 @@
+import {patchV483Engine} from '../v483/gameplay.mjs';
+import {patchV483Html} from '../v483/presentation.mjs';
 import {patchV482Keeper,patchV482Presentation} from '../v482/keeper.mjs';
 import {patchV481Stadium} from '../v481/stadium.mjs';
 import {patchV48Attack} from '../v48/attack-candidate.mjs';
@@ -23,6 +25,7 @@ import {patchV4662Engine} from '../v4662/gameplay.mjs';
 import {patchV465Stats} from '../v465/stats.mjs';
 import {patchV465UI} from '../v465/presentation.mjs';
 export function patchV41Engine(source,version='46.5.2'){
+ if(version==='48.3')return patchV483Engine(patchV41Engine(source,'48.2'));
  if(version==='48.2')return patchV482Keeper(patchV41Engine(source,'48.0'));
  if(version==='48.0')return patchV48Attack(patchV48Engine(patchV41Engine(source,'47.3')));
  if(version==='47.3')return patchV473Engine(patchV41Engine(source,'47.2'));
@@ -56,6 +59,7 @@ export function patchV41Engine(source,version='46.5.2'){
  return version==='47.0'?patchV47Engine(patchV4665Engine(patchV4662Engine(patchV4653Engine(patchV4652Engine(base))))):version==='46.6.5'?patchV4665Engine(patchV4662Engine(patchV4653Engine(patchV4652Engine(base)))):version==='46.6.2'?patchV4662Engine(patchV4653Engine(patchV4652Engine(base))):version==='46.5.3'?patchV4653Engine(patchV4652Engine(base)):version==='46.5.2'?patchV4652Engine(base):base;
 }
 export function gameplayV41Html(html,version='46.5.2'){
+ if(version==='48.3'){const rendered=gameplayV41Html(html,'48.2'),start=rendered.indexOf('/* LEGACY 27 — self-contained WebGL'),end=rendered.indexOf('</script>',start);if(start<0||end<=start)throw Error('Missing V48.3 engine');return patchV483Html(rendered.slice(0,start)+patchV483Engine(rendered.slice(start,end))+rendered.slice(end)).replace('name="legacy-release" content="48.2"','name="legacy-release" content="48.3"');}
  // V48.2 keeps V48.1 stadium and applies the same versioned keeper patch as authority/proof.
  if(version==='48.2'){const rendered=gameplayV41Html(html,'48.1'),start=rendered.indexOf('/* LEGACY 27 — self-contained WebGL'),end=rendered.indexOf('</script>',start);if(start<0||end<=start)throw Error('Missing keeper renderer');return patchV482Presentation(rendered.slice(0,start)+patchV482Keeper(rendered.slice(start,end))+rendered.slice(end)).replace('name="legacy-release" content="48.1"','name="legacy-release" content="48.2"');}
  // V48.1 only changes presentation; proof engine remains 48.0.

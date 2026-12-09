@@ -6,7 +6,7 @@ import {seededRandom} from '../server/v42/trace.mjs';
 import '../server/v40/parity.js';
 
 const source=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
-const version=process.argv.includes('--v482')?'48.2':process.argv.includes('--v48')?'48.0':'47.3';
+const version=process.argv.includes('--v483')?'48.3':process.argv.includes('--v482')?'48.2':process.argv.includes('--v48')?'48.0':'47.3';
 const roster=Array.from({length:11},(_,i)=>({id:'wire'+i,first:'Test',last:'Player',pos:i?'ZM':'TW',stats:{PAC:75,SHO:75,PAS:75,DRI:75,DEF:75,PHY:75},ovr:75}));
 Math.random=seededRandom(475);
 const match=new AuthorityMatch(compileOnlineEngine(source,version),{home:roster,away:roster,formation:'4-3-3',minutes:2});

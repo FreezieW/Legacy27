@@ -155,6 +155,11 @@ try{
   assert.equal(firstPose,.12);assert.equal(rendered.at(-1).poseElapsed,.17);
   assert.equal(rendered.at(-1).cameraX,cameraBeforeStale);
   console.log('corrected player and animation',JSON.stringify({correctionMetres:5,cameraX:cameraBeforeStale,poseElapsed:[firstPose,rendered.at(-1).poseElapsed]}));
+  time=10400;
+  local.action('switch');const rejectedSequence=actions.at(-1).inputSeq;
+  time=10460;
+  predicted.apply({...correction,seq:correction.seq+2,inputAck:[rejectedSequence,0]});
+  local.render();assert.equal(rendered.at(-1).active,next,'authoritative selection wins if prediction disagrees');
   console.log('switch trace',JSON.stringify({activeBefore,samples,confirmed:local.active}));
  }finally{delete performance.now;}
  predicted.dispose();

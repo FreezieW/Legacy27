@@ -39,10 +39,11 @@ function attempt(on,version,c,s){
  const action=()=>g.releaseShot(pi,c.power??.66,c.variant??'normal');
  if(on)g.withTeam(team,action);else action();
  const launch=[b.vx,b.vy,b.vz,b.spin,b.shotPhysics.targetZ,b.shotPhysics.desiredY];
- let peak=0,result='other',ticks=0,flight=0;
+ let peak=0,result='other',ticks=0,flight=0,physical=false;
+ const contact=g.v41KeeperContact;g.v41KeeperContact=function(q,ball,step){const hit=contact.call(this,q,ball,step);if(q===k&&hit)physical=true;return hit;};
  for(let j=0;j<240;j++){
   g.seconds+=dt;g.updateAI(dt);g.v4651IntegratePlayer(k,dt);g.moveBall(dt);
-  const old=g.saves[k.team],physical=g.v41KeeperContact(k,b,dt);
+  const old=g.saves[k.team];physical=false;
   g.resolveKeepers(dt);ticks++;
   assert(Number.isFinite(k.x+k.z+k.vx+k.vz+b.x+b.y+b.z),'non-finite simulation state');
   peak=Math.max(peak,Math.hypot(k.vx,k.vz));

@@ -1,6 +1,6 @@
-## V48.1 – Spectator Mode & Stadium Performance (release candidate)
+## V48.1 — LIVE
 
-LEGACY CONNECT: opt-in, read-only delayed spectator transport for active matches; demand-driven offline relay, separate viewer HUD and capped queues. Renderer-only frustum culling and instance batching preserve V48.0 match/proof logic, V47.5 active-player transport and V47.4 models. Initial isolated browser, PostgreSQL, security and stadium CI fully green (48304731255); final integration run 48305971683. Measured results, limitations and reproduction in [docs/V48.1.md](docs/V48.1.md). Draft remains locked in existing game; no paid infrastructure or production data migration. V48.0 remains confirmed live until the new Render deployment succeeds.
+V48.1 LIVE — 09.12.2026, 14:02:20 MEZ (Render dep-dcckvunb9u1s73edsmc0). Runtime commit 7c91a551fde0492f45928e32617d6d3b2636988f; final CI [48305971683](https://github.com/FreezieW/Legacy27/actions/runs/48305971683) fully green, Render build and both startup preflights passed. Existing production data retained; isolated test schemas removed. News released. See [docs/V48.1.md](docs/V48.1.md) for measurements and limitations: Draft locked, Champions/friendly shared transport but not individually spectator-tested, actual device FPS and controlled free Render observer capacity not established.
 
 ## V48 — LIVE
 

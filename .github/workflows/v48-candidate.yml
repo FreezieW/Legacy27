@@ -21,3 +21,5 @@ jobs:
       - run: npm run build
       - run: node --check server/v48/keeper-candidate.mjs
       - run: node scripts/test-v48-keeper-candidate.mjs
+      - run: node --check server/v48/attack-candidate.mjs
+      - run: node scripts/test-v48-attack-candidate.mjs

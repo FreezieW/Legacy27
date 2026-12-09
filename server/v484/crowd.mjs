@@ -12,7 +12,8 @@ export function patchV484Crowd(html){
  rep('this.v440Batch=budget.instanced?v483Commands:null;',
      'this.v440Batch=budget.instanced?v483Commands:null;v484.begin(this,camera);');
  rep('try{flushCrowd(this,camera);}finally{this.v483Commands.length=0;this.v440Batch=null;}r.layer=4;',
-     'try{flushCrowd(this,camera);v484.flush(this);}finally{this.v483Commands.length=0;this.v440Batch=null;}r.layer=4;');
+     'try{flushCrowd(this,camera);}finally{this.v483Commands.length=0;this.v440Batch=null;}r.layer=4;');
+ rep('for(const a of transparent)a[9]=','v484.flush(game);for(const a of transparent)a[9]=');
  rep('}r.v440Instance=null;',
      '}r.v440Instance=null;r.v484Dispose?.();this.v484Lod=null;this.v484SpriteState=null;');
  return html.slice(0,start)+source+html.slice(end);
@@ -85,7 +86,7 @@ function crowdRuntime(){
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,makeAtlas());
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-   r.v484Dispose=()=>dispose(r);return r.v484Sprite={ext,program,quad,buffer,texture,loc,pv:gl.getUniformLocation(program,'pv'),sampler:gl.getUniformLocation(program,'atlas'),values:new Float32Array(MAX*STRIDE),count:0};
+   r.v484Dispose=()=>dispose(r);return r.v484Sprite={cull:gl.isEnabled(gl.CULL_FACE),ext,program,quad,buffer,texture,loc,pv:gl.getUniformLocation(program,'pv'),sampler:gl.getUniformLocation(program,'atlas'),values:new Float32Array(MAX*STRIDE),count:0};
   }catch(e){if(program)gl.deleteProgram(program);if(quad)gl.deleteBuffer(quad);if(buffer)gl.deleteBuffer(buffer);if(texture)gl.deleteTexture(texture);r.v484Failed=true;console.warn('V48.4 sprite fallback',e);return null;}
   finally{if(vs)gl.deleteShader(vs);if(fs)gl.deleteShader(fs);gl.bindTexture(gl.TEXTURE_2D,oldTexture);gl.activeTexture(oldActive);r.v4664BoundMesh=null;}
  }
@@ -115,18 +116,19 @@ function crowdRuntime(){
  }
  function flush(g){
   const s=g.v484SpriteState;if(!s||!s.count)return;const r=g.r,gl=r.gl,{ext,loc}=s;
-  const oldActive=gl.getParameter(gl.ACTIVE_TEXTURE);gl.activeTexture(gl.TEXTURE0);
-  const oldTexture=gl.getParameter(gl.TEXTURE_BINDING_2D),oldProgram=gl.getParameter(gl.CURRENT_PROGRAM),oldDepth=gl.getParameter(gl.DEPTH_WRITEMASK),cull=gl.isEnabled(gl.CULL_FACE);
+  // The existing opaque crowd pass has just restored r.prog and depth writes.
+  // Use a dedicated texture unit, not synchronous getParameter calls per frame.
+  gl.activeTexture(gl.TEXTURE1);const cull=s.cull;
   try{
-   gl.useProgram(s.program);gl.uniformMatrix4fv(s.pv,false,r.pv);gl.uniform1i(s.sampler,0);gl.bindTexture(gl.TEXTURE_2D,s.texture);gl.depthMask(true);gl.disable(gl.CULL_FACE);
+   gl.useProgram(s.program);gl.uniformMatrix4fv(s.pv,false,r.pv);gl.uniform1i(s.sampler,1);gl.bindTexture(gl.TEXTURE_2D,s.texture);gl.depthMask(true);gl.disable(gl.CULL_FACE);
    function attr(name,size,stride,offset,div){const a=loc[name];gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,size,gl.FLOAT,false,stride,offset);ext.vertexAttribDivisorANGLE(a,div);}
    gl.bindBuffer(gl.ARRAY_BUFFER,s.quad);attr('corner',2,0,0,0);
    gl.bindBuffer(gl.ARRAY_BUFFER,s.buffer);gl.bufferData(gl.ARRAY_BUFFER,s.values.subarray(0,s.count*STRIDE),gl.DYNAMIC_DRAW);
    attr('origin',4,48,0,1);attr('axisCell',4,48,16,1);attr('tint',4,48,32,1);
-   ext.drawArraysInstancedANGLE(gl.TRIANGLES,0,6,s.count);g.v440Stats.drawCalls++;g.v440Stats.batches++;
+   ext.drawArraysInstancedANGLE(gl.TRIANGLES,0,6,s.count);g.v440Stats.batches++;
   }finally{
    for(const a of Object.values(loc)){ext.vertexAttribDivisorANGLE(a,0);gl.disableVertexAttribArray(a);}
-   if(cull)gl.enable(gl.CULL_FACE);gl.depthMask(oldDepth);gl.bindTexture(gl.TEXTURE_2D,oldTexture);gl.activeTexture(oldActive);gl.useProgram(oldProgram);r.v4664BoundMesh=null;
+   if(cull)gl.enable(gl.CULL_FACE);gl.depthMask(true);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);gl.useProgram(r.prog);r.v4664BoundMesh=null;
   }
  }
  function dispose(r){const s=r.v484Sprite;if(!s)return;const gl=r.gl;gl.deleteBuffer(s.quad);gl.deleteBuffer(s.buffer);gl.deleteTexture(s.texture);gl.deleteProgram(s.program);r.v484Sprite=null;r.v484Dispose=null;}

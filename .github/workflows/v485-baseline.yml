@@ -1,0 +1,32 @@
+name: V48.5 isolated Rivals measurements
+on:
+  push:
+    branches: [dev/v485-jitter]
+permissions:
+  contents: read
+jobs:
+  rivals:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: fixture
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:fixture@127.0.0.1:5432/postgres
+      V40_PREFLIGHT: '1'
+      V475_BROWSERS: '1'
+      V475_FULL_MATCHES: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --omit=dev
+      - run: npm run build
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install chromium --with-deps
+      - run: node scripts/preflight-v40.mjs

@@ -73,7 +73,7 @@ export class CompetitiveGateway{
   if(m.type==='parity'){c.parity=true;c.netVersion=m.netVersion===1?1:0;return;}
   if(m.type==='spectator-preference'){try{this.spectators.preference(c,m.allowed);}catch(e){this.fail(c,e);}return;}
   if(m.type==='spectator-leave'){this.spectators.leave(c);return;}
-  if(m.type==='spectator-meta'||m.type==='spectator-state'||m.type==='spectator-end'){try{if(m.type==='spectator-meta')this.spectators.offlineMeta(c,m);else if(m.type==='spectator-state')this.spectators.offlineState(c,m);else this.spectators.offlineEnd(c,m);}catch(e){this.fail(c,e);}return;}
+  if(m.type==='spectator-meta'||m.type==='spectator-state'||m.type==='spectator-end'){try{if(m.type==='spectator-meta')await this.spectators.offlineMeta(c,m);else if(m.type==='spectator-state')this.spectators.offlineState(c,m);else this.spectators.offlineEnd(c,m);}catch(e){this.fail(c,e);}return;}
   if(this.spectators.watching.has(c.id)&&!['spectator-join','social','dashboard'].includes(m.type))return;
   if(m.type==='kit'){const r=this.rooms.get(this.registry.byAccount.get(c.id));if(r?.kitSelection&&!r.finishing&&r.record.id===m.matchId&&choose(r.kitSelection,r.record.users.indexOf(c.id),m.id,now))this.broadcast(r,{type:'kit-update',matchId:r.record.id,kit:selectionPacket(r.kitSelection,now)});return;}
   if(m.type==='ready'){const r=this.rooms.get(this.registry.byAccount.get(c.id));if(r&&!r.finishing)r.ready.add(c.id);return;}

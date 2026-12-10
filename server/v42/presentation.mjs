@@ -86,7 +86,9 @@ export function decorateV42(html){
  replace("window.LegacyV42Host={card:",installV45Odds.toString()+"\ninstallV45Odds();window.LegacyV42Host={card:");
  replace('number(matchCoinsAward)} MÜNZEN · + ${matchXPAward} XP','number(matchCoinsAward)} MÜNZEN · + ${matchXPAward} XP${window.__v45Reward?\' · Grund: \'+number(window.__v45Reward.base)+\' · Tore: \'+number(window.__v45Reward.goalBonus)+(window.__v45Reward.cleanSheetBonus===undefined?\'\':\' · Zu null: \'+number(window.__v45Reward.cleanSheetBonus))+(window.__v45Reward.reason?\' · \'+escapeHtml(window.__v45Reward.reason):\'\'):\'\'}');
  replace("<div class=\"pack-reveal\">${cardHTML(pById(c.playerId),{size:'small'})}</div>","<div class=\"pack-reveal\">${cardHTML(pById(c.playerId),{size:'small',variant:c.type})}<small>${c.type==='rare'?'SELTEN · ':''}Schnellverkauf ◉ ${number(window.LegacyV42?.quicksell(pById(c.playerId),c)??0)}</small></div>");
- return decoratePicks(decorateSeason(decorateTotwNews(decorateV436(decorateCards(html,{totw:true})))));
+ html=decoratePicks(decorateSeason(decorateTotwNews(decorateV436(decorateCards(html,{totw:true})))));
+ replace('<div class="shop38-tabs">','<section id="v486-shop" aria-label="Community Cosmetics"></section><div class="shop38-tabs">');
+ return html;
 }
 
 

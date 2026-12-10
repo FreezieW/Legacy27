@@ -103,5 +103,39 @@ try{
   if(scenario==='rear'||scenario==='distant')assert.equal(won,0,'unfair tackle succeeded');
  }
  console.log('V48.8 tackle matrix '+JSON.stringify(tackles));
+ // Controlled real free-ball movement and possession transitions: compare
+ // ordinary/fast passes, off-lane balls, and aerial balls. No forced grants.
+ const passRows=[],plans=[];
+ for(const on of [0,1])for(const v of [0,1]){
+  for(const [label,speed,offset,height,facing] of [['short',12,.25,.23,-Math.PI/2],['long',24,.35,.23,-Math.PI/2],['through',32,.38,.23,-Math.PI/2],['far',24,2.4,.23,-Math.PI/2],['aerial',24,.35,3.8,-Math.PI/2]]){
+   const g=setup(on,v,488),p=g.players[2],b=g.ball;
+   Object.assign(p,{x:0,z:offset,face:facing,vx:0,vz:0});
+   Object.assign(b,{x:-2,z:0,y:height,vx:speed,vy:0,vz:0,spin:0,owner:null,from:20,lock:0,shotPhysics:null,passTravel:null,passTarget:null,passFromTeam:1,passAssist:0,v41Flight:null,v41Loose:null,v41Rotation:0,saveBlockedBy:-1});
+   let contact=false;
+   for(let i=0;i<36;i++){g.moveBall(dt);g.checkPossession(dt);if(b.owner===2){contact=true;break;}if(b.owner!==null||b.x>3)break;}
+   assert(Number.isFinite(b.x+b.y+b.z));
+   if(label==='far'||label==='aerial')assert(!contact,'impossible interception '+label);
+   passRows.push({on,v,label,contact,owner:b.owner});
+  }
+  for(const wide of [false,true])for(const turnover of [false,true]){
+   const g=setup(on,v,488),b=g.ball;
+   if(on){g.controllers[0].active=10;g.controllers[1].active=21;}else g.active=10;
+   for(const p of g.players){p.x=p.homeX;p.z=p.homeZ;p.vx=0;p.vz=0;}
+   Object.assign(g.players[20],{x:-25,z:wide?18:0,vx:-3,face:-Math.PI/2});
+   Object.assign(b,{x:-25.6,z:wide?18:0,y:.23,owner:turnover?null:20,from:20,vx:-3,vz:0,passFromTeam:turnover?1:null,shotPhysics:null});
+   const p=g.v4662Plan(0,b,turnover?-1:1);
+   const summary=p.slice(1).map(x=>({assignment:x.assignment,chase:!!x.chase,x:+x.x.toFixed(5),z:+x.z.toFixed(5)}));
+   assert(summary.every(x=>Number.isFinite(x.x+x.z)));
+   assert(summary.filter(x=>x.chase).length<=1,'uncontrolled defensive swarm');
+   plans.push({on,v,wide,turnover,summary});
+  }
+ }
+ for(const v of [0,1]){
+  assert.deepEqual(passRows.filter(x=>x.on===0&&x.v===v).map(({on,...r})=>r),passRows.filter(x=>x.on===1&&x.v===v).map(({on,...r})=>r));
+  assert.deepEqual(plans.filter(x=>x.on===0&&x.v===v).map(({on,...r})=>r),plans.filter(x=>x.on===1&&x.v===v).map(({on,...r})=>r));
+ }
+ console.log('V48.8 real pass-sweep matrix '+JSON.stringify(passRows));
+ console.log('V48.8 central, wing and turnover defensive-plan parity passed');
+
  mkdirSync('v488-checks',{recursive:true});writeFileSync('v488-checks/keeper-matrix.json',JSON.stringify(rows,null,2));
 }finally{Math.random=previousRandom;}

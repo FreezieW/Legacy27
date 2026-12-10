@@ -53,7 +53,7 @@ function installFootballers() {
     for(const [y,w,d] of rows)for(const a of angles){
       const x=Math.cos(a),z=Math.sin(a);
       // The exact ten-sided jersey ring is offset slightly along its normal.
-      vertices.push([.5*w*x+.010*x,y-.5,.5*d*z+.010*z,(1-x/Math.cos(36*Math.PI/180))*.5,1-y]);
+      vertices.push([.5*w*x+.010*x,y-.5,.5*d*z+.010*z,(1+x/Math.cos(36*Math.PI/180))*.5,1-y]);
     }
     for(let j=0;j<rows.length-1;j++)for(let k=0;k<3;k++){
       const n=j*4+k;triangles.push([n,n+4,n+1],[n+1,n+4,n+5]);
@@ -118,13 +118,13 @@ function installFootballers() {
 
   // One reusable print mesh per visible shirt, including the lettering on a curved back.
   const prints=new WeakMap();
-  function shirtPrint(r,label,number){
+  function shirtPrint(r,label,number,ink='white'){
     let cache=prints.get(r);
     if(!cache){cache=new Map();prints.set(r,cache);}
-    const key=label+'|'+number;
+    const key=label+'|'+number+(ink==='white'?'':'|'+ink);
     if(cache.has(key))return cache.get(key);
     const canvas=document.createElement('canvas');canvas.width=80;canvas.height=48;
-    const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.textAlign='center';
+    const ctx=canvas.getContext('2d');ctx.fillStyle=ink;ctx.textAlign='center';
     ctx.font='bold 10px sans-serif';ctx.fillText(label.slice(0,20),40,10,75);
     ctx.font='bold 33px sans-serif';ctx.fillText(String(number),40,42,55);
     const pixels=ctx.getImageData(0,0,80,48).data,p=[],n=[],idx=[];
@@ -358,7 +358,7 @@ st.kind=this.v474Technique||b.shotPhysics?.v47Technique||b.shotPhysics?.variant|
       }
       const back=point(0,1.235,-.139),cam=r.camera;
       if(cam&&(cam.x-p.x)*sn+(cam.z-p.z)*cs<0){
-        const print=shirtPrint(r,String(info.last||info.name||'').toUpperCase(),info.shirtNumber||info.number||p.index+1);
+        const print=shirtPrint(r,String(info.last||info.name||'').toUpperCase(),info.shirtNumber||info.number||p.index+1,!r.gl&&kit?.cosmetic==='community-neon'?'#172130':'white');
         if(r.gl)draw(print.mesh,...back,.265*h,.208*h,.22*h,pigment(shirt[0]+shirt[1]+shirt[2]>2?'#172130':'#ffffff'),yaw);
         else {
           const screen=r.project(r.pv,...back),top=r.project(r.pv,back[0],back[1]+.208*h,back[2]);

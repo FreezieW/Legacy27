@@ -18,13 +18,13 @@ for(const on of [false,true])for(const version of versions)for(const label of la
   for(let i=0;i<100;i++)stepKeeperScene(s);
   const a=summarizeKeeperScene(s);
   results.push({on,version,...a,claim:s.k.v4881LastClaim||null});
+  console.log('V48.8.1 actual scene '+JSON.stringify({...results.at(-1),frames:undefined}));
   if(version==='48.8.1'&&['shielded','outside','backpass'].includes(label))assert(!s.k.v4881LastClaim,'invalid new hand claim '+label);
   if(version==='48.8.1'&&['front','side','stationary','loose','overrun'].includes(label))assert(s.k.v4881LastClaim,'new physical claim missing '+label);
   if(version==='48.8.1'&&s.k.v4881LastLaunch)assert(!s.k.v4881Flight,'flight failed to recover '+label);
  }finally{Math.random=random;}
 }
 mkdirSync('v4881-checks',{recursive:true});writeFileSync('v4881-checks/scenes.json',JSON.stringify(results,null,2));
-for(const r of results)console.log('V48.8.1 actual scene '+JSON.stringify({...r,frames:undefined}));
 const a=results.filter(r=>!r.on&&r.version==='48.8.1'),b=results.filter(r=>r.on&&r.version==='48.8.1');
 for(let i=0;i<a.length;i++){assert.equal(a[i].launched,b[i].launched,a[i].label+' launch parity');assert.equal(!!a[i].claim,!!b[i].claim,a[i].label+' claim parity');}
 assert(a.some(x=>x.launched&&x.travel>1&&x.maxSpeed>6),'explosive root motion missing');

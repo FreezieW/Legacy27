@@ -14,12 +14,12 @@ const start=source.indexOf('/* LEGACY27 REAL PLAYER CATALOG'),end=source.indexOf
 const {DATA,chemistry}=originalCatalog(source),economy=compileLegacyEconomy(source,{clock:()=>Date.parse('2026-12-07T08:34:59Z')}),engine=economy.packEngine;
 const browser=originalCatalog(decorateCards(source)).DATA;
 assert.equal(expansion.length,41);assert.equal(DATA.players.length,old.players.length+41+11+15+5);assert.equal(DATA.byId.size,old.byId.size+41+11+15+5);assert.equal(new Set(expansion.map(p=>p.id)).size,41);
-assert.deepEqual(DATA.players.slice(0,old.players.length),old.players);
+assert.deepEqual(DATA.players.slice(0,old.players.length).map(({altPositions,altPositionEvidence,...p})=>p),old.players);
 const norm=p=>(p.first+' '+p.last).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z]/g,'');
 const conflicts=[];const config=JSON.parse(readFileSync(new URL('../server/v42/config.json',import.meta.url),'utf8'));
 const {cardHTML,fallbackPortraitURL}=createRenderer(),portraits=new Set();
 for(const e of expansion){
- const p=DATA.byId.get(e.id);assert(!old.byId.has(e.id));assert.deepEqual(p,browser.byId.get(e.id));for(const key of ['ovr','pos','nation','league','stats','height','weight','foot','skills','weakFoot','specialAttributes'])assert.deepEqual(p[key],e[key],e.id+' '+key);
+ const p=DATA.byId.get(e.id);assert(!old.byId.has(e.id));{const {altPositions,altPositionEvidence,...a}=p,{altPositions:bp,altPositionEvidence:be,...b}=browser.byId.get(e.id);assert.deepEqual(a,b);assert.deepEqual(altPositions,bp);assert.equal(altPositionEvidence,be);}for(const key of ['ovr','pos','nation','league','stats','height','weight','foot','skills','weakFoot','specialAttributes'])assert.deepEqual(p[key],e[key],e.id+' '+key);
  assert.equal(Object.keys(p.stats).length,6);assert(availability(p).tradeable);assert.equal(cardKind(p),e.rarity);assert(p.price>0);const range=limits(p,config);assert(range.min<range.max);
  assert.equal(quicksellValue(p,config,{tradeable:false}),0);assert(p.rarity==='icon'?quicksellValue(p,config,{tradeable:true})===5000:quicksellValue(p,config,{tradeable:true})>0);
  assert(matches(p,{},{name:p.last,type:p.rarity,nation:p.nation,league:p.league,minRating:p.ovr,maxRating:p.ovr}));

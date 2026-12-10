@@ -40,7 +40,7 @@ export async function testCosmeticsApp({base,a,b,pool,req,stop,start,getBase}){
   await page.waitForFunction(()=>!!document.querySelector('[data-v486-equip="community-midnight"]'));
   assert.equal((await req(a,'club')).state.coins,32500);
   const duplicate=await Promise.all([buy(a,'community-midnight'),buy(a,'community-midnight')]);assert(duplicate.every(x=>x.charged===0));
-  for(const id of ['community-neon','community-street','griddy','take-the-l','waka-waka']){const op=randomUUID(),first=await buy(a,id,op);assert.equal(first.charged,OFFERS[id].price);assert.deepEqual(await buy(a,id,op),first);}
+  for(const id of ['community-neon','community-street','griddy','take-the-l','waka-waka']){const op=randomUUID(),first=await buy(a,id,op);assert.equal(first.charged,OFFERS[id].price);const retry=await buy(a,id,op);const {serverNow:time1,...receipt}=first,{serverNow:time2,...replayed}=retry;assert.deepEqual(replayed,receipt);assert(Number.isFinite(time1)&&Number.isFinite(time2));}
   assert.equal((await req(a,'club')).state.coins,0);assert.equal((await req(b,'club')).state.coins,4999);assert.equal((await read(a)).owned.length,6);assert.deepEqual((await read(b)).owned,[]);
   const saved=await put(a,cfg,(await read(a)).revision);assert.deepEqual(saved.config,cfg);
   await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>window.LegacyV42&&window.LegacyCustomization&&window.LegacyCosmeticImages);

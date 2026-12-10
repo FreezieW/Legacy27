@@ -79,16 +79,22 @@ try{
   }
   await (await import('./test-v475-browsers.mjs')).runBrowsers(base,accounts,mode);
   const receipts=(await pool.query("SELECT p.user_id AS home_id,m.economy_receipt FROM legacy_v40_matches m JOIN legacy_v40_participants p ON p.match_id=m.id AND p.side=0 WHERE m.status='finished'")).rows;
-  assert.equal(receipts.length,1);
-  const receipt=receipts[0].economy_receipt;
+  const full=process.env.V475_FULL_MATCHES==='1';
+  assert.equal(receipts.length,full?2:1);
   for(let i=0;i<2;i++){
-   const side=receipts[0].home_id===accounts[i].id?0:1;
-   assert(receipt.rewards[side].total>0);
-   if(mode!=='friendly')assert.equal(receipt.progress[side].mode,mode);
+   let total=0;
+   for(const row of receipts){
+    const receipt=row.economy_receipt,side=row.home_id===accounts[i].id?0:1;
+    assert(receipt.rewards[side].total>0);
+    if(mode!=='friendly')assert.equal(receipt.progress[side].mode,mode);
+    assert(receipt.season[side]&&Number.isFinite(receipt.season[side].xp));
+    if(mode==='rivals'&&full)assert.equal(receipt.season[side].matchXp,50,'regular match XP without cap');
+    total+=receipt.rewards[side].total;
+   }
    const after=await req(accounts[i],'club');
-   assert.equal(after.state.coins-before[i].state.coins,receipt.rewards[side].total);
-   assert(receipt.season[side]&&Number.isFinite(receipt.season[side].xp));
+   assert.equal(after.state.coins-before[i].state.coins,total,'both completed matches credited exactly once');
   }
+  if(full)console.log('V48.8 two regular-duration browser Rivals results and aggregate PostgreSQL rewards verified');
   console.log('V47.5 browser result, both coin deltas and mode-specific receipt verified:',mode);
  }else if(!deploy&&process.argv.includes('--menu-only')){await req(b,'club');const {testMenuPolishBrowser}=await import('./test-v4663-browser.mjs');await testMenuPolishBrowser({base,buyer:b});console.log('V4663 focused isolated browser suite passed');}else{
  const old=economy.prepare(null),star=economy.catalog.players.find(p=>p.ovr>=90&&p.rarity!=='pro');assert(star);

@@ -3,7 +3,7 @@ import {freshSeason,recordMatch,claim,viewSeason} from '../server/v46/progress.m
 import {grindGroup} from '../server/v488/grind.mjs';
 const release=Date.parse('2026-12-10T12:00:00+01:00'),now=release+3600000;
 const g=grindGroup(release);assert.equal(g.tasks.length,14);assert.equal(g.tasks.reduce((n,t)=>n+t.reward.xp,0),7750);
-const s=freshSeason(),match=(id,mode='squad',startedAt=release)=>({id,mode,startedAt,regular:true,result:'win',goals:2,against:0,stats:{starters:[],goals:[],assists:[{},{}],tackles:[]}});
+const s=freshSeason(),match=(id,mode='squad',startedAt=release)=>({id,mode,startedAt,regular:true,result:'win',goals:2,against:0,stats:{starters:[],goals:[],assists:[{actor:{id:'lab-a'}},{actor:{id:'lab-b'}}],tackles:[]}});
 assert.equal(viewSeason(s,release-1,release).groups.some(g=>g.id==='season-grind'),false);
 recordMatch(s,match('before','squad',release-1000),now,release);
 assert.equal(viewSeason(s,now,release).groups.find(g=>g.id==='season-grind').tasks.every(t=>t.count===0),true);

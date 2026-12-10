@@ -35,6 +35,8 @@ jobs:
       - run: npm run build
       - run: node scripts/test-v488-positions.mjs
       - run: node scripts/test-v488-keeper.mjs
+      - run: node scripts/test-v488-grind.mjs
+      - run: node scripts/test-v45.mjs --simulate
       - run: node scripts/test-v42-app.mjs --upgrade487
       - uses: actions/upload-artifact@v4
         if: always()

@@ -72,7 +72,7 @@ jobs:
           if-no-files-found: ignore
   integration:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 28
     services:
       postgres:
         image: postgres:16
@@ -108,6 +108,8 @@ jobs:
           V475_FULL_MATCHES: '1'
           V486_COSMETICS: '1'
       - run: node scripts/test-v42-app.mjs --netcode-receipt
+        env:
+          V475_FULL_MATCHES: '1'
 
   progression-packs:
     runs-on: ubuntu-24.04

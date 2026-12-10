@@ -1,4 +1,3 @@
-import {OFFERS} from '/v486/catalog.mjs';
 import {KITS,celebrations,slots,situations,defaults,validateConfig,contrasts,makeSelection,choose,selectionPacket} from './rules.mjs';
 (function clientMain(){
  const host=window.LegacyV42Host;
@@ -21,12 +20,12 @@ import {KITS,celebrations,slots,situations,defaults,validateConfig,contrasts,mak
  }
  function update(mut){const c=clone(config);mut(c);config=validateConfig(c);dirty=true;saveError='';void flush();}
  addEventListener('online',()=>{if(dirty&&!saveConflict)void flush();});
- function shirt(id){const k=KITS[id];if(!k)return '<span class="c436-no-kit">—</span>';if(k.cosmetic)return `<img class="c436-shirt" alt="${esc(k.name)}" src="/v486/assets/${k.cosmetic}-front-v1.webp">`;
+ function shirt(id){const k=KITS[id];if(!k)return '<span class="c436-no-kit">—</span>';
   const motif=k.pattern==='stripe'?`<path d="M37 18H47V76H37ZM54 18H64V76H54Z" fill="${k.secondary}" opacity=".95"/>`:k.pattern==='diagonal'?`<path d="M27 29 73 58V70L27 41Z" fill="${k.secondary}"/>`:'';
-  return `<svg class="c436-shirt" viewBox="0 0 100 94" aria-hidden="true"><path d="M32 9 44 14Q50 21 56 14L68 9 91 23 80 46 73 40V78H27V40L20 46 9 23Z" fill="${k.main}" stroke="#e9f3ff50" stroke-width="2"/>${motif}<path d="M32 9 44 14Q50 22 56 14L68 9" fill="none" stroke="${k.secondary}" stroke-width="4"/><path d="M10 24 20 46M90 24 80 46M27 76H73" stroke="${k.secondary}" stroke-width="3"/><path d="M30 43V73H70" fill="none" stroke="#fff" stroke-opacity=".14"/><text x="50" y="52" text-anchor="middle" fill="${k.secondary}" font-weight="900" font-size="12">27</text></svg>`;
+  return `<svg class="c436-shirt" viewBox="0 0 100 94" aria-hidden="true"><path d="M32 9 44 14Q50 21 56 14L68 9 91 23 80 46 73 40V78H27V40L20 46 9 23Z" fill="${k.main}" stroke="#e9f3ff50" stroke-width="2"/>${motif}${k.cosmetic?`<image href="/v486/assets/${k.cosmetic}-front-v1.webp" x="28" y="22" width="44" height="54" preserveAspectRatio="xMidYMid meet"/>`:''}<path d="M32 9 44 14Q50 22 56 14L68 9" fill="none" stroke="${k.secondary}" stroke-width="4"/><path d="M10 24 20 46M90 24 80 46M27 76H73" stroke="${k.secondary}" stroke-width="3"/><path d="M30 43V73H70" fill="none" stroke="#fff" stroke-opacity=".14"/>${k.cosmetic?'':`<text x="50" y="52" text-anchor="middle" fill="${k.secondary}" font-weight="900" font-size="12">27</text>`}</svg>`;
  }
- function model(canvas,player,id,style=null,elapsed=0,back=false){if(!canvas||!KITS[id])return;try{const info=player||host?.catalog().find(p=>p.pos!=='TW');window.LegacyKitModel(canvas,info,KITS[id],style,elapsed,back);if(KITS[id].cosmetic&&canvas.dataset.photoReady!==id){canvas.dataset.photoReady=id;void window.LegacyCosmeticImages?.([id]).then(()=>{if(canvas.isConnected&&canvas.dataset.photoReady===id)window.LegacyKitModel(canvas,info,KITS[id],style,elapsed,back);});}}catch(e){canvas.hidden=true;canvas.parentElement?.classList.add('c436-model-fallback');}}
- function visual(packet,side=0){const ids=[...packet.selected],kits=ids.map(id=>KITS[id]),keepers=[];for(let i=0;i<2;i++){const choice=Object.values(KITS).find(k=>!k.cosmetic&&kits.every(v=>contrasts(k,v))&&keepers.every(v=>contrasts(k,v)));keepers.push(choice||KITS[i?'amber':'emerald']);}return {kits:side?[kits[1],kits[0]]:kits,keepers:side?[keepers[1],keepers[0]]:keepers,celebrations:side?[packet.celebrations[1],packet.celebrations[0]]:packet.celebrations,ids:side?[ids[1],ids[0]]:ids,ultras:side?[packet.ultras?.[1]||defaults().ultras,packet.ultras?.[0]||defaults().ultras]:packet.ultras||[defaults().ultras,defaults().ultras]};}
+ function model(canvas,player,id,style=null,elapsed=0,back=false){if(!canvas||!KITS[id])return;try{const info=player||host?.catalog().find(p=>p.pos!=='TW');window.LegacyKitModel(canvas,info,KITS[id],style,elapsed,back);if(KITS[id].cosmetic&&canvas.dataset.photoReady!==id){canvas.dataset.photoReady=id;void window.LegacyCosmeticImages?.([id]).then(()=>{if(canvas.isConnected&&canvas.dataset.photoReady===id&&style===null)window.LegacyKitModel(canvas,info,KITS[id],style,elapsed,back);});}}catch(e){canvas.hidden=true;canvas.parentElement?.classList.add('c436-model-fallback');}}
+ function visual(packet,side=0){const ids=[...packet.selected],kits=ids.map(id=>KITS[id]),keepers=[];void window.LegacyCosmeticImages?.(ids);for(let i=0;i<2;i++){const choice=Object.values(KITS).find(k=>!k.cosmetic&&kits.every(v=>contrasts(k,v))&&keepers.every(v=>contrasts(k,v)));keepers.push(choice||KITS[i?'amber':'emerald']);}return {kits:side?[kits[1],kits[0]]:kits,keepers:side?[keepers[1],keepers[0]]:keepers,celebrations:side?[packet.celebrations[1],packet.celebrations[0]]:packet.celebrations,ids:side?[ids[1],ids[0]]:ids,ultras:side?[packet.ultras?.[1]||defaults().ultras,packet.ultras?.[0]||defaults().ultras]:packet.ultras||[defaults().ultras,defaults().ultras]};}
  function closeSelection(){const s=selection;if(!s)return;selection=null;clearInterval(s.timer);s.el.remove();for(const [el,old] of s.inert||[])el.inert=old;document.body.style.overflow=s.overflow;starting=false;}
  function createSelection({mode,names,players,side=0,packet,onChoose,onEnd,online=false}){
   if(selection)closeSelection();const el=document.createElement('section');el.id='c436-kit-selection';el.className='c436-match-select';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Trikotauswahl');
@@ -98,55 +97,7 @@ import {KITS,celebrations,slots,situations,defaults,validateConfig,contrasts,mak
   root.innerHTML=`<section class="c436-surface"><header><div><small>LEGACY 27 / VEREIN</small><h1>SPIELERSTATISTIKEN</h1></div><button data-page="club">ZURÜCK</button></header><div class="c436-subtabs">${[['games','EINSÄTZE'],['goals','TORE'],['assists','VORLAGEN'],['rating','RATING'],['name','NAME']].map(([k,v])=>`<button data-c436-sort="${k}" class="${statsSort===k?'active':''}">${v}</button>`).join('')}</div><div class="c436-stats-list">${statsError?esc(statsError):statsRows?rows.slice(statsPage*30,(statsPage+1)*30).map(r=>`<div class="c436-stat-row"><strong>${esc(r.name)} <small>${r.rating} OVR</small></strong><span><small>Einsätze</small>${stat(r.games)}</span><span><small>Tore</small>${stat(r.goals)}</span><span><small>Vorlagen*</small>${r.assists>0?stat(r.assists):'—'}</span></div>`).join('')||'Keine registrierten Karten vorhanden.':'Statistiken werden geladen …'}</div><div class="c436-subtabs c436-pager"><button data-c436-statpage="-1" ${statsPage===0?'disabled':''}>‹ ZURÜCK</button><span>SEITE ${statsPage+1} / ${pages}</span><button data-c436-statpage="1" ${statsPage+1>=pages?'disabled':''}>WEITER ›</button></div><p>Gespeicherte Werte pro Karteninstanz. * Vorlagen, gelbe und rote Karten sowie vollständige Online-Spielerstatistiken wurden bisher nicht zuverlässig als Einzelereignisse erfasst. Ältere importierte Werte haben keine nachprüfbare Ereignishistorie.</p></section>`;
  }
  function mountStats(root){statsRows=null;statsError='';statsPage=0;renderStats(root);root.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.c436Sort){statsSort=b.dataset.c436Sort;statsPage=0;renderStats(root);}else if(b.dataset.c436Statpage){statsPage=Math.max(0,statsPage+Number(b.dataset.c436Statpage));renderStats(root);}});void api('player-stats').then(d=>{statsRows=d.rows;if(root.isConnected)renderStats(root);}).catch(e=>{statsError=e.message;if(root.isConnected)renderStats(root);});}
- let shopRoot=null,shopTab='kit',shopBusy=false,shopGeneration=0,shopSelected=null,shopOpen=false;
- function shopMount(root){
-  if(!root||root===shopRoot)return;shopRoot=root;
-  let loadedOffers=false,err='';
-  function draw(){
-   if(!root.isConnected)return;
-   const gen=++shopGeneration,items=Object.entries(OFFERS).filter(([,o])=>o.kind===shopTab);
-   root.innerHTML='<header class="v486-shop-header"><div><small>LEGACY 27 / COMMUNITY COLLECTION</small><h2>COMMUNITY COSMETICS</h2><p>Dauerhaft verfügbar · nur LEGACY-Coins · nicht handelbar</p></div><button data-v486-toggle aria-expanded="'+shopOpen+'">'+(shopOpen?'SCHLIESSEN':'KOSMETIK ÖFFNEN')+'</button></header>'+
-    '<nav class="c436-subtabs"><button data-v486-tab="kit" class="'+(shopOpen&&shopTab==='kit'?'active':'')+'">TRIKOTS</button><button data-v486-tab="celebration" class="'+(shopOpen&&shopTab==='celebration'?'active':'')+'">TORJUBEL</button></nav>'+
-    (shopOpen?'<div class="v486-offers">'+items.map(([id,o])=>{
-     const has=ownedCosmetics.has(id),selected=shopSelected===id;
-     const visual=o.kind==='kit'?'<div class="v486-kit-views"><figure><canvas data-v486-front="'+id+'" width="200" height="240"></canvas><figcaption>VORNE</figcaption></figure><figure><canvas data-v486-back="'+id+'" width="200" height="240"></canvas><figcaption>HINTEN</figcaption></figure></div>':selected?'<canvas class="v486-dance-preview" width="360" height="240" data-v486-dance="'+id+'"></canvas>':'<button class="v486-preview-button" data-v486-preview="'+id+'">▶ ANIMATION ANSEHEN</button>';
-     return '<article class="v486-offer"><small>'+ (o.kind==='kit'?'COMMUNITY KIT':'COMMUNITY CELEBRATION')+'</small><h3>'+esc(o.name)+'</h3>'+visual+'<strong class="v486-price">'+o.price.toLocaleString('de-DE')+' COINS</strong><small>'+ (loadedOffers?(has?'BESITZT':'NICHT IM BESITZ'):'BESITZ WIRD GEPRÜFT')+'</small><button data-v486-buy="'+id+'" '+(!loadedOffers||shopBusy?'disabled':'')+'>'+(has?'ZUR AUSRÜSTUNG':'KAUFEN')+'</button></article>';
-    }).join('')+'</div>':'')+'<p class="v486-status" role="status">'+esc(err)+'</p>';
-   if(!shopOpen)return;
-   const player=host?.clubPreview()?.players?.[9]||host?.catalog().find(p=>p.pos!=='TW');
-   for(const [id,o] of items){
-    if(o.kind==='kit'){
-     const front=root.querySelector('[data-v486-front="'+id+'"]'),back=root.querySelector('[data-v486-back="'+id+'"]');
-     model(front,player,id);model(back,player,id,null,0,true);
-    }else if(shopSelected===id){
-     const canvas=root.querySelector('[data-v486-dance="'+id+'"]'),t0=performance.now();let last=-100;
-     const tick=t=>{if(gen!==shopGeneration||!canvas?.isConnected)return;const elapsed=(t-t0)/1000;if(t-last>=40){last=t;model(canvas,player,'ocean',o.celebration,Math.max(0,elapsed));}if(elapsed<3.12)requestAnimationFrame(tick);else model(canvas,player,'ocean');};
-     requestAnimationFrame(tick);
-    }
-   }
-  }
-  async function load(){try{const d=await api('customization');ownedCosmetics=new Set(d.owned||[]);loadedOffers=true;err='';}catch(e){err=e.message;}draw();}
-  root.addEventListener('click',async e=>{
-   const b=e.target.closest('button');if(!b||shopBusy)return;
-   if(b.hasAttribute('data-v486-toggle')){shopOpen=!shopOpen;shopSelected=null;draw();return;}
-   if(b.dataset.v486Tab){shopTab=b.dataset.v486Tab;shopOpen=true;shopSelected=null;draw();return;}
-   if(b.dataset.v486Preview){shopSelected=b.dataset.v486Preview;draw();return;}
-   const id=b.dataset.v486Buy,o=Object.hasOwn(OFFERS,id)?OFFERS[id]:null;if(!o||!loadedOffers)return;
-   if(ownedCosmetics.has(id)){window.LegacyCustomization.openEquipment(o.kind);return;}
-   if(!window.confirm(o.name+' für '+o.price.toLocaleString('de-DE')+' LEGACY-Coins kaufen?'))return;
-   shopBusy=true;err='Kauf wird geprüft …';draw();
-   try{
-    if(!window.LegacyV42)throw Error('Shop lädt noch.');
-    const receipt=await window.LegacyV42.economy('cosmetic486-buy',{id});
-    if(receipt?.owned!==true)throw Error('Kauf noch nicht bestätigt.');
-    ownedCosmetics.add(id);err=receipt.message||'Freigeschaltet';host?.toast(err);
-   }catch(e){err=e.message;host?.toast(err);}
-   finally{shopBusy=false;await load();}
-  });
-  draw();void load();
- }
-
- function mount(){shopMount(document.getElementById('v486-shop'));const root=document.querySelector('.c436-club,#v436-stadium,#v436-stats');if(!root||root===mounted)return;mounted=root;if(root.id==='v436-stadium')mountStadium(root);else if(root.id==='v436-stats')mountStats(root);else mountClub(root);}
- window.LegacyCustomization={mount,offline,online,onlineUpdate,closeSelection,visual,busy:()=>starting||!!selection,ready:()=>ensure(),refresh:()=>ensure(true),owned:()=>[...ownedCosmetics],openEquipment:kind=>{stadiumTab=kind==='kit'?'kits':'celebrations';host.navigate('stadium');}};
+ function mount(){const root=document.querySelector('.c436-club,#v436-stadium,#v436-stats');if(!root||root===mounted)return;mounted=root;if(root.id==='v436-stadium')mountStadium(root);else if(root.id==='v436-stats')mountStats(root);else mountClub(root);}
+ window.LegacyCustomization={mount,offline,online,onlineUpdate,closeSelection,visual,busy:()=>starting||!!selection,ready:()=>ensure(),refresh:async()=>{const d=await api('customization');ownedCosmetics=new Set(d.owned||[]);return [...ownedCosmetics];},owned:()=>[...ownedCosmetics],openEquipment:kind=>{stadiumTab=kind==='kit'?'kits':'celebrations';host.navigate('stadium');}};
  mount();dispatchEvent(new Event('legacy-customization-ready'));void ensure().catch(()=>{});
 })();

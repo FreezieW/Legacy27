@@ -32,7 +32,7 @@ function keeperRuntime(){
  function contact(g,k,q,kind,t,total,dir){
   const jump=kind==='jump'?.48*Math.sin(Math.PI*clamp(t/.56,0,1)):0;
   const dive=kind!=='stand'&&kind!=='jump';
-  return g.v41KeeperContact.call({}, {...k,v465JumpY:jump,diveTimer:dive?Math.max(0,total-t):0,diveTotal:total,diveHeight:kind,diveDirection:dir},q,0);
+  return g.v41KeeperContact.call({}, {...k,v465JumpY:kind==='high'?.48*Math.sin(Math.PI*clamp(t/.56,0,1)):jump,diveTimer:dive?Math.max(0,total-t):0,diveTotal:total,diveHeight:kind,diveDirection:dir},q,0);
  }
  function move(k,x,z,max){
   const dx=x-k.x,dz=z-k.z,d=Math.hypot(dx,dz),speed=d>.22?max*Math.min(1,d/1.35):0;
@@ -93,8 +93,14 @@ function keeperRuntime(){
   if(st.scan<=0){st.target=choose(this,p,rows);st.scan=.075;}
   if(!st.attempted){
    const pose=localPose(this,p,rows,st);
-   if(pose){st.attempted=true;st.kind=pose.kind;if(pose.kind==='jump'){p.v465JumpElapsed=0;p.v465JumpY=0;}else{p.diveTotal=pose.total;p.diveTimer=pose.total;p.diveHeight=pose.kind;p.diveDirection=pose.dir;}return {x:p.x,z:p.z};}
+   if(pose){st.attempted=true;st.kind=pose.kind;if(pose.kind==='jump'){p.v465JumpElapsed=0;p.v465JumpY=0;}else{p.diveTotal=pose.total;p.diveTimer=pose.total;p.diveHeight=pose.kind;p.diveDirection=pose.dir;if(pose.kind==='high'){p.v465JumpElapsed=0;p.v465JumpY=0;}}return {x:p.x,z:p.z};}
   }
   return st.target?{x:st.target.x,z:st.target.z}:{x:p.x,z:p.z};
  };
+}
+
+export function patchV487KeeperPresentation(html){
+ const rep=(a,b)=>{if(html.split(a).length!==2)throw Error('V48.7 pose anchor '+a.slice(0,100));html=html.replace(a,()=>b);};
+ rep('if(keeper&&(dive||punch)&&Number.isFinite(st.contactX)){', 'if(keeper&&p.v465JumpY>0&&!this.penaltyFlight&&b?.shotPhysics?.v4665Kind!==\'penalty\'){\n        const a=clamp(p.v465JumpY/.28,0,1),highHand=point(side*(dive?.25:.14),1.81,dive?.12:.16),highElbow=point(side*.23,1.58,.08);\n        for(let axis=0;axis<3;axis++){hand[axis]=lerp(hand[axis],highHand[axis],a);elbow[axis]=lerp(elbow[axis],highElbow[axis],a);}\n      }\n      if(keeper&&(dive||punch)&&Number.isFinite(st.contactX)){');
+ return html;
 }

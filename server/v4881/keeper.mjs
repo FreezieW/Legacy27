@@ -7,7 +7,7 @@ export function patchV4881Keeper(source){
 }
 function runtime(){
  const proto=MatchGame.prototype,old={};
- for(const k of ['v48KeeperPlan','v4662KeeperTarget','v4651IntegratePlayer','resolveKeepers','startKickoff','beginRestart','v41KeeperContact','v48OpenShot'])old[k]=proto[k];
+ for(const k of ['v48KeeperPlan','v4662KeeperTarget','v4651IntegratePlayer','resolveKeepers','startKickoff','beginRestart','v41KeeperContact','v48OpenShot','updateAI','v4651PredictPlayer'])old[k]=proto[k];
  const side=p=>p.team===0?1:-1,unit=(p,k,d=73)=>clamp((Number(p.info?.stats?.[k])||d)/100,.25,.99);
  const free=g=>!g.restart&&!g.goalFlow&&!g.penaltyFlight&&!g.onlineShootout&&!g.v438Replay;
  const ownBox=(p,b)=>Math.abs(b.x)<=FIELD_X+.12&&FIELD_X+side(p)*b.x<=16.5&&Math.abs(b.z)<=20.16;
@@ -31,8 +31,8 @@ function runtime(){
  }
  function launch(p,dx,dz,kind,goal,claim=false){
   const d=Math.hypot(dx,dz),div=unit(p,'DIV',p.info?.stats?.REF||73),vertical=kind==='high'||kind==='vertical';
-  const up=vertical?4.5+div*1.3:kind==='mid'?3.2+.65*div:1.75+.55*div;
-  const gravity=13.0,air=2*up/gravity,total=air+.22;
+  const up=claim?0:vertical?4.5+div*1.3:kind==='mid'?3.2+.65*div:1.75+.55*div;
+  const gravity=13.0,air=claim?.30:2*up/gravity,total=air+.22;
   const speed=d>.12?Math.min(claim?6.6:8.7+1.6*div,d/((1-Math.exp(-.85*air*.58))/.85)):0;
   const vx=d?dx/d*speed:0,vz=d?dz/d*speed:0;
   return {x:p.x,z:p.z,vx,vz,up,gravity,air,total,age:0,kind,claim,dir:Math.sign(dz)||1,face:Math.atan2(side(p),0),goal};
@@ -56,8 +56,27 @@ function runtime(){
   if(!f)return old.v4651IntegratePlayer.call(this,p,dt);
   if(!free(this)){finish(p);return;}
   if(f.claim&&this.ball.owner!==this.players.indexOf(p)){const c=this.players[this.ball.owner];if(c&&c.team!==p.team&&this.v4665Shielded?.(p,c,this.ball)){finish(p);return;}}
-  f.age=Math.min(f.total,f.age+dt);applyPose(p,f,f.age);
+  const before=motion(f,f.age),px=p.x,pz=p.z,age=f.age;
+  f.age=Math.min(f.total,f.age+dt);const after=motion(f,f.age);applyPose(p,f,f.age);
+  // Integrate an actual displacement from the current root; never snap back
+  // to the original trajectory after a player-separation correction.
+  p.x=clamp(px+after.x-before.x,-FIELD_X+1.4,FIELD_X-1.4);
+  p.z=clamp(pz+after.z-before.z,-FIELD_Z+1.6,FIELD_Z-1.6);
+  f.previous={x:px,z:pz,age};
   if(f.age>=f.total)finish(p);
+ };
+ proto.v4651PredictPlayer=function(p,...args){if(p.index===0&&(flightActive(p)||p.v465JumpY>0))return {...p};return old.v4651PredictPlayer.call(this,p,...args);};
+ // Test ball and keeper at the same instant during a new physical dive. The
+ // previous geometry remains intact; don't test a previous ball against a future root.
+ proto.v41KeeperContact=function(p,b,dt){
+  const f=p.v4881Flight;
+  if(!f||dt<=0)return old.v41KeeperContact.call(this,p,b,dt);
+  if(old.v41KeeperContact.call({},p,b,0))return true;
+  const a=this.v464Sweep,previous=f.previous;
+  if(!a||!previous||a.endX!==b.x||a.endZ!==b.z||Math.abs(b.x)>FIELD_X+.12)return false;
+  const n=Math.min(16,Math.max(4,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z)/.12)));
+  for(let i=0;i<n;i++){const t=i/n,k={...p};applyPose(k,f,lerp(previous.age,f.age,t));k.x=lerp(previous.x,p.x,t);k.z=lerp(previous.z,p.z,t);const q={...b,x:lerp(a.x,b.x,t),y:lerp(a.y,b.y,t),z:lerp(a.z,b.z,t)};if(old.v41KeeperContact.call({},k,q,0))return true;}
+  return false;
  };
  // Predict from measured release only, using existing solver. No hidden aim.
  function forecast(g,p,b){
@@ -140,24 +159,27 @@ function runtime(){
  };
  // Ball possession can change only on the already-existing physical contact
  // geometry, from a clear unshielded path within the keeper's penalty area.
+ function tryClaim(g,p,b){
+  if(!p||!auto(g,p)||!safeApproach(g,p,b)||!old.v41KeeperContact.call({},p,b,0))return false;
+  const i=g.players.indexOf(p),oldOwner=b.owner,point={x:b.x,y:b.y,z:b.z};
+  if(oldOwner===i)return false;
+  g.receiveBall(i);
+  if(b.owner!==i)return false;
+  p.v4881LastClaim={previousOwner:oldOwner,...point,kind:p.v4881Flight?.kind||'standing',tick:g.seconds};
+  if(!flightActive(p)){const f=launch(p,0,0,'low',null,true);f.up=0;f.air=0;f.total=.42;begin(p,f);}
+  b.vx=b.vy=b.vz=0;g.keeperHold=0;g.lastTouchPlayer=i;g.lastTouchTeam=p.team;
+  b.v41Flight=null;b.v41Loose=null;b.passTarget=null;b.passFromTeam=null;b.passTravel=null;b.passAssist=0;
+  g.v438RecordTouch?.(i);return true;
+ }
+ // Resolve a ball already in physical reach before an older AI layer can
+ // release a shot from the carrier. Then run the unchanged team AI.
+ proto.updateAI=function(dt){
+  if(free(this))for(const p of [this.players[0],this.players[11]])if(tryClaim(this,p,this.ball))break;
+  return old.updateAI.call(this,dt);
+ };
  proto.resolveKeepers=function(dt){
   const b=this.ball;
-  if(free(this))for(const p of [this.players[0],this.players[11]]){
-   if(!p||!auto(this,p)||!safeApproach(this,p,b))continue;
-   if(!old.v41KeeperContact.call(this,p,b,0))continue;
-   const i=this.players.indexOf(p),oldOwner=b.owner;
-   if(oldOwner===i)continue;
-   this.receiveBall(i);
-   if(b.owner===i){
-    p.v4881LastClaim={previousOwner:oldOwner,x:b.x,y:b.y,z:b.z,kind:p.v4881Flight?.kind||'standing',tick:this.seconds};
-    if(!flightActive(p)){const f=launch(p,0,0,'low',null,true);f.up=0;f.air=0;f.total=.42;begin(p,f);}
-    b.vx=b.vy=b.vz=0;this.keeperHold=0;this.lastTouchPlayer=i;this.lastTouchTeam=p.team;
-    b.v41Flight=null;b.v41Loose=null;b.passTarget=null;b.passFromTeam=null;b.passTravel=null;b.passAssist=0;
-    this.v438RecordTouch?.(i);
-    // Let the landing finish; no automated distribution or invented save.
-    return;
-   }
-  }
+  if(free(this))for(const p of [this.players[0],this.players[11]])if(tryClaim(this,p,b))return;
   // A high cross can intersect a translated upright or diving shape above
   // the old stationary cross-claim height. Only real contact can claim/punch.
   if(free(this)&&b.owner===null&&b.v41Flight&&b.y>.8)for(const p of [this.players[0],this.players[11]]){

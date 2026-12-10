@@ -25,7 +25,7 @@ const row=(s,k)=>s.groups[k]??(s.groups[k]={counts:{},done:{},claims:{},groupDon
 export function recordMatch(s,m,now){
  if(!active(now)||(Number.isFinite(m.startedAt)&&m.startedAt<start)||!allowedModes.has(m.mode)||m.regular!==true||typeof m.id!=='string'||s.processed[m.id]||!['win','draw','loss'].includes(m.result)||!Number.isSafeInteger(m.goals)||m.goals<0||!Number.isSafeInteger(m.against)||m.against<0||!m.stats)return {xp:0,matchXp:0,completed:[]};
  s.processed[m.id]=true;
- const before=s.xp,day=period('daily',now),used=s.matchXp[day]||0,grant=Math.min(SEASON.matchCap-used,50+(m.result==='win'?25:m.result==='draw'?10:0));s.matchXp[day]=used+grant;addXp(s,grant);const completed=[];
+ const before=s.xp,day=period('daily',now),used=s.matchXp[day]||0,grant=50;s.matchXp[day]=used+grant;addXp(s,grant);const completed=[];
  for(const g of groups()){
   if(!released(g,now)||(Number.isFinite(m.startedAt)&&m.startedAt<Date.parse(g.release)))continue;
   const r=row(s,key(g,now));
@@ -37,7 +37,7 @@ export function recordMatch(s,m,now){
 function visibleGroup(g,r,k,now){return {...g,key:k,reset:g.id==='daily'||g.id==='weekly'?nextReset(g.id,now):end,groupDone:!!r?.groupDone,groupClaimed:!!r?.groupClaimed,tasks:g.tasks.map(t=>({...t,count:r?.counts[t.id]||0,done:!!r?.done[t.id],claimed:!!r?.claims[t.id]}))};}
 export function viewSeason(s,now){
  const shown=now>=start,matchDay=period('daily',now);
- return {id:SEASON.id,name:SEASON.name,start:SEASON.start,end:SEASON.end,status:now<start?'scheduled':active(now)?'active':'archived',xp:s.xp,level:Math.floor(s.xp/SEASON.step),step:SEASON.step,maxXp:SEASON.maxXp,matchXp:s.matchXp[matchDay]||0,matchCap:SEASON.matchCap,levels:shown?SEASON.levels.map(l=>({...l,unlocked:s.xp>=l.xp,claimed:!!s.levels[l.level]})):[],groups:shown?groups().filter(g=>released(g,now)).flatMap(g=>{const k=key(g,now),items=[visibleGroup(g,s.groups[k],k,now)];if(g.id==='daily'||g.id==='weekly')for(const [old,r] of Object.entries(s.groups))if(old.startsWith(g.id+'@')&&old!==k&&(r.groupDone&&!r.groupClaimed||g.tasks.some(t=>r.done[t.id]&&!r.claims[t.id])))items.push({...visibleGroup(g,r,old,Number(old.split('@')[1])),archived:true});return items;}):[],sbcs:shown?SEASON.sbcs.filter(g=>released(g,now)).map(g=>({...g,done:s.sbcs[g.id]?.done||[],claimed:!!s.sbcs[g.id]?.claimed})):[],news:publicNews(now),serverNow:now};
+ return {id:SEASON.id,name:SEASON.name,start:SEASON.start,end:SEASON.end,status:now<start?'scheduled':active(now)?'active':'archived',xp:s.xp,level:Math.floor(s.xp/SEASON.step),step:SEASON.step,maxXp:SEASON.maxXp,matchXp:s.matchXp[matchDay]||0,matchCap:null,levels:shown?SEASON.levels.map(l=>({...l,unlocked:s.xp>=l.xp,claimed:!!s.levels[l.level]})):[],groups:shown?groups().filter(g=>released(g,now)).flatMap(g=>{const k=key(g,now),items=[visibleGroup(g,s.groups[k],k,now)];if(g.id==='daily'||g.id==='weekly')for(const [old,r] of Object.entries(s.groups))if(old.startsWith(g.id+'@')&&old!==k&&(r.groupDone&&!r.groupClaimed||g.tasks.some(t=>r.done[t.id]&&!r.claims[t.id])))items.push({...visibleGroup(g,r,old,Number(old.split('@')[1])),archived:true});return items;}):[],sbcs:shown?SEASON.sbcs.filter(g=>released(g,now)).map(g=>({...g,done:s.sbcs[g.id]?.done||[],claimed:!!s.sbcs[g.id]?.claimed})):[],news:publicNews(now),serverNow:now};
 }
 export function claim(s,args,now){
  if(now<start||!args||typeof args!=='object')fail();

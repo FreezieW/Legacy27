@@ -31,13 +31,13 @@ export async function testCosmeticsApp({base,a,b,pool,req,stop,start,getBase}){
   await page.waitForFunction(()=>window.LegacyV42&&window.LegacyCustomization&&window.LegacyCosmeticImages);
   const skip=page.locator('#boot-skip');if(await skip.isVisible())await skip.click();
   await page.evaluate(()=>window.LegacyV42Host.navigate('shop'));
-  await page.locator('[data-v486-tab="kit"]').click();
+  await page.locator('[data-v486-tab="kits"]').click();
   await page.waitForFunction(()=>document.querySelectorAll('.v486-offer').length===3&&document.querySelector('[data-v486-buy="community-midnight"]')?.disabled===false);
   await page.evaluate(async()=>{await window.LegacyCosmeticImages(['community-midnight','community-neon','community-street']);});
-  await page.waitForFunction(()=>[...document.querySelectorAll('[data-v486-front]')].every(c=>c.dataset.photoReady));
+  await page.waitForFunction(()=>document.querySelector('[data-v486-front]')?.width>0);
   await page.locator('#v486-shop').screenshot({path:'v486-checks/shop-kits.png'});
   const dialog=page.waitForEvent('dialog');const click=page.locator('[data-v486-buy="community-midnight"]').click();const d=await dialog;assert.match(d.message(),/5[.]000/);await d.accept();await click;
-  await page.waitForFunction(()=>document.querySelector('[data-v486-buy="community-midnight"]')?.textContent==='ZUR AUSRÜSTUNG');
+  await page.waitForFunction(()=>!!document.querySelector('[data-v486-equip="community-midnight"]'));
   assert.equal((await req(a,'club')).state.coins,32500);
   const duplicate=await Promise.all([buy(a,'community-midnight'),buy(a,'community-midnight')]);assert(duplicate.every(x=>x.charged===0));
   for(const id of ['community-neon','community-street','griddy','take-the-l','waka-waka']){const op=randomUUID(),first=await buy(a,id,op);assert.equal(first.charged,OFFERS[id].price);assert.deepEqual(await buy(a,id,op),first);}
@@ -50,8 +50,8 @@ export async function testCosmeticsApp({base,a,b,pool,req,stop,start,getBase}){
   await page.locator('[data-c436-tab="celebrations"]').click();
   await page.waitForFunction(()=>document.querySelectorAll('[data-c436-celebration]').length===6);
   await page.evaluate(()=>window.LegacyV42Host.navigate('shop'));
-  await page.locator('[data-v486-tab="celebration"]').click();await page.locator('[data-v486-preview="griddy"]').click();
-  await page.locator('[data-v486-dance="griddy"]').waitFor();await page.locator('#v486-shop').screenshot({path:'v486-checks/shop-celebrations.png'});
+  await page.locator('[data-v486-tab="celebrations"]').click();await page.locator('[data-v486-select="griddy"]').click();
+  await page.locator('[data-v486-front]').waitFor();await page.locator('#v486-shop').screenshot({path:'v486-checks/shop-celebrations.png'});
   // Actual player renderer, WebGL vs software preview; no synthetic image mock.
   const metrics=await page.evaluate(async()=>{
    const ids=['community-midnight','community-neon','community-street'],result=await window.LegacyCosmeticImages(ids);

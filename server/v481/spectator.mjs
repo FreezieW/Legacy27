@@ -98,8 +98,18 @@ export class SpectatorHub{
   const meta=m.room;if(!meta||!Array.isArray(meta.squads)||meta.squads.length!==2||!Array.isArray(meta.names)||meta.names.length!==2||!num(meta.minutes,1,15))throw Error('Ungültige Matchdarstellung');
   const squads=meta.squads.map(q=>{if(!q||!Array.isArray(q.players)||q.players.length!==11||!own(this.g.catalog.DATA.formations,q.formation))throw Error('Ungültige Mannschaft');return {formation:q.formation,players:q.players.map(p=>{const card=this.g.catalog.DATA.byId.get(p.id);if(!card)throw Error('Unbekannter Spieler');return take(card,publicPlayerKeys);})};});
   const names=meta.names.map(n=>String(n||'TEAM').replace(/[\u0000-\u001f\u007f]/g,'').slice(0,32));
-  s.meta={id:s.id,mode:s.mode,side:0,names,squads,minutes:meta.minutes,waiting:false,kit:publicKit(meta.kit),spectator:true};
-  for(const id of s.viewers)this.g.send(this.g.clients.get(id),{type:'spectator-start',room:s.meta,delayMs:DELAY_MS,count:s.viewers.size});
+  const kit=publicKit(meta.kit);
+  const publish=()=>{if(this.streams.get('offline:'+c.id)!==s||s.meta||!this.allowed(s.users))return;
+   s.meta={id:s.id,mode:s.mode,side:0,names,squads,minutes:meta.minutes,waiting:false,kit,spectator:true};
+   for(const id of s.viewers)this.g.send(this.g.clients.get(id),{type:'spectator-start',room:s.meta,delayMs:DELAY_MS,count:s.viewers.size});
+  };
+  // Only metadata at stream start; never query ownership per snapshot.
+  if(kit&&(kit.selected.some(id=>KITS[id].cosmetic)||kit.celebrations.some(id=>id>=3))){
+   if(!this.g.customization||KITS[kit.selected[1]].cosmetic||kit.celebrations[1]>=3)throw Error('Ungültige Kosmetikartikel');
+   const required=[KITS[kit.selected[0]].cosmetic,['griddy','take-the-l','waka-waka'][kit.celebrations[0]-3]].filter(Boolean);
+   return this.g.customization.read(c.id).then(({owned=[]})=>{if(required.some(id=>!owned.includes(id)))throw Error('Kosmetikartikel nicht im Besitz');publish();});
+  }
+  publish();
  }
  offlineState(c,m){const s=this.streams.get('offline:'+c.id),now=this.g.clock();if(!s||s.id!==m.id||!s.meta||!this.allowed(s.users)||now<s.next||s.final)return;s.next=now+SAMPLE_MS;const v=offlineFrame(m.data);v.seq=++s.seq;v.tick=Math.floor(now/1000*60);this.enqueue(s,v,now);}
  offlineEnd(c,m){const s=this.streams.get('offline:'+c.id);if(s?.id===m.id&&score(m.score))this.end(s,m.score);}

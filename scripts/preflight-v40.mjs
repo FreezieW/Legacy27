@@ -69,7 +69,7 @@ checks:try{
  assert.equal(await (await isolatedFetch(base+'/offline',{signal:AbortSignal.timeout(deploy?30000:10000)})).text(),(await import('../server/v434/presentation.mjs')).decorateCards((await import('../server/v41/gameplay.mjs')).gameplayV41Html((await import('../server/match-start-fix.mjs')).repairMatchStart(source),'48.7')),'offline exact shared V41 HTML with V43.4 visual adapter');
  const accounts=[];
  step('real registration, save, authentication, news and assets');
- for(let i=0;i<4;i++){
+ for(let i=0;i<6;i++){
    const name='Fixture'+i, password=randomBytes(18).toString('hex');
    step('real registration fixture '+i);
    const reg=await isolatedFetch(base+'/register',{method:'POST',headers:{Origin:base},body:new URLSearchParams({name,password}),redirect:'manual'});
@@ -93,7 +93,7 @@ checks:try{
  assert.equal(await new Promise(resolve=>{unauth.on('unexpected-response',(_,r)=>{r.resume();resolve(r.statusCode);});unauth.on('error',()=>{});setTimeout(()=>resolve(0),5000).unref();}),401);
  const badOrigin=new WebSocket(wsURL,{headers:{Origin:'https://invalid.example',Cookie:accounts[0].cookie}});sockets.add(badOrigin);
  assert.equal(await new Promise(resolve=>{badOrigin.on('unexpected-response',(_,r)=>{r.resume();resolve(r.statusCode);});badOrigin.on('error',()=>{});setTimeout(()=>resolve(0),5000).unref();}),403);
- const cs=accounts.map(a=>socketClient(wsURL,a.cookie,base));
+ const cs=accounts.slice(0,4).map(a=>socketClient(wsURL,a.cookie,base));
  for(let i=0;i<4;i++){const hello=await cs[i].take('hello');assert.equal(hello.id,accounts[i].id);await cs[i].take('social');}
  step('real friend requests, search, accepted friendship and live presence');
  cs[0].send({type:'search',name:'Fixture1'});assert.equal((await cs[0].take('search')).results[0].id,accounts[1].id);
@@ -148,7 +148,10 @@ checks:try{
  for(const c of cs)c.close();
  step('PostgreSQL progression, checkpoints, claims, Champions qualification, ranks');
  let now=Date.parse('2026-12-05T12:00:00Z');const store=new CompetitiveStore({pool,tx,config:cfg,clock:()=>now});
- const [a,b]=accounts.slice(2).map(x=>x.id);
+ // The live-clock WebSocket phase may already have written the simulated
+ // reset week. Reserve two fresh accounts for the independent clock fixture.
+ const [a,b]=accounts.slice(4,6).map(x=>x.id);
+ assert.equal(Number((await pool.query('SELECT count(*) FROM legacy_v40_weeks WHERE user_id=ANY($1::uuid[])',[[a,b]])).rows[0].count),0,'clock fixture must start without earlier WebSocket progress');
  // Real SQL transactions on disposable accounts, with controlled authoritative outcomes.
  step('isolated DB: dashboard and duplicate settlement');await store.dashboard(a);await store.dashboard(b);
  let match=await store.begin([a,b],'rivals');
@@ -156,7 +159,7 @@ checks:try{
  for(let i=0;i<6;i++){match=await store.begin([a,b],'rivals');await store.settle(match.id,[1,0]);}
  let da=await store.dashboard(a);assert(da.week.wins>=7&&da.profile.division<10);
  const before=da.profile;match=await store.begin([a,b],'rivals');await store.settle(match.id,[0,1]);da=await store.dashboard(a);assert(da.profile.stage>=before.checkpoint);
- step('isolated DB: week reset and concurrent reward claim');now=Date.parse('2026-12-10T12:00:00Z');da=await store.dashboard(a);assert.equal(da.week.wins,0);
+ step('isolated DB: week reset and concurrent reward claim');now=Date.parse('2026-12-10T12:00:00Z');da=await store.dashboard(a);assert.equal(da.week.wins,0,'fresh weekly wins after configured Thursday reset');
  const reward=da.rewards.find(r=>r.kind==='rivals');assert(reward&&reward.tier==='upgrade');
  const revision=Number((await pool.query('SELECT revision FROM legacy_clubs WHERE user_id=$1',[a])).rows[0].revision);
  const coinsBefore=(await pool.query('SELECT state FROM legacy_clubs WHERE user_id=$1',[a])).rows[0].state.coins;

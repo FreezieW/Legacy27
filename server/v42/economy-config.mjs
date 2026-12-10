@@ -6,9 +6,11 @@ export const PACKS=Object.freeze([
  make('premium-bronze','PREMIUM BRONZE PACK',750,5,2,'bronze',1,69),
  make('silver','SILVER PACK',2500,3,1,'silver',70,74),
  make('premium-silver','PREMIUM SILVER PACK',3750,5,2,'silver',70,74),
- make('gold','GOLD PACK',5000,3,1,'gold',75,99,[1000000,250000,50000,10000,3000,500],2000,100),
- make('premium','PREMIUM GOLD PACK',7500,5,2,'gold',75,99,[1000000,400000,100000,30000,8000,1000],5000,300)
+ make('gold','GOLD PACK',5000,3,1,'gold',75,99,[1000000,500000,150000,50000,15000,2000],10000,1000),
+ make('premium','PREMIUM GOLD PACK',7500,5,2,'gold',75,99,[1000000,750000,250000,100000,30000,5000],20000,2500)
 ]);
+// Earned standard packs retain their original probabilities, regardless of purchase odds.
+export const LEGACY_REWARD_PACKS=Object.freeze(PACKS.map(p=>p.id==='gold'?Object.freeze({...p,rating:[1000000,250000,50000,10000,3000,500],totw:2000,icon:100}):p.id==='premium'?Object.freeze({...p,rating:[1000000,400000,100000,30000,8000,1000],totw:5000,icon:300}):p));
 export const RATING_THRESHOLDS=Object.freeze([75,80,83,85,87,90]);
 export const ICON_GROUPS=Object.freeze([[85,87,60],[88,89,25],[90,91,10],[92,93,4],[94,99,1]]);
 export const HERO_GROUPS=Object.freeze([[85,85,35],[86,86,30],[87,87,20],[88,88,10],[89,89,5]]);

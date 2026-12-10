@@ -7,7 +7,7 @@ import {buyCosmetic,assertOwnedConfig,owned} from '../server/v486/store.mjs';
 import {defaults} from '../server/v436/rules.mjs';
 import {MarketStore} from '../server/v42/store.mjs';
 const schema='legacy_v486_test_'+randomUUID().replaceAll('-','');
-if(!process.env.DATABASE_URL)throw Error('Isolated DATABASE_URL required');
+if(process.env.V42_TEST_ISOLATED!=='1'||!process.env.DATABASE_URL)throw Error('Isolated DATABASE_URL required');
 const admin=new pg.Pool({connectionString:process.env.DATABASE_URL});
 await admin.query('CREATE SCHEMA '+schema);
 const pool=new pg.Pool({connectionString:process.env.DATABASE_URL,options:'-c search_path='+schema,max:4});

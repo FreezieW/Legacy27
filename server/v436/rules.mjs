@@ -7,9 +7,12 @@ export const KITS=Object.freeze({
  emerald:{name:'Emerald Stripes',main:'#117556',secondary:'#e1f3ea',shorts:'#0f4037',socks:'#117556',pattern:'stripe'},
  amber:{name:'Amber Heritage',main:'#f3bf43',secondary:'#263243',shorts:'#263243',socks:'#f3bf43',pattern:'diagonal'},
  violet:{name:'Violet Storm',main:'#6234b5',secondary:'#e8b3ed',shorts:'#25213c',socks:'#6234b5',pattern:'diagonal'},
- sky:{name:'Sky Classic',main:'#8ed5ef',secondary:'#172c48',shorts:'#172c48',socks:'#8ed5ef',pattern:'stripe'}
+ sky:{name:'Sky Classic',main:'#8ed5ef',secondary:'#172c48',shorts:'#172c48',socks:'#8ed5ef',pattern:'stripe'},
+ 'community-midnight':{name:'Midnight Legacy',main:'#24272d',secondary:'#cbd0d9',shorts:'#111319',socks:'#111319',pattern:'solid',cosmetic:'community-midnight'},
+ 'community-neon':{name:'Neon Legacy',main:'#f7f5f2',secondary:'#d52742',shorts:'#d52742',socks:'#d52742',pattern:'solid',cosmetic:'community-neon'},
+ 'community-street':{name:'Street Legacy',main:'#45c8d7',secondary:'#151b21',shorts:'#151b21',socks:'#45c8d7',pattern:'solid',cosmetic:'community-street'}
 });
-export const celebrations=Object.freeze({0:'Sprungjubel',1:'Drehung',2:'Arme hoch'});
+export const celebrations=Object.freeze({0:'Sprungjubel',1:'Drehung',2:'Arme hoch',3:'Griddy',4:'Take the L',5:'Waka Waka'});
 export const slots=['home','away','third'];
 export const situations={before:['flags','choreography','smoke','pyro'],goal:['cheer','flags','pyro','smoke'],late:['intense','choreography','volume','pyro','smoke'],during:['flags','blocks','support']};
 const palette=/^#[0-9a-f]{6}$/i;

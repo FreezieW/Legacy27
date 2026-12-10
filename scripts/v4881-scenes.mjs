@@ -9,7 +9,7 @@ export function setupKeeperScene(g,label){
  const heights={low:.23,mid:1.04,high:2.08};
  if(label.startsWith('shot-')){
   const [,height,which]=label.split('-'),z=which==='left'?-3.0:which==='right'?3.0:0;
-  b.z=z;b.y=heights[height]??2.3;b.x=-49.6;b.vx=-18;b.vy=height==='low'?0:3.4;
+  b.z=z;b.y=which==='center'&&height==='high'?2.65:heights[height]??2.3;b.x=-49.6;b.vx=-18;b.vy=height==='low'?0:3.4;
   g.v439Shot={index:20,team:1,x:b.x,z:b.z,elapsed:0};
  }else if(label==='lob'){
   Object.assign(b,{x:-47.7,z:.10,y:.23,vx:-10,vy:9.1,shotPhysics:{variant:'chip'}});
@@ -28,6 +28,15 @@ export function setupKeeperScene(g,label){
   if(label==='outside'){k.x=-42.9;b.x=-42.5;b.z=0;a.x=-42;a.z=0;}
   if(label==='backpass'){b.owner=null;b.from=4;b.passFromTeam=0;b.x=k.x+.28;b.z=.18;a.x=-42;a.z=8;}
  }
+ // Prescribed attacker inputs for the possession fixtures: no autonomous shot
+ // or pass from the controlled attacker. Keeper, ball, contacts and movement
+ // remain the actual simulation. This prevents offline AI from silently turning
+ // a stationary owned-ball case into a shot test.
+ if(!label.startsWith('shot-')&&label!=='lob'&&label!=='cross'){
+  const shoot=g.releaseShot.bind(g),pass=g.kickPass.bind(g);
+  g.releaseShot=(i,...args)=>i===20?false:shoot(i,...args);
+  g.kickPass=(...args)=>b.owner===20?false:pass(...args);
+ }
  g.lastTouchTeam=b.from===4?0:1;g.lastTouchPlayer=b.from;
  return {g,k,a,b,label,x:k.x,z:k.z,previous:{x:k.x,z:k.z},tick:0,maxSpeed:0,travel:0,maxY:0,launched:false,claimed:false,contacts:0,goal:false,frames:[]};
 }
@@ -36,7 +45,10 @@ export function stepKeeperScene(s,full=false){
  if(full){g.tick(dt);}else{
   g.seconds+=dt;g.updateAI(dt);g.v4651IntegratePlayer(k,dt);
   // Controlled moving-carrier fixture, using the existing ball movement.
-  if(b.owner===20&&['slow','sprint','past'].includes(label))g.v4651IntegratePlayer(a,dt);
+  if(b.owner===20&&['slow','sprint','past'].includes(label)){
+   a.vx=label==='slow'?-2:label==='sprint'?-7:0;a.vz=label==='past'?-3:0;a.face=label==='past'?Math.PI:-Math.PI/2;
+   g.v4651IntegratePlayer(a,dt);
+  }
   g.moveBall(dt);g.resolveKeepers(dt);g.checkPossession(dt);g.keeperRelease(dt);
   if(g.v439Shot)g.v439Shot.elapsed+=dt;
  }

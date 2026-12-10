@@ -1,9 +1,10 @@
+import {owned,assertOwnedConfig} from '../v486/store.mjs';
 import {defaults,validateConfig} from './rules.mjs';
 export function createCustomization({pool,catalog}){
- async function read(id){const r=(await pool.query('SELECT config,revision FROM legacy_v436_customization WHERE user_id=$1',[id])).rows[0];return {config:r?validateConfig(r.config):defaults(),revision:Number(r?.revision||0)};}
+ async function read(id){const r=(await pool.query('SELECT config,revision FROM legacy_v436_customization WHERE user_id=$1',[id])).rows[0];return {config:r?validateConfig(r.config):defaults(),revision:Number(r?.revision||0),owned:await owned(pool,id)};}
  async function pair(ids){const {rows}=await pool.query('SELECT user_id,config FROM legacy_v436_customization WHERE user_id=ANY($1::uuid[])',[ids]);return ids.map(id=>{const r=rows.find(x=>x.user_id===id);return r?validateConfig(r.config):defaults();});}
  async function save(id,value,revision){
-  const c=validateConfig(value);if(!Number.isSafeInteger(revision)||revision<0)throw Object.assign(Error('Ungültige Revision'),{status:400});
+  const c=validateConfig(value);await assertOwnedConfig(pool,id,c);if(!Number.isSafeInteger(revision)||revision<0)throw Object.assign(Error('Ungültige Revision'),{status:400});
   const result=revision===0?await pool.query('INSERT INTO legacy_v436_customization(user_id,config) VALUES($1,$2::jsonb) ON CONFLICT DO NOTHING RETURNING revision',[id,JSON.stringify(c)]):await pool.query('UPDATE legacy_v436_customization SET config=$2::jsonb,revision=revision+1,updated_at=now() WHERE user_id=$1 AND revision=$3 RETURNING revision',[id,JSON.stringify(c),revision]);
   if(!result.rowCount)throw Object.assign(Error('Personalisierung wurde auf einem anderen Gerät geändert.'),{status:409});
   return {config:c,revision:Number(result.rows[0].revision)};

@@ -193,6 +193,29 @@ function runtime(){
 export function patchV4881Presentation(html){
  const rep=(a,b)=>{if(html.split(a).length!==2)throw Error('V48.8.1 renderer anchor '+a.slice(0,100));html=html.replace(a,()=>b);};
  // The existing snapshot fields carry physical root motion, height and pose.
+ rep("const drawBall=MatchGame.prototype.renderBall;",String.raw`
+ function v4881HeldPoint(p,h){
+  const progress=p.diveTimer>0?clamp(1-p.diveTimer/(p.diveTotal||.88),0,1):0,reach=clamp(progress*5,0,1)*clamp((1-progress)*3.3,0,1);
+  const scoop=p.diveTimer>0&&p.diveTotal<=.43,dir=p.diveDirection||1,forward=.23+(scoop?.22*reach:-.15*reach);
+  const low=scoop?.38:lerp(1.45,p.diveHeight==='high'?1.15:.49,reach)*.71+.18;
+  return [p.x+Math.sin(p.face)*forward,lerp(1.13*h,low,reach)+(p.v465JumpY||0),p.z+Math.cos(p.face)*forward+(scoop?0:dir*.83*reach)];
+ }
+ const drawBall=MatchGame.prototype.renderBall;
+`);
+ rep("const offset=taker?.07:.23, y=(taker?1.82:1.13)*h+(q.v465JumpY||0);",String.raw`if(!taker&&p?.index===0&&!this.penaltyFlight&&!this.onlineShootout&&(p.diveTimer>0||p.v465JumpY>0)){
+      const hold=v4881HeldPoint(p,h);this.r.layer=4;
+      this.r.draw(this.r.gl?'football':'sphere',hold[0],hold[1],hold[2],.224,.224,.224,pigment('#f3f8f5'),p.face);return;
+    }
+    const offset=taker?.07:.23, y=(taker?1.82:1.13)*h+(q.v465JumpY||0);`);
+ rep("const lean=.12*stride+ready*.15+receive*.06+.08*header+.1*disappointed-.9*slide-1.42*bike+.15*(p.stumbleTimer>0);","const scoop=keeper&&owns&&p.diveTimer>0&&p.diveTotal<=.43&&!this.penaltyFlight&&!this.onlineShootout;const lean=.12*stride+ready*.15+receive*.06+.08*header+.1*disappointed-.9*slide-1.42*bike+.15*(p.stumbleTimer>0)+(scoop?.94*dive:0);");
+ rep("dive*1.48*(p.diveDirection||1)*(-sn||1);","dive*(scoop?0:1.48)*(p.diveDirection||1)*(-sn||1);");
+ rep("if(dive||throwIn){",String.raw`if(keeper&&owns&&(dive||p.v465JumpY>0)&&!this.penaltyFlight&&!this.onlineShootout){
+        const hold=v4881HeldPoint(p,h);
+        hand[0]=hold[0]+side*.082*h*cs;hand[1]=hold[1];hand[2]=hold[2]-side*.082*h*sn;
+        for(let axis=0;axis<3;axis++)elbow[axis]=.54*shoulder[axis]+.46*hand[axis];
+      }
+      if(dive||throwIn){`);
+
  // Keep the visual torso and hands aligned with the actual contact regions.
  rep("if(keeper&&(dive||punch)&&Number.isFinite(st.contactX)){",`if(keeper&&dive&&p.diveTimer>0&&!this.penaltyFlight&&b?.shotPhysics?.v4665Kind!=='penalty'){
         const progress=clamp(1-p.diveTimer/(p.diveTotal||.88),0,1),reach=clamp(progress*5,0,1)*clamp((1-progress)*3.3,0,1);

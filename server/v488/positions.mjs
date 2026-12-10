@@ -1,5 +1,7 @@
 import {readFileSync} from 'node:fs';
 const observed=JSON.parse(readFileSync(new URL('./observed-positions.json',import.meta.url),'utf8'));
+// Send only role data, not the audit metadata, to the browser.
+const compactObserved=Object.fromEntries(Object.entries(observed).map(([id,row])=>[id,{positions:row.positions}]));
 // V48.8 candidate positional overlay. Does not modify the immutable archive.
 // Catalog variants provide in-game evidence, not proof of real career history.
 // Estimated role compatibility is explicitly marked for subsequent review.
@@ -61,7 +63,7 @@ export function assignPositions(players,observed={}){
 export function patchV488Positions(source){
  if(source.includes('/* V488_POSITION_DATA */'))return source;
  const rep=(a,b)=>{if(source.split(a).length!==2)throw Error('V48.8 position anchor '+a);source=source.replace(a,()=>b);};
- rep('const data={players,clubs,starter,makeStarter:createStarterSquad,formations:FORMATIONS,objectives,','/* V488_POSITION_DATA */const v488AssignOne=('+assignPositions.toString()+')(players,'+JSON.stringify(observed)+');\nconst data={players,clubs,starter,makeStarter:createStarterSquad,formations:FORMATIONS,objectives,');
+ rep('const data={players,clubs,starter,makeStarter:createStarterSquad,formations:FORMATIONS,objectives,','/* V488_POSITION_DATA */const v488AssignOne=('+assignPositions.toString()+')(players,'+JSON.stringify(compactObserved)+');\nconst data={players,clubs,starter,makeStarter:createStarterSquad,formations:FORMATIONS,objectives,');
  rep('byId:new Map(players.map(p=>[p.id,p])),makePlayer};','byId:new Map(players.map(p=>[p.id,p])),makePlayer:(...args)=>v488AssignOne(makePlayer(...args))};');
  rep('const fit=chem39PositionFit(p.pos,positions[i]);','const fit=p.altPositions?.includes(positions[i])?4:chem39PositionFit(p.pos,positions[i]);');
  return source;

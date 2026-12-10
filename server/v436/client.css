@@ -7,3 +7,19 @@
 
 /* V44 visual preview */
 .c436-ultra-preview{position:relative;overflow:hidden;isolation:isolate}.c436-ultra-preview>span,.c436-ultra-preview>small{position:relative;z-index:2;text-shadow:0 1px 5px #000}.v440-preview-stands{position:absolute;inset:8px;display:grid;grid-template-columns:repeat(12,1fr);gap:4px;align-content:center;z-index:-1}.v440-preview-stands i{height:17px;background:var(--u1);border-radius:1px;opacity:.85;animation:v440-wave 1.6s ease-in-out infinite alternate;animation-delay:calc(var(--i)*-90ms)}.v440-preview-stands i:nth-child(even){background:var(--u2)}[data-flags=none] .v440-preview-stands i{animation:none}[data-choreo=none] .v440-preview-stands i{border-radius:30%}[data-choreo=mosaic] .v440-preview-stands i{transform:rotate(8deg)}[data-choreo=crest] .v440-preview-stands i:nth-child(3n){background:var(--u2)}.v440-preview-smoke,.v440-preview-pyro{position:absolute;inset:0;pointer-events:none;z-index:0}.v440-preview-smoke{background:radial-gradient(ellipse at 18% 55%,var(--smoke),transparent 42%),radial-gradient(ellipse at 82% 55%,var(--smoke),transparent 40%);opacity:calc(.5 * var(--intensity));animation:v440-smoke 3s ease-in-out infinite alternate}.v440-preview-pyro{background:radial-gradient(circle at 12% 75%,#fff 0 1%,var(--pyro) 2%,transparent 13%),radial-gradient(circle at 88% 75%,#fff 0 1%,var(--pyro) 2%,transparent 13%);opacity:calc(.9 * var(--intensity))}[data-pyro=false] .v440-preview-pyro,[data-smoke=false] .v440-preview-smoke{display:none}@keyframes v440-wave{to{translate:0 -4px}}@keyframes v440-smoke{to{translate:0 -10px;opacity:.16}}@media(prefers-reduced-motion:reduce){.v440-preview-stands i,.v440-preview-smoke{animation:none}}
+
+/* V48.6 cosmetics are isolated from the existing pack grid. */
+#v486-shop{padding:clamp(12px,2vw,24px);margin:14px 0;border:1px solid #536576;border-radius:16px;background:linear-gradient(140deg,#172535,#0a1422);color:#eaf1f7}
+.v486-shop-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.v486-shop-header h2{margin:5px 0;font-size:clamp(19px,3vw,28px)}.v486-shop-header p,.v486-status{margin:6px 0;color:#aabed0;font-size:13px}
+.v486-offers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px;margin-top:12px}
+.v486-offer{display:flex;flex-direction:column;gap:9px;padding:14px;border:1px solid #45566b;background:linear-gradient(155deg,#223448,#0d1726);border-radius:12px}
+.v486-offer h3{margin:0;font-size:18px}.v486-offer small{font-size:11px;letter-spacing:.08em;color:#acbdcd}
+.v486-kit-views{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#0b1523;border-radius:8px;overflow:hidden}
+.v486-kit-views figure{margin:0;min-width:0;text-align:center}.v486-kit-views canvas{width:100%;height:auto;display:block;aspect-ratio:5/6}
+.v486-kit-views figcaption{font-size:10px;color:#8da2b6;padding:4px}
+.v486-price{color:#f4d284}.v486-dance-preview{width:100%;height:auto;aspect-ratio:3/2;background:#0b1523}
+#v486-shop button{border:1px solid #566e87;border-radius:8px;padding:10px 12px;color:#eaf1f7;background:#243b53;font-weight:800;cursor:pointer}
+#v486-shop button.active,#v486-shop button[data-v486-buy]{background:#d7b76b;color:#131b24;border-color:#e1c47f}
+#v486-shop button:disabled{opacity:.5;cursor:default}
+.c436-shirt[src]{object-fit:contain;max-width:100%;border-radius:5px}

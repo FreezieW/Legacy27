@@ -3,7 +3,7 @@
 import {patchSquadBattleRanks} from '../v471/ranks.mjs';
 import {randomUUID,randomInt,createHash} from 'node:crypto';
 import {originalCatalog} from '../v40/roster.mjs';
-import {PACKS,availability,matchReward} from './economy-config.mjs';
+import {PACKS,LEGACY_REWARD_PACKS,availability,matchReward} from './economy-config.mjs';
 import {compilePackEngine} from './pack-engine.mjs';
 import {assertRegistryOwnership,registerMint,retireRegistry} from './ownership.mjs';
 const ORIGINAL_SHA='bd8bef011952cdfc348526d386e64e4a931fefbc6ef48ade444f72706bfdcf4e';
@@ -13,9 +13,9 @@ function section(source,a,b){const i=source.indexOf(a),j=source.indexOf(b,i+a.le
 const secureMath=Object.create(Math,{random:{value:()=>randomInt(0,2**48-1)/2**48}});
 export function compileLegacyEconomy(source,{clock=Date.now}={}){
  if(createHash('sha256').update(source).digest('hex')!==ORIGINAL_SHA)fail('Original economy verification failed');
- const catalog=originalCatalog(source),DATA=catalog.DATA;const initialNow=clock();let packEngine=compilePackEngine(DATA.players,{now:initialNow}),cachedAvailability=availabilityKey(initialNow);
+ const catalog=originalCatalog(source),DATA=catalog.DATA;const initialNow=clock();function compileEngines(now){const shop=compilePackEngine(DATA.players,{now}),reward=compilePackEngine(DATA.players,{now,specs:LEGACY_REWARD_PACKS});return {...shop,openEarnedStandard:reward.open};}let packEngine=compileEngines(initialNow),cachedAvailability=availabilityKey(initialNow);
  function availabilityKey(now){return DATA.players.filter(p=>availability(p,now).channels.includes('pack')&&availability(p,now).active).map(p=>p.id).join('|');}
- function getPackEngine(now=clock()){const key=availabilityKey(now);if(key!==cachedAvailability){packEngine=compilePackEngine(DATA.players,{now});cachedAvailability=key;}return packEngine;}
+ function getPackEngine(now=clock()){const key=availabilityKey(now);if(key!==cachedAvailability){packEngine=compileEngines(now);cachedAvailability=key;}return packEngine;}
  source=patchSquadBattleRanks(source);
  const chunks=[
   section(source,'function fresh(){','\nlet state;try'),
@@ -41,7 +41,7 @@ export function compileLegacyEconomy(source,{clock=Date.now}={}){
   ...chunks,
   'const invalid=()=>{throw Error("Invalid economy action")};',
   'if(action==="prepare"){if(!state.settings.cameraUpdate3){if(Number(state.settings.zoom)<=1.85)state.settings.zoom=2.05;state.settings.cameraUpdate3=true;}return {state};}',
-  'if(action==="pack"){const earned=args.earnedIndex;let spec,drawn;if(earned===null||earned===undefined){spec=packs.find(p=>p.id===args.packId);if(!spec)invalid();if(state.coins<spec.cost)throw Error("Insufficient coins or invalid balance");drawn=packEngine.open(spec.id);state.coins-=spec.cost;}else{if(!Number.isSafeInteger(earned)||earned<0||earned>=state.unopened.length)invalid();const p=state.unopened[earned];if(!p||typeof args.earnedId!=="string"||p.instanceId!==args.earnedId||!Number.isInteger(p.count)||p.count<1||p.count>5||!Number.isInteger(p.min)||p.min<1||p.min>99)invalid();spec={...p,id:p.type||p.id,rarity:p.rarity||"gold"};drawn=p.seasonReward?(p.standardPack?packEngine.open(p.standardPack):packEngine.earned(spec)):packEngine.earned(spec);state.unopened.splice(earned,1);}const cards=drawn.map(({player,type})=>{const c=mint(player,type);if(spec.seasonReward)c.tradeable=false;return c;});state.cards.push(...cards);state.activity.packsOpened++;const qual=spec.rarity==="bronze"?"bronzePacks":spec.rarity==="silver"?"silverPacks":"goldPacks";state.activity[qual]=(state.activity[qual]||0)+1;save();playPackCinema(spec,cards);}',
+  'if(action==="pack"){const earned=args.earnedIndex;let spec,drawn;if(earned===null||earned===undefined){spec=packs.find(p=>p.id===args.packId);if(!spec)invalid();if(state.coins<spec.cost)throw Error("Insufficient coins or invalid balance");drawn=packEngine.open(spec.id);state.coins-=spec.cost;}else{if(!Number.isSafeInteger(earned)||earned<0||earned>=state.unopened.length)invalid();const p=state.unopened[earned];if(!p||typeof args.earnedId!=="string"||p.instanceId!==args.earnedId||!Number.isInteger(p.count)||p.count<1||p.count>5||!Number.isInteger(p.min)||p.min<1||p.min>99)invalid();spec={...p,id:p.type||p.id,rarity:p.rarity||"gold"};drawn=p.seasonReward?(p.standardPack?packEngine.openEarnedStandard(p.standardPack):packEngine.earned(spec)):packEngine.earned(spec);state.unopened.splice(earned,1);}const cards=drawn.map(({player,type})=>{const c=mint(player,type);if(spec.seasonReward)c.tradeable=false;return c;});state.cards.push(...cards);state.activity.packsOpened++;const qual=spec.rarity==="bronze"?"bronzePacks":spec.rarity==="silver"?"silverPacks":"goldPacks";state.activity[qual]=(state.activity[qual]||0)+1;save();playPackCinema(spec,cards);}',
   'else if(action==="objective"){if(typeof args.id!=="string")invalid();claim(args.id);}',
   'else if(action==="season-goal"){invalid();}',
   'else if(action==="season-level"){invalid();}',

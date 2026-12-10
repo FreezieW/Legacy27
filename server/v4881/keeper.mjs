@@ -147,6 +147,7 @@ function runtime(){
    if(oldOwner===i)continue;
    this.receiveBall(i);
    if(b.owner===i){
+    p.v4881LastClaim={previousOwner:oldOwner,x:b.x,y:b.y,z:b.z,kind:p.v4881Flight?.kind||'standing',tick:this.seconds};
     b.vx=b.vy=b.vz=0;this.keeperHold=0;this.lastTouchPlayer=i;this.lastTouchTeam=p.team;
     b.v41Flight=null;b.v41Loose=null;b.passTarget=null;b.passFromTeam=null;b.passTravel=null;b.passAssist=0;
     this.v438RecordTouch?.(i);

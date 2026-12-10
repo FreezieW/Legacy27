@@ -20,7 +20,8 @@ for(const on of [false,true])for(const version of versions)for(const label of la
   results.push({on,version,...a,claim:s.k.v4881LastClaim||null});
   console.log('V48.8.1 actual scene '+JSON.stringify({...results.at(-1),frames:undefined}));
   if(version==='48.8.1'&&['shielded','outside','backpass'].includes(label))assert(!s.k.v4881LastClaim,'invalid new hand claim '+label);
-  if(version==='48.8.1'&&['front','side','stationary','loose','overrun'].includes(label))assert(s.k.v4881LastClaim,'new physical claim missing '+label);
+  if(version==='48.8.1'&&['front','side','stationary','loose','overrun','slow','sprint','past'].includes(label))assert(s.k.v4881LastClaim,'new physical claim missing '+label);
+  if(version==='48.8.1'&&['front','side','stationary','slow','sprint','past'].includes(label))assert.equal(s.k.v4881LastClaim.previousOwner,20,'claimed real controlled ball '+label);
   if(version==='48.8.1'&&s.k.v4881LastLaunch)assert(!s.k.v4881Flight,'flight failed to recover '+label);
  }finally{Math.random=random;}
 }

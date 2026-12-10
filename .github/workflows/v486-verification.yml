@@ -94,4 +94,5 @@ jobs:
       - run: node scripts/test-v42-app.mjs --spectator
         env:
           V475_FULL_MATCHES: '1'
+          V486_COSMETICS: '1'
       - run: node scripts/test-v42-app.mjs --netcode-receipt

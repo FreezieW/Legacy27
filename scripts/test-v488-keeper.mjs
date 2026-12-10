@@ -88,5 +88,20 @@ try{
   console.log('V48.8 matrix '+JSON.stringify({on,summary}));
  }
  assert.deepEqual(rows.filter(r=>!r.on).map(r=>r.b),rows.filter(r=>r.on).map(r=>r.b),'same home input offline/online');
+ const tackles=[];
+ for(const on of [0,1])for(const v of [0,1])for(const scenario of ['front','side','rear','distant','late-contact']){
+  let won=0,attempts=0;
+  for(let n=1;n<=300;n++){
+   const g=setup(on,v,n*1234567),p=g.players[2],c=g.players[20],b=g.ball;
+   Object.assign(c,{x:0,z:0,face:Math.PI/2,vx:0,vz:0});
+   Object.assign(p,{x:scenario==='rear'?-1.1:scenario==='distant'?2.7:scenario==='late-contact'?2.5:scenario==='side'?.65:1.55,z:scenario==='side'?1.0:0,vx:0,vz:0,standCooldown:0,standTackle:null});
+   Object.assign(b,{owner:20,x:.65,z:0,y:.23,lock:0});
+   if(!g.startStandingTackle(p,c))continue;attempts++;
+   for(let i=0;i<16;i++){if(scenario==='late-contact'&&i===7)p.x=1.55;g.updateStandingTackles(dt);if(b.owner!==20){won++;break;}}
+  }
+  tackles.push({on,v,scenario,attempts,won});
+  if(scenario==='rear'||scenario==='distant')assert.equal(won,0,'unfair tackle succeeded');
+ }
+ console.log('V48.8 tackle matrix '+JSON.stringify(tackles));
  mkdirSync('v488-checks',{recursive:true});writeFileSync('v488-checks/keeper-matrix.json',JSON.stringify(rows,null,2));
 }finally{Math.random=previousRandom;}

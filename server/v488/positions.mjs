@@ -1,7 +1,9 @@
+import {readFileSync} from 'node:fs';
+const observed=JSON.parse(readFileSync(new URL('./observed-positions.json',import.meta.url),'utf8'));
 // V48.8 candidate positional overlay. Does not modify the immutable archive.
 // Catalog variants provide in-game evidence, not proof of real career history.
 // Estimated role compatibility is explicitly marked for subsequent review.
-export function assignPositions(players){
+export function assignPositions(players,observed={}){
  const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
  const identity=p=>norm(p.first)+'|'+norm(p.last);
  const known={
@@ -37,6 +39,8 @@ export function assignPositions(players){
   if(p.pos==='TW'){p.altPositions=[];p.altPositionEvidence='goalkeeper';return p;}
   const pos=canonical(p.pos),candidates=allowed[p.pos]||allowed[pos]||[],k=identity(p);
   const variants=(byIdentity.get(k)||[]).filter(q=>q.id!==p.id&&(q.nation===p.nation||q.nation==='Unbekannt'||p.nation==='Unbekannt')&&q.pos!=='TW').map(q=>canonical(q.pos)).filter(x=>candidates.includes(x)||known[k]?.includes(x));
+  const history=observed[p.id];
+  if(history?.positions?.length){const roles=[...new Set(history.positions.map(canonical))].filter(x=>valid.has(x)&&x!=='TW'&&x!==pos);if(roles.length){p.altPositions=roles;p.altPositionEvidence='historical-lineup-starts';return p;}}
   const base=byId.get(p.baseId),declared=Array.isArray(p.altPositions)?p.altPositions:[];
   const manual=known[k]||[];
   const accepted=[...new Set([...declared,...manual,...variants,...(base?[canonical(base.pos)]:[])])].map(canonical).filter(x=>valid.has(x)&&x!=='TW'&&x!==pos);
@@ -57,15 +61,15 @@ export function assignPositions(players){
 export function patchV488Positions(source){
  if(source.includes('/* V488_POSITION_DATA */'))return source;
  const rep=(a,b)=>{if(source.split(a).length!==2)throw Error('V48.8 position anchor '+a);source=source.replace(a,()=>b);};
- rep('const data={players,clubs,starter,makeStarter:createStarterSquad,formations:FORMATIONS,objectives,','/* V488_POSITION_DATA */const v488AssignOne=('+assignPositions.toString()+')(players);\nconst data={players,clubs,starter,makeStarter:createStarterSquad,formations:FORMATIONS,objectives,');
+ rep('const data={players,clubs,starter,makeStarter:createStarterSquad,formations:FORMATIONS,objectives,','/* V488_POSITION_DATA */const v488AssignOne=('+assignPositions.toString()+')(players,'+JSON.stringify(observed)+');\nconst data={players,clubs,starter,makeStarter:createStarterSquad,formations:FORMATIONS,objectives,');
  rep('byId:new Map(players.map(p=>[p.id,p])),makePlayer};','byId:new Map(players.map(p=>[p.id,p])),makePlayer:(...args)=>v488AssignOne(makePlayer(...args))};');
  rep('const fit=chem39PositionFit(p.pos,positions[i]);','const fit=p.altPositions?.includes(positions[i])?4:chem39PositionFit(p.pos,positions[i]);');
  return source;
 }
 export function patchV488PositionUI(html){
  const rep=(a,b)=>{if(html.split(a).length!==2)throw Error('V48.8 position UI anchor '+a);html=html.replace(a,()=>b);};
- rep('<p>${escapeHtml(p.pos)} · ${escapeHtml(p.club)}</p>','<p>HAUPT: ${escapeHtml(p.pos)} · ${escapeHtml(p.club)}</p><p>ALTERNATIV: ${escapeHtml((p.altPositions||[]).join(" / ")||"—")}</p>');
- rep("['Nation',p.nation],['Verein',p.club],['Liga',p.league],['Gesamt',p.ovr]","['Hauptposition',p.pos],['Alternativpositionen',(p.altPositions||[]).join(' / ')||'—'],['Nation',p.nation],['Verein',p.club],['Liga',p.league],['Gesamt',p.ovr]");
+ rep('<p>${escapeHtml(p.pos)} · ${escapeHtml(p.club)}</p>','<p>HAUPT: ${escapeHtml(p.pos)} · ${escapeHtml(p.club)}</p><p>ALTERNATIV: ${escapeHtml((p.altPositions||[]).join(" / ")||"—")}</p>${p.pos!=="TW"?`<p>${p.altPositionEvidence==="historical-lineup-starts"?"Historische Aufstellungen":"Spielbezogene Positionszuordnung"}</p>`:""}');
+ rep("['Nation',p.nation],['Verein',p.club],['Liga',p.league],['Gesamt',p.ovr]","['Hauptposition',p.pos],['Alternativpositionen',(p.altPositions||[]).join(' / ')||'—'],['Positionsbasis',p.altPositionEvidence==='historical-lineup-starts'?'Historische Aufstellungen':p.pos==='TW'?'Torwart':'Spielbezogene Zuordnung'],['Nation',p.nation],['Verein',p.club],['Liga',p.league],['Gesamt',p.ovr]");
  rep('let choice=others.sort((a,b)=>pById(b.playerId).ovr-pById(a.playerId).ovr);','const wanted=DATA.formations[state.formation][slot],fit=p=>p.pos===wanted||p.altPositions?.includes(wanted)?4:chem39PositionFit(p.pos,wanted);let choice=others.filter(c=>pById(c.playerId)).sort((a,b)=>fit(pById(b.playerId))-fit(pById(a.playerId))||pById(b.playerId).ovr-pById(a.playerId).ovr);');
  rep('title="${escapeHtml(name(p))} · ${Number(p.ovr)} OVR"','title="${escapeHtml(name(p))} · ${Number(p.ovr)} OVR · ${escapeHtml(p.pos)}${p.altPositions?.length?" / "+escapeHtml(p.altPositions.join(" / ")):""}"');
  return html;

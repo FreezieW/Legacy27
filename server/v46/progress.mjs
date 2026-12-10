@@ -1,8 +1,9 @@
+import {grindGroup} from '../v488/grind.mjs';
 import {SEASON,start,end,active,released,period,nextReset,publicNews} from './config.mjs';
 export const allowedModes=new Set(['squad','rivals','playoffs','finals']);
 export const freshSeason=()=>({xp:0,levels:{},groups:{},sbcs:{},matchXp:{},processed:{}});
 const fail=()=>{throw Error('Season action unavailable');};
-const groups=()=>[SEASON.daily,SEASON.weekly,SEASON.milestones,...SEASON.objectives];
+const groups=release=>[SEASON.daily,SEASON.weekly,SEASON.milestones,...SEASON.objectives,grindGroup(release)].filter(Boolean);
 const key=(g,now)=>g.id+'@'+period(g.id,now);
 function qualifies(a,f={}){return !!a&&(!f.nation||a.nation===f.nation)&&(!f.club||a.club===f.club)&&(!f.positions||f.positions.includes(a.pos));}
 export function progressValue(t,m){
@@ -22,30 +23,30 @@ export function progressValue(t,m){
 }
 function addXp(s,n){const before=s.xp;s.xp=Math.min(SEASON.maxXp,s.xp+n);return s.xp-before;}
 const row=(s,k)=>s.groups[k]??(s.groups[k]={counts:{},done:{},claims:{},groupDone:false,groupClaimed:false});
-export function recordMatch(s,m,now){
+export function recordMatch(s,m,now,grindRelease){
  if(!active(now)||(Number.isFinite(m.startedAt)&&m.startedAt<start)||!allowedModes.has(m.mode)||m.regular!==true||typeof m.id!=='string'||s.processed[m.id]||!['win','draw','loss'].includes(m.result)||!Number.isSafeInteger(m.goals)||m.goals<0||!Number.isSafeInteger(m.against)||m.against<0||!m.stats)return {xp:0,matchXp:0,completed:[]};
  s.processed[m.id]=true;
  const before=s.xp,day=period('daily',now),used=s.matchXp[day]||0,grant=50;s.matchXp[day]=used+grant;addXp(s,grant);const completed=[];
- for(const g of groups()){
-  if(!released(g,now)||(Number.isFinite(m.startedAt)&&m.startedAt<Date.parse(g.release)))continue;
+ for(const g of groups(grindRelease)){
+  if(g.id==='season-grind'&&!Number.isFinite(m.startedAt)||!released(g,now)||(Number.isFinite(m.startedAt)&&m.startedAt<Date.parse(g.release)))continue;
   const r=row(s,key(g,now));
-  for(const t of g.tasks){if(r.done[t.id])continue;const n=progressValue(t,m);if(!Number.isSafeInteger(n)||n<0)continue;r.counts[t.id]=Math.min(t.target,(r.counts[t.id]||0)+n);if(r.counts[t.id]===t.target){r.done[t.id]=true;if(t.reward.xp)addXp(s,t.reward.xp);if(!t.reward.coins&&!t.reward.pack&&!t.reward.player)r.claims[t.id]=true;completed.push(g.title+': '+t.title);}}
+  for(const t of g.tasks){if(r.done[t.id])continue;const n=progressValue(t,m);if(!Number.isSafeInteger(n)||n<0)continue;r.counts[t.id]=Math.min(t.target,(r.counts[t.id]||0)+n);if(r.counts[t.id]===t.target){r.done[t.id]=true;if(g.id!=='season-grind'){if(t.reward.xp)addXp(s,t.reward.xp);if(!t.reward.coins&&!t.reward.pack&&!t.reward.player)r.claims[t.id]=true;}completed.push(g.title+': '+t.title);}}
   if(g.reward&&!r.groupDone&&g.tasks.every(t=>r.done[t.id])){r.groupDone=true;if(g.reward.xp)addXp(s,g.reward.xp);if(!g.reward.coins&&!g.reward.pack&&!g.reward.player)r.groupClaimed=true;completed.push(g.title+' abgeschlossen');}
  }
  return {xp:s.xp-before,matchXp:grant,completed};
 }
 function visibleGroup(g,r,k,now){return {...g,key:k,reset:g.id==='daily'||g.id==='weekly'?nextReset(g.id,now):end,groupDone:!!r?.groupDone,groupClaimed:!!r?.groupClaimed,tasks:g.tasks.map(t=>({...t,count:r?.counts[t.id]||0,done:!!r?.done[t.id],claimed:!!r?.claims[t.id]}))};}
-export function viewSeason(s,now){
+export function viewSeason(s,now,grindRelease){
  const shown=now>=start,matchDay=period('daily',now);
- return {id:SEASON.id,name:SEASON.name,start:SEASON.start,end:SEASON.end,status:now<start?'scheduled':active(now)?'active':'archived',xp:s.xp,level:Math.floor(s.xp/SEASON.step),step:SEASON.step,maxXp:SEASON.maxXp,matchXp:s.matchXp[matchDay]||0,matchCap:null,levels:shown?SEASON.levels.map(l=>({...l,unlocked:s.xp>=l.xp,claimed:!!s.levels[l.level]})):[],groups:shown?groups().filter(g=>released(g,now)).flatMap(g=>{const k=key(g,now),items=[visibleGroup(g,s.groups[k],k,now)];if(g.id==='daily'||g.id==='weekly')for(const [old,r] of Object.entries(s.groups))if(old.startsWith(g.id+'@')&&old!==k&&(r.groupDone&&!r.groupClaimed||g.tasks.some(t=>r.done[t.id]&&!r.claims[t.id])))items.push({...visibleGroup(g,r,old,Number(old.split('@')[1])),archived:true});return items;}):[],sbcs:shown?SEASON.sbcs.filter(g=>released(g,now)).map(g=>({...g,done:s.sbcs[g.id]?.done||[],claimed:!!s.sbcs[g.id]?.claimed})):[],news:publicNews(now),serverNow:now};
+ return {id:SEASON.id,name:SEASON.name,start:SEASON.start,end:SEASON.end,status:now<start?'scheduled':active(now)?'active':'archived',xp:s.xp,level:Math.floor(s.xp/SEASON.step),step:SEASON.step,maxXp:SEASON.maxXp,matchXp:s.matchXp[matchDay]||0,matchCap:null,levels:shown?SEASON.levels.map(l=>({...l,unlocked:s.xp>=l.xp,claimed:!!s.levels[l.level]})):[],groups:shown?groups(grindRelease).filter(g=>released(g,now)).flatMap(g=>{const k=key(g,now),items=[visibleGroup(g,s.groups[k],k,now)];if(g.id==='daily'||g.id==='weekly')for(const [old,r] of Object.entries(s.groups))if(old.startsWith(g.id+'@')&&old!==k&&(r.groupDone&&!r.groupClaimed||g.tasks.some(t=>r.done[t.id]&&!r.claims[t.id])))items.push({...visibleGroup(g,r,old,Number(old.split('@')[1])),archived:true});return items;}):[],sbcs:shown?SEASON.sbcs.filter(g=>released(g,now)).map(g=>({...g,done:s.sbcs[g.id]?.done||[],claimed:!!s.sbcs[g.id]?.claimed})):[],news:publicNews(now),serverNow:now};
 }
-export function claim(s,args,now){
+export function claim(s,args,now,grindRelease){
  if(now<start||!args||typeof args!=='object')fail();
  if(args.kind==='level'){const l=SEASON.levels.find(l=>l.level===args.level);if(!l||s.xp<l.xp||s.levels[l.level])fail();s.levels[l.level]=true;return l.reward;}
  if(args.kind==='task'||args.kind==='group'){
-  const k=args.key;if(typeof k!=='string')fail();const g=groups().find(g=>k.startsWith(g.id+'@')),r=s.groups[k];if(!g||!released(g,now)||!r)fail();
+  const k=args.key;if(typeof k!=='string')fail();const g=groups(grindRelease).find(g=>k.startsWith(g.id+'@')),r=s.groups[k];if(!g||!released(g,now)||!r)fail();
   if(args.kind==='group'){if(!g.reward||!r.groupDone||r.groupClaimed)fail();r.groupClaimed=true;return g.reward;}
-  const t=g.tasks.find(t=>t.id===args.task);if(!t||!r.done[t.id]||r.claims[t.id])fail();r.claims[t.id]=true;return t.reward;
+  const t=g.tasks.find(t=>t.id===args.task);if(!t||!r.done[t.id]||r.claims[t.id])fail();r.claims[t.id]=true;if(g.id==='season-grind'&&t.reward.xp)addXp(s,t.reward.xp);return t.reward;
  }
  if(args.kind==='sbc'){const g=SEASON.sbcs.find(g=>g.id===args.id),r=s.sbcs[args.id];if(!g||!released(g,now)||!r||r.claimed||r.done.length!==g.segments.length)fail();r.claimed=true;return g.reward;}
  fail();

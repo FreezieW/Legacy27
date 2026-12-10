@@ -1,3 +1,4 @@
+import {upgrade81} from '../v487/upgrade.mjs';
 import {buyCosmetic} from '../v486/store.mjs';
 import {randomUUID,randomBytes,createHmac} from 'node:crypto';
 import {ReplayQueue} from './replay-queue.mjs';
@@ -80,6 +81,7 @@ export class MarketHost extends MarketStore{
  async economyAction(user,op,action,args={}){
   return this.operation(user,op,['economy',action,args],async c=>{
    const clubs=await this.clubs(c,[user]),before=clubs.get(user),locked=await this.locked(c,user);
+   if(action==='upgrade487-81')return upgrade81(this,c,user,args,clubs,before,locked);
    if(action==='cosmetic486-buy')return buyCosmetic(this,c,user,clubs,args?.id);
    if(action==='pick462-redeem')return redeemPick(this,c,user,args,clubs,before,locked);
    if(action==='season46-claim'||action==='season46-sbc')return seasonAction(this,c,user,action,args,clubs,before,locked,this.seasonClock());

@@ -1,3 +1,4 @@
+import {patchV4881Keeper,patchV4881Presentation} from '../v4881/keeper.mjs';
 import {patchV488Defense} from '../v488/defense.mjs';
 import {patchV488Keeper} from '../v488/keeper.mjs';
 import {patchV487Keeper,patchV487KeeperPresentation} from '../v487/keeper.mjs';
@@ -30,6 +31,7 @@ import {patchV4662Engine} from '../v4662/gameplay.mjs';
 import {patchV465Stats} from '../v465/stats.mjs';
 import {patchV465UI} from '../v465/presentation.mjs';
 export function patchV41Engine(source,version='46.5.2'){
+ if(version==='48.8.1')return patchV4881Keeper(patchV41Engine(source,'48.8'));
  if(version==='48.8')return patchV488Defense(patchV488Keeper(patchV41Engine(source,'48.7')));
  if(version==='48.7')return patchV487Keeper(patchV41Engine(source,'48.3'));
  if(version==='48.3')return patchV483Engine(patchV41Engine(source,'48.2'));
@@ -66,6 +68,7 @@ export function patchV41Engine(source,version='46.5.2'){
  return version==='47.0'?patchV47Engine(patchV4665Engine(patchV4662Engine(patchV4653Engine(patchV4652Engine(base))))):version==='46.6.5'?patchV4665Engine(patchV4662Engine(patchV4653Engine(patchV4652Engine(base)))):version==='46.6.2'?patchV4662Engine(patchV4653Engine(patchV4652Engine(base))):version==='46.5.3'?patchV4653Engine(patchV4652Engine(base)):version==='46.5.2'?patchV4652Engine(base):base;
 }
 export function gameplayV41Html(html,version='46.5.2'){
+ if(version==='48.8.1'){const rendered=gameplayV41Html(html,'48.8'),start=rendered.indexOf('/* LEGACY 27 — self-contained WebGL'),end=rendered.indexOf('</script>',start);if(start<0||end<=start)throw Error('Missing V48.8.1 engine');return patchV4881Presentation(rendered.slice(0,start)+patchV4881Keeper(rendered.slice(start,end))+rendered.slice(end)).replace('name="legacy-release" content="48.8"','name="legacy-release" content="48.8.1"');}
  if(version==='48.8'){const rendered=gameplayV41Html(html,'48.7'),start=rendered.indexOf('/* LEGACY 27 — self-contained WebGL'),end=rendered.indexOf('</script>',start);if(start<0||end<=start)throw Error('Missing V48.8 engine');return (rendered.slice(0,start)+patchV488Defense(patchV488Keeper(rendered.slice(start,end)))+rendered.slice(end)).replace('name="legacy-release" content="48.7"','name="legacy-release" content="48.8"');}
  if(version==='48.7'){const rendered=gameplayV41Html(html,'48.4'),start=rendered.indexOf('/* LEGACY 27 — self-contained WebGL'),end=rendered.indexOf('</script>',start);if(start<0||end<=start)throw Error('Missing V48.7 engine');return patchV487KeeperPresentation(rendered.slice(0,start)+patchV487Keeper(rendered.slice(start,end))+rendered.slice(end)).replace('name="legacy-release" content="48.4"','name="legacy-release" content="48.7"');}
  if(version==='48.4')return patchV484Stadium(patchV484Crowd(gameplayV41Html(html,'48.3'))).replace('name="legacy-release" content="48.3"','name="legacy-release" content="48.4"');

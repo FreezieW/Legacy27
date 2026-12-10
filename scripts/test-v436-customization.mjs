@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {KITS,defaults,validateConfig,contrasts,available,resolveKits,makeSelection,choose,selectionPacket,situations} from '../server/v436/rules.mjs';
-const a=defaults(),b=defaults();assert.deepEqual(validateConfig(a),a);assert.equal(Object.keys(KITS).length,8);
+const a=defaults(),b=defaults();assert.deepEqual(validateConfig(a),a);assert.equal(Object.values(KITS).filter(k=>!k.cosmetic).length,8);assert.equal(Object.values(KITS).filter(k=>k.cosmetic).length,3);
 const c=structuredClone(a);c.kits.home='midnight';c.kits.away='amber';c.kits.third=null;c.celebration=2;c.ultras.primary='#ffcc00';c.ultras.secondary='#222222';c.ultras.pyroColor='#ff0000';c.ultras.smokeColor='#ffffff';c.ultras.flags='checkered';c.ultras.banner='TEST CLUB';c.ultras.choreography='crest';c.ultras.intensity=15;for(const [k,fields] of Object.entries(situations))for(const field of fields)c.ultras.events[k][field]=false;assert.deepEqual(validateConfig(c),c);
 for(const mutate of [x=>x.kits.home='bad',x=>x.kits.away=x.kits.home,x=>x.celebration=99,x=>x.ultras.primary='url(x)',x=>x.ultras.intensity=101,x=>x.ultras.events.goal.pyro='yes',x=>x.ultras.banner='x'.repeat(33)]){const x=defaults();mutate(x);assert.throws(()=>validateConfig(x),{status:400});}
 for(const id of Object.keys(KITS))for(const other of Object.keys(KITS)){const x=defaults(),y=defaults();x.kits.home=id;y.kits.away=other;const pair=resolveKits([x,y],[id,other]);assert(contrasts(KITS[pair[0]],KITS[pair[1]]),pair.join('/'));}

@@ -133,7 +133,7 @@ window.LegacyV42={
   if(needsRewardRefresh){const d=await window.__legacyV42RewardRefresh?.();if(!d)throw Error('Vereinsfortschritt wird synchronisiert.');needsRewardRefresh=false;}
   adoptProof();if(proofTask)await proofTask;
   if(proof&&!await finishProof())throw Error('Matchbelohnung wird noch automatisch geprüft. Bitte versuche den Matchstart erneut.');
-  return post('match-start',{mode,club:club??null,engineVersion:'48.7'});
+  return post('match-start',{mode,club:club??null,engineVersion:'48.8'});
  },
  attachTrace:(game,ticket)=>{
   const rec=game.__legacyV42Trace=attachTraceRecorder(game);let offset=0,pendingChunk=null,sending=false,disabled=false;

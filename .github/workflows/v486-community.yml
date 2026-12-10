@@ -1,0 +1,73 @@
+name: V48.6 Community Cosmetics acceptance
+on:
+  push:
+    branches: [v486-community-cosmetics]
+  workflow_dispatch:
+concurrency:
+  group: v486-community
+  cancel-in-progress: true
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm test
+      - run: node scripts/test-v485-reconciliation.mjs
+      - run: node --check server/v486/shop.mjs
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: fixture
+          POSTGRES_DB: fixture
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:fixture@127.0.0.1:5432/fixture
+      V42_TEST_ISOLATED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run build
+      - run: node scripts/test-v486-purchases.mjs
+      - run: node scripts/test-v42-app.mjs
+      - run: npm run test:integration
+  browser:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: fixture
+          POSTGRES_DB: fixture
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:fixture@127.0.0.1:5432/fixture
+      V42_TEST_ISOLATED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/test-v42-app.mjs --cosmetics
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v486-real-renderer
+          path: v486-checks/
+      - run: node scripts/test-v42-app.mjs --spectator
+      - run: node scripts/test-v42-app.mjs --netcode-receipt

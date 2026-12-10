@@ -182,6 +182,12 @@ st.kind=this.v474Technique||b.shotPhysics?.v47Technique||b.shotPhysics?.variant|
     const celebration=this.celebrationTimer>0&&p.team===this.lastGoalTeam,style=this.opts?.visualCelebrations?.[p.team]??this.goalStyle;
     const throwIn=this.restart?.index===i&&this.restart?.type==='throwin';
     const cheer=celebration?Math.sin((3.15-this.celebrationTimer)*7):0;
+    // Render-only dances. They never write the canonical player, timer, RNG or ball.
+    const dance=celebration&&!keeper&&p.index===this.lastGoalScorer%11&&[3,4,5].includes(style)&&this.goalFlow?.phase!=='limbs';
+    const danceAge=dance?clamp(3.15-this.celebrationTimer,0,3.15):0;
+    const envelope=dance?clamp(danceAge/.22,0,1)*clamp((3.15-danceAge)/.30,0,1):0;
+    const beat=danceAge*Math.PI*2*(style===3?2.45:style===4?2.05:1.75),pulse=Math.sin(beat),bounce=Math.abs(pulse);
+    const danceForward=dance&&style===3?.65*danceAge*envelope:0,danceSide=dance&&style===5?.16*pulse*envelope:0;
     const ended=this.ended&&this.score,won=ended&&this.score[p.team]>this.score[1-p.team];
     const disappointed=(ended&&this.score[p.team]<this.score[1-p.team])||(this.celebrationTimer>0&&!celebration);
     if(this.restart?.type==='goalkick'&&!st.wasGoalKick&&st.wasShooter)st.miss=1;
@@ -204,13 +210,13 @@ st.kind=this.v474Technique||b.shotPhysics?.v47Technique||b.shotPhysics?.variant|
     const roll=(celebration?cheer*.045:0)+st.turn+.15*feint+dive*1.48*(p.diveDirection||1)*(-sn||1);
     const cp=Math.cos(lean),sp=Math.sin(lean),cr=Math.cos(roll),sr=Math.sin(roll);
     const shield=owns&&this.v4665Shielded&&this.players?.some(q=>q.team!==p.team&&Math.hypot(q.x-p.x,q.z-p.z)<1.9&&this.v4665Shielded(q,p,b))?1:0;
-    const crouch=.04*st.miss+.045*shield+(keeper?.12:0)+.16*(p.stumbleTimer>0?arc(p.stumbleTimer/.55):0)+.45*slide+.5*dive;
-    const lift=(dive&&p.diveHeight==='high'?.39*dive:0)+(p.v465JumpY||0)+(p.wallJump>0?.16:0)+aerial*(header?.34:bike?.48:.1)+(celebration&&style===0?Math.abs(cheer)*.13:0);
+    const crouch=.065*envelope+.04*st.miss+.045*shield+(keeper?.12:0)+.16*(p.stumbleTimer>0?arc(p.stumbleTimer/.55):0)+.45*slide+.5*dive;
+    const lift=(dive&&p.diveHeight==='high'?.39*dive:0)+(p.v465JumpY||0)+(p.wallJump>0?.16:0)+aerial*(header?.34:bike?.48:.1)+(celebration&&style===0?Math.abs(cheer)*.13:0)+envelope*bounce*(style===4?.16:.085);
     function point(x,y,z){
       // Move the entire head and its attachments together through contact and recovery.
       if(y>1.49&&Math.abs(x)<.14)z+=header*.072*clamp((y-1.49)/.1,0,1);
       const dy=y-.89,ry=dy*cp-z*sp,rz=z*cp+dy*sp,rx=x*cr+ry*sr;
-      return [p.x+h*(cs*rx+sn*rz),h*(.89+ry*cr-x*sr-crouch+lift),p.z+h*(-sn*rx+cs*rz)];
+      return [p.x+h*(cs*(rx+danceSide)+sn*(rz+danceForward)),h*(.89+ry*cr-x*sr-crouch+lift),p.z+h*(-sn*(rx+danceSide)+cs*(rz+danceForward))];
     }
     const mesh=name=>r.gl?name:(shapes[name]?'sphere':name);
     function blob(name,x,y,z,w,height,d,col){
@@ -301,7 +307,8 @@ st.kind=this.v474Technique||b.shotPhysics?.v47Technique||b.shotPhysics?.variant|
       const ankleX=side*(footSet+.025*shield)+(kicking&&st.kind==='finesse'?kick*.16:0)+side*.115+swing*lateral*.22+sweep;
       const ankleZ=swing*.34*direction+reach+follow*.69+touch+drag-(kicking?charge*.31:0)+(kicking?receive*.12:0);
       const ankleY=.09+(kicking?receive*Math.min(.35,st.receiveHeight||0)*.35:0)+crouch*(1-slide)*(1-dive)+Math.max(0,side*Math.cos(st.phase))*stride*.16+follow*.31;
-      const ankle=point(ankleX,ankleY,ankleZ);
+      const danceStep=side*pulse;
+      const ankle=point(ankleX+envelope*(style===4?side*(.04+.26*Math.max(0,danceStep)):style===5?side*.09+.06*pulse:side*.015),ankleY+envelope*Math.max(0,danceStep)*(style===4?.10:.12),ankleZ+envelope*(style===3?.23*danceStep:style===4?-.025: .055*danceStep));
       const footKey=side<0?'leftPlant':'rightPlant';
       const stance=side*Math.cos(st.phase)<0&&stride>.06&&!kick&&!skill&&!aerial&&!dive&&!slide&&!p.standTackle&&!celebration;
       if(stance){
@@ -334,6 +341,22 @@ st.kind=this.v474Technique||b.shotPhysics?.v47Technique||b.shotPhysics?.variant|
       const elbow=point(side*(.233*width+raise*.22+Math.abs(releaseArm)+Math.abs(readyArm)),1.18+raise*.48+header*.18,.02+swingArm*.16+releaseArm-readyArm);
       const catching=keeper&&(owns||p.v465JumpY>0||punch>0);
       const hand=point(side*(catching?.105:.223+raise*.35+dive*.12),.992+raise+dive*(p.diveHeight==='high'?.68:.36)+(catching?.25:0)+punch*.36,.082+swingArm*.22+stride*.068-.12*shield+(catching?.17:0));
+      if(dance){
+        const mix=(a,b)=>{for(let k=0;k<3;k++)a[k]+=(b[k]-a[k])*envelope;};
+        let eh,hh;
+        if(style===3){
+          const eyes=Math.pow(Math.max(0,Math.sin(danceAge*Math.PI*2*.83)),3),swing=side*pulse;
+          eh=point(side*(.29-.07*eyes),1.18+.31*eyes,.03+.09*swing+.07*eyes);
+          hh=point(side*(.22-.14*eyes),1.06+.55*eyes,.11+.13*swing+.09*eyes);
+        }else if(style===4){
+          eh=side===1?point(.29,1.48,.10):point(-.32,1.10,.02);
+          hh=side===1?point(.035,1.71,.135):point(-.34,.93,.12+.07*pulse);
+        }else{
+          eh=point(side*.23,1.16+.04*pulse,.12);
+          hh=point(side*.034+.085*pulse,1.29+.08*Math.cos(beat),.23);
+        }
+        mix(elbow,eh);mix(hand,hh);
+      }
       if(keeper&&(dive||punch)&&Number.isFinite(st.contactX)){
         const tx=st.contactX-hand[0],ty=st.contactY-hand[1],tz=st.contactZ-hand[2];
         const weight=Math.min(.83,.27/Math.max(.01,Math.hypot(tx,ty,tz)))*(dive||punch);
@@ -354,6 +377,11 @@ st.kind=this.v474Technique||b.shotPhysics?.v47Technique||b.shotPhysics?.variant|
         draw('sphere',hand[0]+side*.044*h,hand[1]+.014*h,hand[2]+.025*h,.048*h,.075*h,.052*h,trim,yaw);
       }
       draw('sphere',...hand,(keeper?.122:.075)*h,(keeper?.154:.101)*h,.084*h,keeper?trim:skin,yaw);
+      // The procedural rig has no finger bones; two short segments form the L.
+      if(dance&&style===4&&side===1&&envelope>.55){
+        const a=point(.035,1.72,.15),b=point(.035,1.80,.15),c=point(-.035,1.72,.15);
+        limb('arm',a,b,.025,.025,skin);limb('arm',a,c,.025,.025,skin);
+      }
     }
     batch?.flush();
     if(i===this.active){

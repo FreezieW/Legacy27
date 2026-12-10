@@ -267,10 +267,10 @@ st.kind=this.v474Technique||b.shotPhysics?.v47Technique||b.shotPhysics?.variant|
     const throwIn=this.restart?.index===i&&this.restart?.type==='throwin';
     const cheer=celebration?Math.sin((3.15-this.celebrationTimer)*7):0;
     // Render-only dances. They never write the canonical player, timer, RNG or ball.
-    const dance=celebration&&!keeper&&p.index===this.lastGoalScorer%11&&[3,4,5].includes(style)&&this.goalFlow?.phase!=='limbs';
+    const dance=celebration&&!keeper&&Number.isInteger(this.lastGoalScorer)&&p.index===this.lastGoalScorer%11&&style>=3&&style<=5&&this.goalFlow?.phase!=='limbs';
     const danceAge=dance?clamp(3.15-this.celebrationTimer,0,3.15):0;
     const envelope=dance?clamp(danceAge/.22,0,1)*clamp((3.15-danceAge)/.30,0,1):0;
-    const beat=danceAge*Math.PI*2*(style===3?2.45:style===4?2.05:1.75),pulse=Math.sin(beat),bounce=Math.abs(pulse);
+    const beat=danceAge*Math.PI*2*(style===3?2.45:style===4?2.05:1.75),pulse=dance?Math.sin(beat):0,bounce=Math.abs(pulse);
     const danceForward=dance&&style===3?.65*danceAge*envelope:0,danceSide=dance&&style===5?.16*pulse*envelope:0;
     const ended=this.ended&&this.score,won=ended&&this.score[p.team]>this.score[1-p.team];
     const disappointed=(ended&&this.score[p.team]<this.score[1-p.team])||(this.celebrationTimer>0&&!celebration);
@@ -334,7 +334,6 @@ st.kind=this.v474Technique||b.shotPhysics?.v47Technique||b.shotPhysics?.variant|
     r.layer=4;this.v4664Shadow?.(p.x,p.z,.8,.36,yaw);
     const breath=.009*Math.sin(now*2+p.index),chest=1.43+breath;
     limb('jersey',point(0,.98,0),point(0,chest,0),.43*width,.27,shirt);
-    if(!keeper&&kit?.cosmetic)cosmeticPrint(r,batch,kit.cosmetic,point(0,.98,0),point(0,chest,0),.43*width,.27,h,yaw);
     limb('shorts',point(0,.82,0),point(0,1.01,0),.34*width,.25,shorts);
     const trim=pigment(kit?.secondary||'#e4e7e8');
     if(kit?.pattern&&kit.pattern!=='solid')for(const side of [-1,1]){
@@ -469,6 +468,7 @@ st.kind=this.v474Technique||b.shotPhysics?.v47Technique||b.shotPhysics?.variant|
       }
     }
     batch?.flush();
+    if(!keeper&&kit?.cosmetic)cosmeticPrint(r,null,kit.cosmetic,point(0,.98,0),point(0,chest,0),.43*width,.27,h,yaw);
     if(i===this.active){
       r.draw('cyl',p.x,.035,p.z,1.1,.018,1.1,pigment('#4af3df'));
       r.draw('cube',p.x,2.2,p.z,.24,.11,.24,pigment('#4af3df'),Math.PI/4);

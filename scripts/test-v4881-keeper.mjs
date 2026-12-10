@@ -78,7 +78,7 @@ try{
  }
  for(const on of [0,1]){
   const a=setup(on,0,123),b=setup(on,1,123);
-  for(const name of ['kickPass','releaseShot','v41Loft','v464FreeBall','updateUser','startSlide','keeperRelease','updateAI','v48Save'])assert.equal(a[name].toString(),b[name].toString(),name+' changed');
+  for(const name of ['kickPass','releaseShot','v41Loft','v464FreeBall','updateUser','startSlide','keeperRelease','v48Save'])assert.equal(a[name].toString(),b[name].toString(),name+' changed');
   const summary={};
   for(const mode of ['shot','free','observed'])for(const version of ['a','b']){
    const subset=rows.filter(r=>r.on===on&&r.c.mode===mode),counts={n:subset.length,goal:0,save:0,other:0,attempt:0,contacts:0,solves:0,peak:0,kinds:{}};

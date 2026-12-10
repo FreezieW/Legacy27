@@ -2,10 +2,20 @@ import assert from 'node:assert/strict';
 import WebSocket from 'ws';
 import {setTimeout as delay} from 'node:timers/promises';
 import {chromium} from 'playwright';
+import {defaults} from '../server/v436/rules.mjs';
 export async function testSpectatorApp({base,reg,req,pool,accounts}){
  assert.equal(new URL(base).hostname,'127.0.0.1');
  const [a,b]=accounts,view=await reg('SpectatorFixture'),view2=await reg('SpectatorTwo'),stranger=await reg('SpectatorOther');
  const all=[a,b,view,view2,stranger];for(const u of all)await req(u,'club');
+ const cosmeticTest=process.env.V486_COSMETICS==='1';
+ const paidKits=['community-midnight','community-neon','community-street'];
+ if(cosmeticTest){
+  assert(/^legacy_v40_test_[a-f0-9]{24}$/.test((await pool.query('SELECT current_schema() AS name')).rows[0].name));
+  await pool.query("UPDATE legacy_clubs SET state=jsonb_set(state,'{coins}',to_jsonb(22500::integer)),revision=revision+1 WHERE user_id=$1",[a.id]);
+  for(const id of [...paidKits,'griddy'])assert((await req(a,'economy',{action:'cosmetic486-buy',args:{id}})).owned);
+  const config=defaults();config.kits={home:paidKits[0],away:paidKits[1],third:paidKits[2]};config.celebration=3;
+  const response=await fetch(base+'/api/v436/customization',{method:'PUT',headers:{Cookie:a.cookie,Origin:base,'Content-Type':'application/json'},body:JSON.stringify({config,revision:0})});assert.equal(response.status,200,await response.clone().text());
+ }
  const before=(await req(view,'club')).state;
  const peers=[],errors=[];
  const until=async(predicate,label,ms=35000)=>{const end=Date.now()+ms;while(!await predicate()){if(Date.now()>end)throw Error('Timeout '+label);await delay(60);}};
@@ -45,6 +55,7 @@ export async function testSpectatorApp({base,reg,req,pool,accounts}){
   await page.evaluate(()=>{const original=LegacyParity.createReplica;LegacyParity.createReplica=function(...args){const replica=original(...args);lab.replica=replica;lab.scene=args[0];return replica;};});
   pa.send({type:'queue',mode:'rivals'});pb.send({type:'queue',mode:'rivals'});
   await until(()=>pa.last('snapshot')&&!pa.last('snapshot').data.waiting&&pb.last('snapshot')&&!pb.last('snapshot').data.waiting,'active players');
+  if(cosmeticTest){const k=pa.last('kit-final')?.kit;assert(k&&paidKits.includes(k.selected[pa.match.side])&&k.celebrations[pa.match.side]===3);assert.deepEqual(pb.last('kit-final')?.kit,k);}
   const metrics=[];
   async function sample(n){for(const p of [pa,pb]){p.arrivals.length=0;p.sizes.length=0;p.send({type:'controls',x:.6,z:.1,keys:0,sprint:true,second:false,charge:0});}
    const rtts=[];for(let i=0;i<5;i++){const stamp=performance.now();pa.send({type:'ping',stamp});await until(()=>pa.last('pong')?.stamp===stamp,'ping',2000);rtts.push(performance.now()-stamp);await delay(600);}
@@ -56,6 +67,7 @@ export async function testSpectatorApp({base,reg,req,pool,accounts}){
   await page.locator('#v40-connect').click();
   const watch=page.locator('[data-v481-watch][data-target="'+a.id+'"]');await watch.waitFor({state:'visible',timeout:30000});
   await watch.click();await page.waitForFunction(()=>lab.scene&&lab.messages.some(m=>m.type==='spectator-start'));
+  if(cosmeticTest){const k=await page.evaluate(()=>lab.messages.find(m=>m.type==='spectator-start').room.kit);assert(paidKits.includes(k.selected[pa.match.side]));assert.equal(k.celebrations[pa.match.side],3);}
   assert(await page.locator('#match-root.v481-spectator').isVisible());assert(!(await page.locator('#joystick').isVisible()));assert.equal(await page.locator('#action-grid .act:visible').count(),0);
   await page.waitForFunction(()=>lab.messages.some(m=>m.type==='spectator-frame'),null,{timeout:30000});
   const beforeActions=await page.evaluate(()=>lab.sent.filter(m=>['action','controls','ready','forfeit','half-ready','skipReplay'].includes(m.type)).length);
@@ -97,6 +109,7 @@ export async function testSpectatorApp({base,reg,req,pool,accounts}){
   assert.equal(await host.evaluate(()=>lab.sent.filter(m=>m.type==='spectator-state').length),0);
   pv.messages.length=0;pv.frames=0;pv.send({type:'spectator-join',target:a.id});
   await until(()=>pv.last('spectator-start')?.room.mode==='squad','actual Squad Battles metadata');
+  if(cosmeticTest){const k=pv.last('spectator-start').room.kit;assert(k&&paidKits.includes(k.selected[0]));assert.equal(k.celebrations[0],3);console.log('V48.6 purchased cosmetic kit and celebration IDs verified in real online and offline spectator streams');}
   await until(()=>pv.frames>0,'actual Squad Battles frames');
   const bytes=pv.messages.filter(m=>m.type==='spectator-frame').map(m=>Buffer.byteLength(JSON.stringify(m)));
   assert(bytes.length>0&&bytes.every(x=>x<24000));

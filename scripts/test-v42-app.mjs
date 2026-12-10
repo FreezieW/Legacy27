@@ -42,7 +42,7 @@ async function reg(name){
 }
 async function req(a,route,params=null,expected=200){
  const init={headers:{Cookie:a.cookie,Origin:base},signal:AbortSignal.timeout(90000)};
- if(params!==null){init.method='POST';init.headers['Content-Type']='application/json';init.body=JSON.stringify({...params,...(route==='match-start'?{engineVersion:'48.8'}:{}),op:params.op||randomUUID()});}
+ if(params!==null){init.method='POST';init.headers['Content-Type']='application/json';init.body=JSON.stringify({...params,...(route==='match-start'?{engineVersion:'48.8.1'}:{}),op:params.op||randomUUID()});}
  const res=await fetch(base+'/api/v42/'+route,init),data=await res.json();assert.equal(res.status,expected,route+': '+JSON.stringify(data).slice(0,200));return data;
 }
 async function save(a,view,state,expected){

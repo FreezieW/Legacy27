@@ -1,0 +1,43 @@
+name: V48.8 phase 1 SBC and positions
+on:
+  push:
+    branches: [v488-gameplay-progression]
+  workflow_dispatch:
+concurrency:
+  group: v488-phase1-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  phase1:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: fixture
+          POSTGRES_DB: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://fixture:fixture@127.0.0.1:5432/fixture
+      V42_TEST_ISOLATED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --omit=dev
+      - run: npm run build
+      - run: node scripts/test-v488-positions.mjs
+      - run: node scripts/test-v42-app.mjs --upgrade487
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v488-position-review
+          path: v488-checks/
+          if-no-files-found: ignore

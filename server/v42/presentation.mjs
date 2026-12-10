@@ -88,6 +88,8 @@ export function decorateV42(html){
  replace("<div class=\"pack-reveal\">${cardHTML(pById(c.playerId),{size:'small'})}</div>","<div class=\"pack-reveal\">${cardHTML(pById(c.playerId),{size:'small',variant:c.type})}<small>${c.type==='rare'?'SELTEN · ':''}Schnellverkauf ◉ ${number(window.LegacyV42?.quicksell(pById(c.playerId),c)??0)}</small></div>");
  html=decoratePicks(decorateSeason(decorateTotwNews(decorateV436(decorateCards(html,{totw:true})))));
  replace('<div class="shop38-tabs">','<section id="v486-shop" aria-label="Community Cosmetics"></section><div class="shop38-tabs">');
+ replace('function shopPage(){','function shopPage(){queueMicrotask(()=>window.LegacyCosmetics?.mount());');
+ replace('</head>','<link rel="stylesheet" href="/v486/shop.css"><script type="module" src="/v486/shop.mjs"></script></head>');
  return html;
 }
 

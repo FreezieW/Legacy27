@@ -32,7 +32,7 @@ jobs:
       - run: node scripts/test-v475-wire.mjs --v483 --load && node scripts/test-v475-interpolation.mjs && node scripts/test-v474-network.mjs && node scripts/test-v485-reconciliation.mjs
   upgrade-and-visual:
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:16
@@ -62,7 +62,9 @@ jobs:
       - run: npm install --no-save --package-lock=false playwright@1.56.1
       - run: npx playwright install chromium --with-deps
       - run: node scripts/test-v42-app.mjs --cosmetics
+      - run: node scripts/test-v4881-wire.mjs
       - run: node scripts/test-v4881-visual.mjs
+      - run: node scripts/test-v4881-full-render.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

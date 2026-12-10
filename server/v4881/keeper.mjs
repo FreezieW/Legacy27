@@ -109,8 +109,10 @@ function runtime(){
   if(flightActive(p))return {x:p.x,z:p.z};
   if(b.owner===this.players.indexOf(p)){p.v4881Read=null;return old.v48KeeperPlan.call(this,p,b,dt);}
   if(safeApproach(this,p,b)){
+   // Already touching the physical standing shape: do not jump away from a reachable ball.
+   if(old.v41KeeperContact.call({},p,b,0))return {x:p.x,z:p.z};
    if(dist(p,b)>.36&&dist(p,b)<1.85){
-    const dx=b.x-p.x,dz=b.z-p.z,kind=Math.abs(dz)>.42?'low':'mid';
+    const dx=b.x-p.x,dz=b.z-p.z,kind='low';
     begin(p,launch(p,dx,dz,kind,null,true));return {x:p.x,z:p.z};
    }
    return {x:b.x,z:b.z};
@@ -148,6 +150,7 @@ function runtime(){
    this.receiveBall(i);
    if(b.owner===i){
     p.v4881LastClaim={previousOwner:oldOwner,x:b.x,y:b.y,z:b.z,kind:p.v4881Flight?.kind||'standing',tick:this.seconds};
+    if(!flightActive(p)){const f=launch(p,0,0,'low',null,true);f.up=0;f.air=0;f.total=.42;begin(p,f);}
     b.vx=b.vy=b.vz=0;this.keeperHold=0;this.lastTouchPlayer=i;this.lastTouchTeam=p.team;
     b.v41Flight=null;b.v41Loose=null;b.passTarget=null;b.passFromTeam=null;b.passTravel=null;b.passAssist=0;
     this.v438RecordTouch?.(i);

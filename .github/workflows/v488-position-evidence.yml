@@ -4,30 +4,32 @@ on:
     branches: [v488-gameplay-progression]
     paths:
       - .github/workflows/v488-position-evidence.yml
-      - scripts/review-v488-positions.py
-      - scripts/export-v488-position-evidence.mjs
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   source-review:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: npm install --omit=dev
-      - run: npm run build
-      - run: node scripts/export-v488-position-evidence.mjs
-      - name: Fetch public historical data in isolated runner
-        run: |
-          for f in players game_lineups; do
-            curl --fail --location --retry 2 --max-time 180 "https://pub-e682421888d945d684bcae8890b0ec20.r2.dev/data/$f.csv.gz" -o "v488-position-evidence/$f.csv.gz"
-          done
-      - run: python3 scripts/review-v488-positions.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
           name: v488-position-evidence
-          path: v488-position-evidence/review.json
+          run-id: 48533361346
+          github-token: ${{ github.token }}
+      - name: Export compact verified mapping from isolated evidence artifact
+        run: |
+          python3 - <<'PY'
+          import json,re
+          d=json.load(open('review.json'))
+          e=d['evidence']
+          valid={'ST','MS','LF','RF','ZOM','ZM','ZDM','LM','RM','LV','RV','IV'}
+          assert len(e)==860
+          for key,row in sorted(e.items()):
+              assert re.fullmatch(r'[A-Za-z0-9_-]+',key)
+              pos=row['positions']
+              assert pos and len(set(pos))==len(pos) and set(pos)<=valid
+              assert all(row['starts'][p]>=3 for p in pos)
+              print('V488_MAPPING '+json.dumps([key,pos,row['sourceId'],[row['starts'][p] for p in pos]],separators=(',',':')))
+          PY

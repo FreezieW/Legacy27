@@ -21,7 +21,7 @@ function verify(t){
  throw prior||Error('Match verification failed');
 }
 function checkpoint(t){
- if(!['46.5.3','46.6.2','46.6.5','47.0','47.2','47.3','48.0','48.2','48.3','48.7','48.8'].includes(t.version)||!Number.isInteger(t.offset)||t.offset<0||!Array.isArray(t.trace?.events)||t.trace.events.length<1||t.trace.events.length>MAX_EVENTS||!Number.isInteger(t.trace.ticks)||t.trace.ticks<1||t.trace.ticks>MAX_TICKS||t.trace.ticks*1000/60>t.elapsed+2000)return {accepted:false};
+ if(!['46.5.3','46.6.2','46.6.5','47.0','47.2','47.3','48.0','48.2','48.3','48.7','48.8','48.8.1'].includes(t.version)||!Number.isInteger(t.offset)||t.offset<0||!Array.isArray(t.trace?.events)||t.trace.events.length<1||t.trace.events.length>MAX_EVENTS||!Number.isInteger(t.trace.ticks)||t.trace.ticks<1||t.trace.ticks>MAX_TICKS||t.trace.ticks*1000/60>t.elapsed+2000)return {accepted:false};
  const now=Date.now();for(const [k,s] of sessions)if(now-s.at>90000)sessions.delete(k);
  let s=sessions.get(t.key);
  if(t.offset===0){if(t.trace.ticks>900||!s&&sessions.size>=3)return {accepted:false};s={version:t.version,verifier:createTraceVerifier(make(t.version),t.options,t.seed,bench(t)),events:[],ticks:0,at:now};sessions.set(t.key,s);}

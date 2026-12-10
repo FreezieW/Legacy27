@@ -36,7 +36,7 @@ export function assignPositions(players){
  function one(p){
   if(p.pos==='TW'){p.altPositions=[];p.altPositionEvidence='goalkeeper';return p;}
   const pos=canonical(p.pos),candidates=allowed[p.pos]||allowed[pos]||[],k=identity(p);
-  const variants=(byIdentity.get(k)||[]).filter(q=>q.id!==p.id&&(q.nation===p.nation||q.nation==='Unbekannt'||p.nation==='Unbekannt')&&q.pos!=='TW').map(q=>canonical(q.pos));
+  const variants=(byIdentity.get(k)||[]).filter(q=>q.id!==p.id&&(q.nation===p.nation||q.nation==='Unbekannt'||p.nation==='Unbekannt')&&q.pos!=='TW').map(q=>canonical(q.pos)).filter(x=>candidates.includes(x)||known[k]?.includes(x));
   const base=byId.get(p.baseId),declared=Array.isArray(p.altPositions)?p.altPositions:[];
   const manual=known[k]||[];
   const accepted=[...new Set([...declared,...manual,...variants,...(base?[canonical(base.pos)]:[])])].map(canonical).filter(x=>valid.has(x)&&x!=='TW'&&x!==pos);

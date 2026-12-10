@@ -7,7 +7,7 @@ export function createCustomization({pool,catalog}){
   const c=validateConfig(value);await assertOwnedConfig(pool,id,c);if(!Number.isSafeInteger(revision)||revision<0)throw Object.assign(Error('Ungültige Revision'),{status:400});
   const result=revision===0?await pool.query('INSERT INTO legacy_v436_customization(user_id,config) VALUES($1,$2::jsonb) ON CONFLICT DO NOTHING RETURNING revision',[id,JSON.stringify(c)]):await pool.query('UPDATE legacy_v436_customization SET config=$2::jsonb,revision=revision+1,updated_at=now() WHERE user_id=$1 AND revision=$3 RETURNING revision',[id,JSON.stringify(c),revision]);
   if(!result.rowCount)throw Object.assign(Error('Personalisierung wurde auf einem anderen Gerät geändert.'),{status:409});
-  return {config:c,revision:Number(result.rows[0].revision)};
+  return {config:c,revision:Number(result.rows[0].revision),owned:await owned(pool,id)};
  }
  async function stats(id){
   // Server-persisted card statistics (not client-supplied statistics); older

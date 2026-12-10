@@ -55,6 +55,7 @@ function runtime(){
   const f=p.v4881Flight;
   if(!f)return old.v4651IntegratePlayer.call(this,p,dt);
   if(!free(this)){finish(p);return;}
+  if(f.claim&&this.ball.owner!==this.players.indexOf(p)){const c=this.players[this.ball.owner];if(c&&c.team!==p.team&&this.v4665Shielded?.(p,c,this.ball)){finish(p);return;}}
   f.age=Math.min(f.total,f.age+dt);applyPose(p,f,f.age);
   if(f.age>=f.total)finish(p);
  };
@@ -89,7 +90,9 @@ function runtime(){
   return null;
  }
  function safeApproach(g,p,b){
-  if(!ownBox(p,b)||b.y>.65||b.shotPhysics||!isEnemy(g,p,b))return false;
+  if(!ownBox(p,b)||!ownBox(p,p)||b.y>.65||b.shotPhysics)return false;
+  if(b.owner!==null&&!isEnemy(g,p,b))return false;
+  if(b.owner===null&&(b.passFromTeam===p.team||g.players[b.from]?.team===p.team||b.from==null&&g.lastTouchTeam===p.team))return false;
   const d=dist(p,b);if(d>2.2)return false;
   const c=b.owner===null?null:g.players[b.owner];
   if(c){
@@ -151,6 +154,13 @@ function runtime(){
     return;
    }
   }
+  // A high cross can intersect a translated upright or diving shape above
+  // the old stationary cross-claim height. Only real contact can claim/punch.
+  if(free(this)&&b.owner===null&&b.v41Flight&&b.y>.8)for(const p of [this.players[0],this.players[11]]){
+   if(!p||!auto(this,p)||!flightActive(p)||b.v41Flight.team===p.team||!ownBox(p,b)||b.saveBlockedBy===this.players.indexOf(p)||!this.v41KeeperContact(p,b,0))continue;
+   if(this.v473CrossPunch?.(p,b))return;
+   this.receiveBall(this.players.indexOf(p));this.keeperHold=0;return;
+  }
   return old.resolveKeepers.call(this,dt);
  };
 }
@@ -158,9 +168,13 @@ export function patchV4881Presentation(html){
  const rep=(a,b)=>{if(html.split(a).length!==2)throw Error('V48.8.1 renderer anchor '+a.slice(0,100));html=html.replace(a,()=>b);};
  // The existing snapshot fields carry physical root motion, height and pose.
  // Keep the visual torso and hands aligned with the actual contact regions.
- rep("const dive=st.dive=diveTarget||Math.max(0,(st.dive||0)-dt*5);","const dive=st.dive=diveTarget||Math.max(0,(st.dive||0)-dt*5);");
- rep("const yaw=p.face+aimTurn+","const yaw=p.face+aimTurn+");
- rep("const lift=(dive*(p.diveHeight==='high'?.39:p.diveHeight==='mid'?.15:0))","const lift=(dive*(p.diveHeight==='high'?.39:p.diveHeight==='mid'?.15:0))");
+ rep("if(keeper&&(dive||punch)&&Number.isFinite(st.contactX)){",`if(keeper&&dive&&p.diveTimer>0&&!this.penaltyFlight&&b?.shotPhysics?.v4665Kind!=='penalty'){
+        const progress=clamp(1-p.diveTimer/(p.diveTotal||.88),0,1),reach=clamp(progress*5,0,1)*clamp((1-progress)*3.3,0,1);
+        const dir=p.diveDirection||1,cy=lerp(1.45,p.diveHeight==='high'?1.15:.49,reach)*.71+.18+(p.v465JumpY||0),weight=reach*(side===Math.sign(-sn*dir)?1:.72);
+        const target=[p.x+sn*.13*h,cy,p.z+dir*(1.00*h-side*.04)];
+        for(let axis=0;axis<3;axis++){hand[axis]=lerp(hand[axis],target[axis],weight);elbow[axis]=lerp(elbow[axis],.52*shoulder[axis]+.48*hand[axis],weight);}
+      }
+      if(keeper&&(dive||punch)&&Number.isFinite(st.contactX)){`);
  rep("if(keeper&&p.v465JumpY>0&&!this.penaltyFlight","if(keeper&&p.v465JumpY>0&&!dive&&!this.penaltyFlight");
  return html;
 }

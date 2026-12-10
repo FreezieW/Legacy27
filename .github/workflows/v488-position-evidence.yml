@@ -1,0 +1,33 @@
+name: V48.8 historical player position review
+on:
+  push:
+    branches: [v488-gameplay-progression]
+    paths:
+      - .github/workflows/v488-position-evidence.yml
+      - scripts/review-v488-positions.py
+      - scripts/export-v488-position-evidence.mjs
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --omit=dev
+      - run: npm run build
+      - run: node scripts/export-v488-position-evidence.mjs
+      - name: Fetch public historical data in isolated runner
+        run: |
+          for f in players game_lineups; do
+            curl --fail --location --retry 2 --max-time 180 "https://pub-e682421888d945d684bcae8890b0ec20.r2.dev/data/$f.csv.gz" -o "v488-position-evidence/$f.csv.gz"
+          done
+      - run: python3 scripts/review-v488-positions.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v488-position-evidence
+          path: v488-position-evidence/review.json

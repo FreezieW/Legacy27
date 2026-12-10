@@ -12,7 +12,7 @@ const fresh=economy.prepare(null),club={...fresh,coins:100000};
 for(const spec of PACKS){
  const plan=actual.plans.get(spec.id);
  if(!plan.available){assert.throws(()=>economy.command(club,'pack',{packId:spec.id}),/catalog conflicts/);continue;}
- const r=economy.command(club,'pack',{packId:spec.id});assert.equal(r.state.coins,club.coins-spec.cost);assert.equal(r.draw.cards.length,spec.count);assert(r.draw.cards.filter(c=>c.type==='rare').length>=spec.rare);
+ const r=economy.command(club,'pack',{packId:spec.id});assert.equal(r.state.coins,club.coins-spec.cost);assert.equal(r.draw.cards.length,spec.count);assert(r.draw.cards.filter(c=>['rare','totw','icon','hero','promo'].includes(c.type)).length>=spec.rare);
 }
 assert.throws(()=>economy.command(club,'pack',{packId:'legends'}));assert.throws(()=>economy.command({...club,coins:0},'pack',{packId:'bronze'}));assert.equal(club.coins,100000);
 const rewards=economy.prepare({...club,unopened:[{type:'gold',name:'Gold reward',rarity:'gold',min:75,count:3},{type:'gold',name:'Gold reward',rarity:'gold',min:75,count:3}]});assert(rewards.unopened.every(p=>p.instanceId));const opened=economy.command(rewards,'pack',{earnedIndex:0,earnedId:rewards.unopened[0].instanceId});assert.equal(opened.state.unopened.length,1);assert.throws(()=>economy.command(opened.state,'pack',{earnedIndex:0,earnedId:rewards.unopened[0].instanceId}));
@@ -39,6 +39,8 @@ for(const id of ['gold','premium']){
  for(const k of ['totw','icon'])assert(Math.abs(p.events.filter(e=>e.kind===k).reduce((s,e)=>s+e.p,0)-p.spec[k]/1e6)<1e-10);
  for(const [lo,hi,pct] of ICON_GROUPS)assert(Math.abs(p.events.filter(e=>e.kind==='icon'&&e.entry.rating>=lo&&e.entry.rating<=hi).reduce((s,e)=>s+e.p,0)-p.spec.icon/1e6*pct/100)<1e-12);
 }
+// Deterministically exercise every rare-slot category, including special cards.
+for(const id of ['gold','premium']){const plan=engine.plans.get(id);let lower=0;for(const event of plan.events){const middle=lower+event.p/2;lower+=event.p;const draw=engine.open(id,()=>middle);assert.equal(draw[0].type,event.kind==='standard'?'rare':event.kind);assert(draw.filter(c=>['rare','totw','icon','hero','promo'].includes(c.type)).length>=plan.spec.rare);}}
 for(const [name,groups] of [['icon',ICON_GROUPS],['hero',HERO_GROUPS]]){
  const candidates=fixture.filter(p=>kind(p)===name),a=conditional(candidates,groups),b=conditional([...candidates,mk('extra-same',candidates[0].ovr,name)],groups);
  assert.equal(a.missing.length,0);for(const [lo,hi,pct] of groups){const x=a.entries.filter(e=>e.rating>=lo&&e.rating<=hi),y=b.entries.filter(e=>e.rating>=lo&&e.rating<=hi);assert(Math.abs(x.reduce((s,e)=>s+e.p,0)-pct/100)<1e-12);assert(Math.abs(y.reduce((s,e)=>s+e.p,0)-pct/100)<1e-12);for(const entries of [x,y])for(let i=1;i<entries.length;i++){assert(entries[i-1].p>entries[i].p);assert(entries[i-1].p/entries[i-1].players.length>entries[i].p/entries[i].players.length);}}

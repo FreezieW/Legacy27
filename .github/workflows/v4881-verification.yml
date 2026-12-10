@@ -1,0 +1,126 @@
+name: V48.8.1 critical goalkeeper verification
+on:
+  push:
+    branches: [v4881-critical-keeper]
+  workflow_dispatch:
+concurrency:
+  group: v4881-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --omit=dev
+      - run: npm test
+      - run: node scripts/test-v488-positions.mjs
+      - run: node scripts/test-v4881-scenes.mjs
+      - run: node scripts/test-v4881-keeper.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v4881-simulation-evidence
+          path: v4881-checks/
+          if-no-files-found: ignore
+      - run: node scripts/test-v483-gameplay.mjs && node scripts/test-v483-half.mjs && node scripts/test-v481-spectator.mjs
+      - run: node scripts/test-v475-wire.mjs --v483 --load && node scripts/test-v475-interpolation.mjs && node scripts/test-v474-network.mjs && node scripts/test-v485-reconciliation.mjs
+  upgrade-and-visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: fixture
+          POSTGRES_DB: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://fixture:fixture@127.0.0.1:5432/fixture
+      V42_TEST_ISOLATED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --omit=dev
+      - run: npm run build
+      - run: node scripts/test-v486-purchases.mjs
+      - run: node scripts/test-v42-app.mjs --upgrade487
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install chromium --with-deps
+      - run: node scripts/test-v42-app.mjs --cosmetics
+      - run: node scripts/test-v4881-visual.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v4881-render-evidence
+          path: |
+            v486-checks/
+            v4881-checks/
+          if-no-files-found: ignore
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: fixture
+          POSTGRES_DB: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://fixture:fixture@127.0.0.1:5432/fixture
+      V42_TEST_ISOLATED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --omit=dev
+      - run: npm run build
+      - run: node scripts/test-v42-app.mjs
+      - run: node scripts/preflight-v40.mjs
+        env:
+          V40_PREFLIGHT: '1'
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install chromium --with-deps
+      - run: node scripts/test-v42-app.mjs --spectator
+        env:
+          V475_FULL_MATCHES: '1'
+          V486_COSMETICS: '1'
+      - run: node scripts/test-v42-app.mjs --netcode-receipt
+        env:
+          V475_FULL_MATCHES: '1'
+
+  progression-packs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --omit=dev
+      - run: npm run build
+      - run: node scripts/test-v488-grind.mjs
+      - run: node scripts/test-v45.mjs --simulate

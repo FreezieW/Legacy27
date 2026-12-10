@@ -1,0 +1,50 @@
+name: V48.6 live smoke
+on:
+  push:
+    branches: [v486-live-verification]
+permissions:
+  contents: read
+jobs:
+  public-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify live health and immutable assets
+        run: |
+          python3 - <<'PY'
+          import urllib.request, json, time, pathlib, hashlib
+          base = 'https://legacy27.onrender.com'
+          def get(path):
+              req=urllib.request.Request(base+path,headers={'User-Agent':'Legacy27-release-verification','Cache-Control':'no-cache'})
+              with urllib.request.urlopen(req,timeout=15) as r:
+                  assert r.status==200
+                  return r.read(),r.headers
+          def check(path, local):
+              data, headers=get(path)
+              assert data==pathlib.Path(local).read_bytes(),path+' byte mismatch'
+              print(path, len(data), hashlib.sha256(data).hexdigest(), flush=True)
+              return headers
+          for i in range(40):
+              try:
+                  check('/v486/catalog.mjs','server/v486/catalog.mjs')
+                  health=json.loads(get('/health')[0])
+                  assert health['status']=='ok' and health['database'] is True
+                  print('Health: ok; database: true',flush=True)
+                  break
+              except Exception as exc:
+                  print('Readiness attempt',i+1,type(exc).__name__,flush=True)
+                  time.sleep(10)
+          else:
+              raise SystemExit('Live release not reachable')
+          check('/v486/shop.mjs','server/v486/shop.mjs')
+          check('/v486/shop.css','server/v486/shop.css')
+          check('/v40/parity.js','server/v40/parity.js')
+          check('/v40/client.js','server/v40/client.js')
+          for kit in ('midnight','neon','street'):
+              filename='community-'+kit+'-front-v1.webp'
+              headers=check('/v486/assets/'+filename,'server/v486/assets/'+filename)
+              assert headers.get_content_type()=='image/webp'
+              assert 'immutable' in headers['Cache-Control']
+          print('PASS: V48.6 live assets and DB health',flush=True)
+          PY

@@ -16,7 +16,7 @@ const schema='legacy_v40_test_'+randomBytes(12).toString('hex'),connectionString
 const admin=new pg.Pool({connectionString,max:1,connectionTimeoutMillis:5000,query_timeout:10000});
 let pool,child,readiness,created=false,base,seasonNow=null,pickNow=null;
 const secret=randomBytes(32).toString('hex'),sleep=ms=>new Promise(r=>setTimeout(r,ms));
-let stage='startup';const timer=setTimeout(()=>{console.error('V42 integration deadline at '+stage);child?.kill('SIGKILL');process.exit(1);},480000);
+let stage='startup';const timer=setTimeout(()=>{console.error('V42 integration deadline at '+stage);child?.kill('SIGKILL');process.exit(1);},!deploy&&process.env.V475_FULL_MATCHES==='1'?1200000:480000);
 const step=s=>{stage=s;console.log('V42 app: '+s);};
 async function start(){
  let port=0,dead=false,buffer='';

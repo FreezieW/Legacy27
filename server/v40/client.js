@@ -194,7 +194,7 @@
  function stopMatch(){const m=S.match;S.match=null;spectatorCount(0);if(m?.room?.kitPending)window.LegacyCustomization?.closeSelection();if(m){m.replica?.dispose();window.LegacyV40Local?.stop();}syncFriendButton();refreshPresence();}
  window.LegacyV40={open:mode=>{if(mode==='rivals'||mode==='champions')open(mode);},syncFriendButton,busy:()=>!!S.match||S.queue||S.preparing||S.claiming||S.invites.some(i=>i.sender===S.id)};
  root.addEventListener('change',e=>{if(e.target.matches('[data-v481-permission]'))spectatorPreference(e.target.checked);});
- const kitIds={'Ocean Blue':'ocean','Crimson Away':'crimson','Ivory Classic':'ivory','Midnight Gold':'midnight','Emerald Stripes':'emerald','Amber Heritage':'amber','Violet Storm':'violet','Sky Classic':'sky'};
+ const kitIds={'Ocean Blue':'ocean','Crimson Away':'crimson','Ivory Classic':'ivory','Midnight Gold':'midnight','Emerald Stripes':'emerald','Amber Heritage':'amber','Violet Storm':'violet','Sky Classic':'sky','Midnight Legacy':'community-midnight','Neon Legacy':'community-neon','Street Legacy':'community-street'};
  const pick=(o,keys)=>Object.fromEntries(keys.filter(k=>o?.[k]!==undefined).map(k=>[k,o[k]]));
  function publishSpectator(){
   const demand=S.spectatorDemand;if(!demand||!S.connected||!S.spectatorAllowed||S.ws.bufferedAmount>4096)return;

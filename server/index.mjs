@@ -22,9 +22,9 @@ const pickSchema=await readFile(new URL('./v462/schema.sql',import.meta.url),'ut
 const seasonSchema=await readFile(new URL('./v46/schema.sql',import.meta.url),'utf8');
 const customizationSchema=await readFile(new URL('./v436/schema.sql',import.meta.url),'utf8');
 const cosmeticsSchema=await readFile(new URL('./v486/schema.sql',import.meta.url),'utf8');
-const cosmeticsAssets=Object.fromEntries(await Promise.all(['midnight','neon','street'].map(async name=>{const file='community-'+name+'-front-v1.webp';return [file,await readFile(new URL('./v486/assets/'+file,import.meta.url))];})));
-const cosmeticsCatalog=await readFile(new URL('./v486/catalog.mjs',import.meta.url));
 const cosmeticCatalog=await readFile(new URL('./v486/catalog.mjs',import.meta.url));
+const cosmeticShop=await readFile(new URL('./v486/shop.mjs',import.meta.url));
+const cosmeticCSS=await readFile(new URL('./v486/shop.css',import.meta.url));
 const cosmeticTextures=Object.fromEntries(await Promise.all(['community-midnight','community-neon','community-street'].map(async id=>[id+'-front-v1.webp',await readFile(new URL('./v486/assets/'+id+'-front-v1.webp',import.meta.url))])));
 const customizationAssets=Object.fromEntries(await Promise.all(['client.mjs','client.css','rules.mjs'].map(async name=>[name,await readFile(new URL('./v436/'+name,import.meta.url))])));
 import {originalCatalog} from './v40/roster.mjs';
@@ -96,6 +96,8 @@ async function handle(req,res){const path=new URL(req.url,'http://localhost').pa
  if(method==='GET'&&path==='/health'){try{if(!await ready())return json(res,503,{status:'not_ready',database:false});if(competitiveEnabled&&!await competitive.initialize())return json(res,503,{status:'not_ready',database:true,competitive:false});await pool.query('SELECT 1');return json(res,200,{status:'ok',database:true,version:marketEnabled?'V46.2':'V41',original:checksum});}catch{return json(res,503,{status:'not_ready',database:false});}}
  if(marketEnabled&&['GET','PUT'].includes(method)&&path==='/api/v436/customization'){if(!await ready())return json(res,503,{error:'Personalisierung nicht verfügbar'});const a=await account(req,true);if(!a)return json(res,401,{error:'Anmeldung erforderlich'});if(method==='GET')return json(res,200,await customization.read(a.id));sameOrigin(req);if(!String(req.headers['content-type']||'').startsWith('application/json'))throw new HttpError(415,'JSON erforderlich');let payload;try{payload=JSON.parse(await body(req,8192));}catch(e){if(e.status)throw e;throw new HttpError(400,'Ungültiges JSON');}return json(res,200,await customization.save(a.id,payload?.config,payload?.revision));}
  if(marketEnabled&&method==='GET'&&path==='/api/v436/player-stats'){if(!await ready())return json(res,503,{error:'Statistik nicht verfügbar'});const a=await account(req,true);if(!a)return json(res,401,{error:'Anmeldung erforderlich'});return json(res,200,{rows:await customization.stats(a.id)});}
+ if(marketEnabled&&method==='GET'&&path==='/v486/shop.mjs')return send(res,200,cosmeticShop,'text/javascript; charset=utf-8');
+ if(marketEnabled&&method==='GET'&&path==='/v486/shop.css')return send(res,200,cosmeticCSS,'text/css; charset=utf-8');
  if(marketEnabled&&method==='GET'&&path==='/v486/catalog.mjs')return send(res,200,cosmeticCatalog,'text/javascript; charset=utf-8');
  if(marketEnabled&&method==='GET'&&path.startsWith('/v486/assets/')){const name=path.slice('/v486/assets/'.length);if(Object.hasOwn(cosmeticTextures,name))return send(res,200,cosmeticTextures[name],'image/webp',{'Cache-Control':'public, max-age=31536000, immutable'});}
  if(marketEnabled&&method==='GET'&&path.startsWith('/v436/')){const name=path.slice(6);if(Object.hasOwn(customizationAssets,name))return send(res,200,customizationAssets[name],name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8');}
@@ -105,8 +107,6 @@ async function handle(req,res){const path=new URL(req.url,'http://localhost').pa
  if(method==='GET'&&marketEnabled&&path.startsWith('/v42/')){const name=path.slice(5);if(Object.hasOwn(marketAssets,name))return send(res,200,marketAssets[name],name.endsWith('.css')?'text/css; charset=utf-8':name.endsWith('.json')?'application/json; charset=utf-8':'text/javascript; charset=utf-8');}
  if(method==='GET'&&path.startsWith('/v434/')){const name=path.slice(6);if(name==='cards.css')return send(res,200,cardCSS,'text/css; charset=utf-8',{'Cache-Control':'public, max-age=86400'});if(Object.hasOwn(cardAssets,name))return send(res,200,cardAssets[name],'image/svg+xml',{'Cache-Control':'public, max-age=31536000, immutable'});}
  if(method==='GET'&&competitiveEnabled&&path.startsWith('/v40/')){const name=path.slice(5);if(Object.hasOwn(v40Assets,name))return send(res,200,v40Assets[name],{'client.js':'text/javascript; charset=utf-8','parity.js':'text/javascript; charset=utf-8','client.css':'text/css; charset=utf-8','news.svg':'image/svg+xml'}[name]);}
- if(method==='GET'&&path==='/v486/catalog.mjs')return send(res,200,cosmeticsCatalog,'text/javascript; charset=utf-8');
- if(method==='GET'&&path.startsWith('/v486/assets/')){const name=path.slice('/v486/assets/'.length);if(Object.hasOwn(cosmeticsAssets,name))return send(res,200,cosmeticsAssets[name],'image/webp',{'Cache-Control':'public, max-age=31536000, immutable'});return send(res,404,'Not found');}
  if(method==='GET'&&path==='/offline')return html(res,playable);
  if(method==='GET'&&path==='/bridge.js')return send(res,200,bridge,'text/javascript; charset=utf-8');
  if(method==='GET'&&path==='/'){if(!pool)return html(res,playable);if(!await ready())return html(res,loginPage('Datenbank derzeit nicht erreichbar. Offline-Modus ist verfügbar.'),503);const a=await account(req,true);return a?redirect(res,'/game'):html(res,loginPage());}

@@ -27,7 +27,7 @@ for(const [version,engine] of [['48.8',old],['48.8.1',make]])for(const label of 
    assert(Object.keys(decoded.players[0]).every(key=>visualPlayerKeys.includes(key)),'unplanned wire field');
    for(const side of [0,1]){
     const v=globalThis.LegacyParity.project(decoded,side),p=v.players[side?11:0],d=side?-1:1;
-    assert.equal(p.x,k.x*d);assert.equal(p.z,k.z*d);assert.equal(p.v465JumpY,k.v465JumpY||0);assert.equal(p.diveTimer,k.diveTimer);assert.equal(p.diveDirection,Number.isFinite(k.diveDirection)?k.diveDirection*d:k.diveDirection);
+    const close=(actual,expected)=>assert(Math.abs(actual-expected)<=.000501,'existing 1mm packet quantization: '+actual+' vs '+expected);close(p.x,k.x*d);close(p.z,k.z*d);close(p.v465JumpY,k.v465JumpY||0);close(p.diveTimer,k.diveTimer);assert.equal(p.diveDirection,Number.isFinite(k.diveDirection)?k.diveDirection*d:k.diveDirection);
     if(k.v4881Flight)samples.push({n,side,view:v});
    }
   }

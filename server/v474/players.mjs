@@ -32,6 +32,90 @@ function installFootballers() {
     for(let k=1;k<sides-1;k++){const last=(rows.length-1)*sides;idx.push(0,k,k+1,last,last+k+1,last+k);}
     return {p,n,idx};
   }
+
+  // V48.6: one immutable photo per design, decoded once per browser document.
+  const cosmeticImages=new Map(),cosmeticIds=new Set(['community-midnight','community-neon','community-street']);
+  function cosmeticImage(id){
+    if(!cosmeticIds.has(id))return null;
+    let entry=cosmeticImages.get(id);if(entry)return entry;
+    if(typeof Image!=='function')return null;
+    const image=new Image();entry={image,ready:false,promise:null};cosmeticImages.set(id,entry);
+    entry.promise=new Promise(resolve=>{
+      image.onload=()=>{entry.ready=true;resolve(true);};image.onerror=()=>resolve(false);
+      image.src='/v486/assets/'+id+'-front-v1.webp';
+    });
+    return entry;
+  }
+  window.LegacyCosmeticImages=ids=>Promise.all([...new Set(ids||[])].filter(id=>cosmeticIds.has(id)).map(id=>cosmeticImage(id)?.promise));
+  const frontGeometry=(()=>{
+    const vertices=[],triangles=[],angles=[36,72,108,144].map(v=>v*Math.PI/180);
+    const rows=shapes.jersey;
+    for(const [y,w,d] of rows)for(const a of angles){
+      const x=Math.cos(a),z=Math.sin(a);
+      // The exact ten-sided jersey ring is offset slightly along its normal.
+      vertices.push([.5*w*x+.010*x,y-.5,.5*d*z+.010*z,(1-x/Math.cos(36*Math.PI/180))*.5,1-y]);
+    }
+    for(let j=0;j<rows.length-1;j++)for(let k=0;k<3;k++){
+      const n=j*4+k;triangles.push([n,n+4,n+1],[n+1,n+4,n+5]);
+    }
+    return {vertices,triangles};
+  })();
+  function cosmeticState(r){
+    if(r.v486Photo)return r.v486Photo;if(r.v486PhotoFailed)return null;
+    const gl=r.gl;let program,buffer,vs,fs;
+    const compile=(type,source)=>{const sh=gl.createShader(type);gl.shaderSource(sh,source);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS)){const msg=gl.getShaderInfoLog(sh);gl.deleteShader(sh);throw Error(msg);}return sh;};
+    try{
+      vs=compile(gl.VERTEX_SHADER,'attribute vec3 p;attribute vec2 uv;uniform mat4 pv,model;varying vec2 tex;void main(){tex=uv;gl_Position=pv*model*vec4(p,1.);}');
+      fs=compile(gl.FRAGMENT_SHADER,'precision mediump float;uniform sampler2D photo;varying vec2 tex;void main(){gl_FragColor=vec4(texture2D(photo,tex).rgb*.96,1.);}');
+      program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);
+      if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+      const vertices=[];for(const tri of frontGeometry.triangles)for(const i of tri)vertices.push(...frontGeometry.vertices[i]);
+      buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.STATIC_DRAW);
+      r.v486Photo={program,buffer,count:vertices.length/5,p:gl.getAttribLocation(program,'p'),uv:gl.getAttribLocation(program,'uv'),pv:gl.getUniformLocation(program,'pv'),model:gl.getUniformLocation(program,'model'),sampler:gl.getUniformLocation(program,'photo'),textures:new Map(),matrix:new Float32Array(16)};
+      r.v486Dispose=()=>{const q=r.v486Photo;if(!q)return;for(const t of q.textures.values())gl.deleteTexture(t);gl.deleteBuffer(q.buffer);gl.deleteProgram(q.program);r.v486Photo=null;r.v486Dispose=null;};
+      return r.v486Photo;
+    }catch(e){if(program)gl.deleteProgram(program);if(buffer)gl.deleteBuffer(buffer);r.v486PhotoFailed=true;console.warn('V48.6 photo fallback',e);return null;}
+    finally{if(vs)gl.deleteShader(vs);if(fs)gl.deleteShader(fs);r.v4664BoundMesh=null;}
+  }
+  function cosmeticPrint(r,batch,id,a,b,w,d,h,yaw){
+    const entry=cosmeticImage(id);if(!entry?.ready)return;
+    const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,mz=(a[2]+b[2])/2;
+    const cam=r.camera;
+    if(cam&&(cam.x-mx)*Math.sin(yaw)+(cam.z-mz)*Math.cos(yaw)<-.15)return;
+    const height=Math.hypot(dx,dy,dz)+.022*h,rotation={axis:[dx,dy,dz],yaw};
+    if(r.gl){
+      batch?.flush();const gl=r.gl,s=cosmeticState(r);if(!s)return;
+      gl.activeTexture(gl.TEXTURE1);
+      try{
+        let tex=s.textures.get(id);
+        if(!tex){tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,entry.image);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);s.textures.set(id,tex);}
+        gl.bindTexture(gl.TEXTURE_2D,tex);gl.useProgram(s.program);
+        gl.uniformMatrix4fv(s.pv,false,r.pv);gl.uniformMatrix4fv(s.model,false,Mat.model(mx,my,mz,w*h,height,d*h,rotation,s.matrix));gl.uniform1i(s.sampler,1);
+        gl.bindBuffer(gl.ARRAY_BUFFER,s.buffer);gl.enableVertexAttribArray(s.p);gl.vertexAttribPointer(s.p,3,gl.FLOAT,false,20,0);gl.enableVertexAttribArray(s.uv);gl.vertexAttribPointer(s.uv,2,gl.FLOAT,false,20,12);
+        gl.depthMask(true);gl.drawArrays(gl.TRIANGLES,0,s.count);r.v486PhotoDraws=(r.v486PhotoDraws||0)+1;
+      }finally{gl.disableVertexAttribArray(s.p);gl.disableVertexAttribArray(s.uv);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);gl.useProgram(r.prog);r.v4664BoundMesh=null;}
+      return;
+    }
+    // Project the same curved mesh in the Canvas renderer used for actual
+    // shop/stadium previews. Each triangle has an affine UV transform.
+    if(!r.project||!r.commands)return;
+    const m=Mat.model(mx,my,mz,w*h,height,d*h,rotation);
+    const projected=frontGeometry.vertices.map(([x,y,z,u,v])=>{
+      const X=m[0]*x+m[4]*y+m[8]*z+m[12],Y=m[1]*x+m[5]*y+m[9]*z+m[13],Z=m[2]*x+m[6]*y+m[10]*z+m[14],p=r.project(r.pv,X,Y,Z);
+      return p&&{x:p.x,y:p.y,u:u*entry.image.naturalWidth,v:v*entry.image.naturalHeight,depth:Math.hypot((cam?.x||0)-X,(cam?.y||0)-Y,(cam?.z||0)-Z)};
+    });
+    for(const tri of frontGeometry.triangles){
+      const [a,b,c]=tri.map(i=>projected[i]);if(!a||!b||!c)continue;
+      const du=b.u-a.u,dv=b.v-a.v,eu=c.u-a.u,ev=c.v-a.v,det=du*ev-dv*eu;if(Math.abs(det)<.01)continue;
+      const A=((b.x-a.x)*ev-(c.x-a.x)*dv)/det,C=((c.x-a.x)*du-(b.x-a.x)*eu)/det;
+      const B=((b.y-a.y)*ev-(c.y-a.y)*dv)/det,D=((c.y-a.y)*du-(b.y-a.y)*eu)/det;
+      const E=a.x-A*a.u-C*a.v,F=a.y-B*a.u-D*a.v;
+      r.commands.push({layer:r.layer,depth:(a.depth+b.depth+c.depth)/3-.012,fn:ctx=>{ctx.save();ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.closePath();ctx.clip();ctx.transform(A,B,C,D,E,F);ctx.drawImage(entry.image,0,0);ctx.restore();}});
+    }
+    r.v486PhotoDraws=(r.v486PhotoDraws||0)+1;
+  }
+
   // One reusable print mesh per visible shirt, including the lettering on a curved back.
   const prints=new WeakMap();
   function shirtPrint(r,label,number){
@@ -250,6 +334,7 @@ st.kind=this.v474Technique||b.shotPhysics?.v47Technique||b.shotPhysics?.variant|
     r.layer=4;this.v4664Shadow?.(p.x,p.z,.8,.36,yaw);
     const breath=.009*Math.sin(now*2+p.index),chest=1.43+breath;
     limb('jersey',point(0,.98,0),point(0,chest,0),.43*width,.27,shirt);
+    if(!keeper&&kit?.cosmetic)cosmeticPrint(r,batch,kit.cosmetic,point(0,.98,0),point(0,chest,0),.43*width,.27,h,yaw);
     limb('shorts',point(0,.82,0),point(0,1.01,0),.34*width,.25,shorts);
     const trim=pigment(kit?.secondary||'#e4e7e8');
     if(kit?.pattern&&kit.pattern!=='solid')for(const side of [-1,1]){
@@ -393,5 +478,5 @@ st.kind=this.v474Technique||b.shotPhysics?.v47Technique||b.shotPhysics?.variant|
 export function installPlayerPresentation(html){
   const anchor='// Shared V41 mechanics, independent of online controller layout.';
   if(html.split(anchor).length!==2)throw Error('Missing match renderer export');
-  return html.replace('r.v471Disposed=true;', 'r.v471Disposed=true;r.playerBatch?.dispose();r.playerBatch=null;').replace('</head>','<meta name="legacy-player-presentation" content="47.4"></head>').replace(anchor,()=> '('+installFootballers.toString()+')();\n'+anchor);
+  return html.replace('r.v471Disposed=true;', 'r.v471Disposed=true;r.playerBatch?.dispose();r.playerBatch=null;r.v486Dispose?.();').replace('</head>','<meta name="legacy-player-presentation" content="47.4"></head>').replace(anchor,()=> '('+installFootballers.toString()+')();\n'+anchor);
 }

@@ -1,3 +1,7 @@
+## V48.6 – Community Cosmetics Update (candidate, NOT LIVE)
+
+Branch `v486-community-cosmetics`. Six cosmetic offers, transactional purchase and durable ownership, three original-photo textures, real model previews and render-only dances implemented. CI [48493870086](https://github.com/FreezieW/Legacy27/actions/runs/48493870086) cosmetics and regression green; integration superseded. Actual captures [artifact 16375068683](https://github.com/FreezieW/Legacy27/actions/runs/48493870086/artifacts/16375068683); photo orientation and Neon preview contrast subsequently corrected (`443f18a`). Spectator metadata/ownership follow-up `81a3c96`; [CI 48494485846](https://github.com/FreezieW/Legacy27/actions/runs/48494485846) pending. See [docs/V48.6.md](docs/V48.6.md). Before release inspect corrected images, complete integration and equipped online/offline spectator tests, then publish news and verify Render. V48.5 still live; no production data changes.
+
 ## V48.5 – Online Jitter & Synchronization Recovery · LIVE
 
 Render hat Commit `1c110389` am 9. Dezember 2026 um 22:49:34 MEZ veröffentlicht. Healthcheck, Datenbankverbindung und ausgelieferte Clientdateien sind verifiziert. Der Online-Client gleicht die lokale Bewegung zum Zeitpunkt des Snapshots ab. Zwei vollständige Rivals-Partien je Version auf isolierten GitHub-Runnern ergaben bei 50/100 ms zusätzlicher RTT insgesamt 125 harte Korrekturen in V48.4 und eine im Kandidaten. Software-Rendering p95 jeweils 116,7 ms. [Messprotokoll und Freigabestatus](docs/V48.5.md).

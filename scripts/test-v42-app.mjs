@@ -55,7 +55,9 @@ try{
  step('start real application with additive migrations');await start();
  const original=readFileSync(new URL('../public/index.html',import.meta.url),'utf8'),economy=compileLegacyEconomy(original);
  const a=await reg('LegacyFixture'),b=await reg('BuyerFixture');
- if(!deploy&&process.argv.includes('--cosmetics')){
+ if(!deploy&&process.argv.includes('--upgrade487')){
+  await (await import('./test-v487-upgrade.mjs')).testUpgrade487({pool,a,b,req,economy,stop,start});
+ }else if(!deploy&&process.argv.includes('--cosmetics')){
   await (await import('./test-v486-app.mjs')).testCosmeticsApp({base,a,b,pool,req,stop,start,getBase:()=>base});
  }else if(!deploy&&process.argv.includes('--spectator')){
   await (await import('./test-v481-app.mjs')).testSpectatorApp({base,reg,req,pool,accounts:[a,b]});

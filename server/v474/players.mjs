@@ -454,7 +454,7 @@ st.kind=this.v474Technique||b.shotPhysics?.v47Technique||b.shotPhysics?.variant|
         for(let axis=0;axis<3;axis++)elbow[axis]=.48*shoulder[axis]+.52*hand[axis];
         elbow[0]+=side*.055*cs;elbow[2]-=side*.055*sn;
       }
-      limb('arm',elbow,shoulder,.122,.129,shirt);
+      limb('arm',elbow,shoulder,.122,.129,kit?.cosmetic?pigment(kit.cosmetic==='community-neon'?'#d52742':kit.cosmetic==='community-midnight'?'#111319':'#eaf6f5'):shirt);
       limb('arm',hand,elbow,.083,.086,skin);
       if(keeper&&close){
         const wrist=hand.map((v,k)=>v*.82+elbow[k]*.18);

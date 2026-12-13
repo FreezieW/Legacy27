@@ -1,0 +1,128 @@
+name: V49.0 independent infrastructure acceptance
+on:
+  push:
+    branches: [v490-independent-infrastructure]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: v490-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --omit=dev
+      - run: npm test
+      - run: node scripts/test-v490-host.mjs
+      - run: node scripts/test-v490-load.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v490-linux-load
+          path: v490-checks/load.json
+  linux-local:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --omit=dev
+      - run: npm run build
+      - run: |
+          if [ ! -x /usr/lib/postgresql/16/bin/initdb ]; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-16
+          fi
+      - run: node scripts/test-v490-infrastructure.mjs
+        env:
+          V490_ISOLATED: '1'
+          V490_PGBIN: /usr/lib/postgresql/16/bin
+  windows-local:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Parse all Windows PowerShell scripts
+        shell: powershell
+        run: |
+          Get-ChildItem hosting/windows/*.ps1 | ForEach-Object {
+            $tokens=$null; $errors=$null
+            $ast=[System.Management.Automation.Language.Parser]::ParseFile($_.FullName,[ref]$tokens,[ref]$errors)
+            if ($errors.Count -gt 0) { $errors | Format-List; throw "PowerShell parse error: $($_.Name)" }
+            Write-Host "Parsed $($_.Name)"
+          }
+      - run: npm ci --omit=dev
+      - run: npm run build
+      - run: node scripts/test-v490-host.mjs
+      - name: Install PostgreSQL 16 binaries on disposable Windows runner
+        shell: powershell
+        run: |
+          $bin=Join-Path $env:ProgramFiles 'PostgreSQL\16\bin'
+          if (!(Test-Path (Join-Path $bin 'initdb.exe'))) {
+            $fixturePassword=[Guid]::NewGuid().ToString('N')+[Guid]::NewGuid().ToString('N')
+            choco install postgresql16 -y --no-progress --params "/Password:$fixturePassword /Port:55431"
+            if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL 16 fixture installation failed' }
+          }
+          if (!(Test-Path (Join-Path $bin 'initdb.exe'))) { throw 'PostgreSQL 16 binaries missing' }
+          "V490_PGBIN=$bin" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - run: node scripts/test-v490-infrastructure.mjs
+        env:
+          V490_ISOLATED: '1'
+      - run: node scripts/test-v490-load.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v490-windows-load
+          path: v490-checks/load.json
+  existing-integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: fixture-only-ci
+          POSTGRES_DB: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://fixture:fixture-only-ci@127.0.0.1:5432/fixture
+      V42_TEST_ISOLATED: '1'
+      V40_PREFLIGHT: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --omit=dev
+      - run: npm run build
+      - run: node scripts/test-v42-app.mjs
+      - run: node scripts/preflight-v40.mjs
+      - run: node scripts/test-v42-app.mjs --upgrade487
+      - run: node scripts/test-v42-app.mjs --upgrade488
+  candidate-package:
+    needs: [regression]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/package-v490.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: legacy27-windows-candidate
+          path: v490-package/

@@ -1,0 +1,19 @@
+name: V49.0 dependency lock generation
+on:
+  push:
+    branches: [v490-independent-infrastructure]
+    paths: [.github/workflows/v490-lockfile.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lockfile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --package-lock-only --ignore-scripts --omit=dev --no-fund
+      - run: node -e "console.log('V490_LOCK_JSON '+JSON.stringify(require('./package-lock.json')))"

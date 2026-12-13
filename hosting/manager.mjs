@@ -55,7 +55,7 @@ function cpuSample(){let total=0,idle=0;for(const c of os.cpus()){idle+=c.times.
 function equalToken(a,b){if(typeof a!=='string')return false;const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y);}
 class Supervisor{
  constructor(c){
-  this.c=c;this.log=logger(c);this.game=null;this.proxy=null;this.operation=null;this.lastOperation=null;this.lastError=null;this.db=null;this.health=null;this.publicCheck=null;this.release=null;this.backupInfo=null;this.sys=null;this.running=false;this.restarts=[];this.restartAt=0;this.nextDb=0;this.nextBackup=0;this.nextHealth=0;this.nextPublic=0;this.nextDuck=0;this.cpu=cpuSample();this.tickBusy=false;this.publicBusy=false;this.healthFailures=0;this.suppressed=false;
+  this.c=c;this.log=logger(c);this.game=null;this.proxy=null;this.operation=null;this.lastOperation=null;this.lastError=null;this.db=null;this.health=null;this.publicCheck=null;this.release=null;this.backupInfo=null;this.sys=null;this.running=false;this.restarts=[];this.restartAt=0;this.nextDb=0;this.nextBackup=Date.now()+60000;this.nextHealth=0;this.nextPublic=0;this.nextDuck=0;this.cpu=cpuSample();this.tickBusy=false;this.publicBusy=false;this.healthFailures=0;this.suppressed=false;this.nextProxy=0;this.proxyFailures=0;
  }
  async persist(){await saveConfig(this.c);}
  async status(){
@@ -74,7 +74,7 @@ class Supervisor{
   }catch(e){await stopGame(state,{timeoutMs:15000,isolated:true}).catch(()=>{});throw e;}
  }
  async start(){
-  this.c.desired=true;this.suppressed=false;this.restarts=[];await this.persist();
+  this.c.desired=true;this.suppressed=false;this.restarts=[];this.proxyFailures=0;await this.persist();
   if(!this.game||this.game.exited)await this.launch();
   await this.startProxy();
  }
@@ -93,7 +93,7 @@ class Supervisor{
   this.proxy=spawn(this.c.caddyExe,['run','--config',file,'--adapter','caddyfile'],{cwd:folder,windowsHide:true,stdio:['ignore','pipe','pipe'],env:{...process.env,XDG_DATA_HOME:path.join(folder,'data'),XDG_CONFIG_HOME:path.join(folder,'config')}});
   for(const s of [this.proxy.stdout,this.proxy.stderr])s.on('data',d=>this.log('Caddy: '+d));
   this.proxy.on('error',e=>{this.lastError='Caddy launch: '+(e.code||'unknown');this.log(this.lastError);});
-  this.proxy.on('exit',code=>{this.log('Caddy exited: '+code);});
+  this.proxy.on('exit',code=>{this.log('Caddy exited: '+code);this.proxyFailures++;this.nextProxy=Date.now()+Math.min(60000,10000*2**this.proxyFailures);});
  }
  async setNetwork(args){
   if(this.game&&!this.game.exited)throw Error('Stop server before changing network mode');
@@ -109,7 +109,7 @@ class Supervisor{
    }else{delete next.duckToken;delete next.duckDomain;}
   }else{delete next.duckToken;delete next.duckDomain;}
   await saveConfig(next);this.c=next;
-  if(this.proxy&&this.proxy.exitCode===null)this.proxy.kill();this.proxy=null;this.publicCheck=null;
+  if(this.proxy&&this.proxy.exitCode===null)this.proxy.kill();this.proxy=null;this.publicCheck=null;this.proxyFailures=0;this.nextProxy=0;
   this.log('Network mode set to '+next.proxy+'; external reachability not yet confirmed');
  }
  async publicTest(){
@@ -157,13 +157,14 @@ class Supervisor{
   const shouldStart=old.desired,maintenance=old.maintenance;
   // Drain first. Snapshot only after all match settlements and HTTP connections finish.
   await this.stop();
-  const b=await this.makeBackup('pre-update',false);
-  const stage=await createDatabase(old,'legacy_stage');
-  await restoreInto(old,b.file,stage,b.manifest,this.log);
-  await probeRelease(old,sha,stage,this.log);
-  const next={...old,active:sha,database:stage,previous:{commit:old.active,database:old.database},desired:shouldStart,maintenance};
+  let next;
   // No public writes on the new process before an atomic local config switch.
   try{
+   const b=await this.makeBackup('pre-update',false);
+   const stage=await createDatabase(old,'legacy_stage');
+   await restoreInto(old,b.file,stage,b.manifest,this.log);
+   await probeRelease(old,sha,stage,this.log);
+   next={...old,active:sha,database:stage,previous:{commit:old.active,database:old.database},desired:shouldStart,maintenance};
    if(shouldStart)await this.launch(next,true);
    await saveConfig(next);this.c=next;
   }catch(e){
@@ -248,6 +249,7 @@ class Supervisor{
    }
    if(this.c.proxy!=='none'&&now>=this.nextPublic&&!this.operation&&!this.publicBusy){this.nextPublic=now+60000;this.publicBusy=true;void this.publicTest().finally(()=>{this.publicBusy=false;});}
    if(this.c.proxy==='caddy'&&this.c.duckToken&&now>=this.nextDuck){this.nextDuck=now+300000;try{const u=new URL('https://www.duckdns.org/update');u.searchParams.set('domains',this.c.duckDomain);u.searchParams.set('token',this.c.duckToken);u.searchParams.set('ip','');const r=await fetch(u,{signal:AbortSignal.timeout(10000)});if(!r.ok||(await r.text()).trim()!=='OK')throw Error();}catch{this.log('DuckDNS update failed; token not logged');}}
+   if(this.c.desired&&this.game&&!this.game.exited&&this.c.proxy==='caddy'&&(!this.proxy||this.proxy.exitCode!==null||this.proxy.killed)&&now>=this.nextProxy&&this.proxyFailures<3&&!this.operation){this.nextProxy=now+30000;try{await this.startProxy();}catch(e){this.proxyFailures++;this.log('Proxy: '+e.message);}}
    if(now>=this.nextBackup&&!this.operation){this.nextBackup=now+60000;this.backupInfo=await lastBackup();if(this.db?.ok&&(!this.backupInfo||now-Date.parse(this.backupInfo.createdAt)>=86400000)){this.submit('daily-backup');}}
   }catch(e){this.lastError=redact(e.message,this.c);this.log('Supervisor: '+this.lastError);}finally{this.tickBusy=false;}
  }

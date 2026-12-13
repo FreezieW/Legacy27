@@ -17,7 +17,13 @@ export async function ensurePostgres(c,log=()=>{}){
  let stat=await run(pgExe(c,'pg_ctl'),['status','-D',c.pgData],{allowFailure:true,timeout:10000});
  if(stat.code!==0){
   log('Starting local PostgreSQL 16');
-  await run(pgExe(c,'pg_ctl'),['start','-D',c.pgData,'-l',path.join(home,'logs','postgres-start.log'),'-w','-t','60'],{timeout:80000,onOutput:(k,s)=>log(s)});
+  const startupLog=path.join(home,'logs','postgres-start.log');
+  try{await run(pgExe(c,'pg_ctl'),['start','-D',c.pgData,'-l',startupLog,'-w','-t','60'],{timeout:80000,onOutput:(k,s)=>log(s)});}
+  catch(e){
+   const files=[startupLog];try{for(const name of await fs.readdir(path.join(c.pgData,'log')))if(name.endsWith('.log'))files.push(path.join(c.pgData,'log',name));}catch{}
+   for(const file of files){try{log((await fs.readFile(file,'utf8')).slice(-8000));}catch{}}
+   throw e;
+  }
  }
  const conn=await connect(c,'postgres',true);try{const r=(await conn.query("SELECT current_setting('server_version_num') AS v,current_setting('listen_addresses') AS listen,inet_server_port() AS port")).rows[0];if(!r.v.startsWith('16')||r.listen!=='127.0.0.1'||r.port!==c.pgPort)throw Error('Unexpected database instance or unsafe listen address');}finally{await conn.end();}
 }
@@ -29,7 +35,7 @@ export async function initPostgres(c,log=()=>{}){
   await fs.writeFile(pw,c.adminPassword+'\n',{mode:0o600,flag:'wx'});
   try{await run(pgExe(c,'initdb'),['-D',c.pgData,'-U',c.adminUser,'--pwfile='+pw,'--auth=scram-sha-256','--encoding=UTF8','--locale=C'],{timeout:180000,onOutput:(k,s)=>log(s)});}
   finally{await fs.unlink(pw).catch(()=>{});}
-  await fs.appendFile(path.join(c.pgData,'postgresql.conf'),"\n# LEGACY 27 dedicated local cluster\nlisten_addresses = '127.0.0.1'\nport = "+c.pgPort+"\nmax_connections = 30\nshared_buffers = '256MB'\neffective_cache_size = '2GB'\nwork_mem = '4MB'\nmaintenance_work_mem = '64MB'\nmax_wal_size = '1GB'\nwal_compression = on\npassword_encryption = 'scram-sha-256'\nlogging_collector = on\nlog_directory = 'log'\nlog_filename = 'postgresql-%a.log'\nlog_rotation_age = 1440\nlog_rotation_size = 0\nlog_truncate_on_rotation = on\nlog_statement = 'none'\nlog_min_error_statement = panic\n");
+  await fs.appendFile(path.join(c.pgData,'postgresql.conf'),"\n# LEGACY 27 dedicated local cluster\nlisten_addresses = '127.0.0.1'\nunix_socket_directories = ''\nport = "+c.pgPort+"\nmax_connections = 30\nshared_buffers = '256MB'\neffective_cache_size = '2GB'\nwork_mem = '4MB'\nmaintenance_work_mem = '64MB'\nmax_wal_size = '1GB'\nwal_compression = on\npassword_encryption = 'scram-sha-256'\nlogging_collector = on\nlog_directory = 'log'\nlog_filename = 'postgresql-%a.log'\nlog_rotation_age = 1440\nlog_rotation_size = 0\nlog_truncate_on_rotation = on\nlog_statement = 'none'\nlog_min_error_statement = panic\n");
   await fs.writeFile(path.join(c.pgData,'pg_hba.conf'),"# Private IPv4 loopback only; no external clients.\nhost all all 127.0.0.1/32 scram-sha-256\n");
  }
  await ensurePostgres(c,log);

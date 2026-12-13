@@ -17,8 +17,8 @@ export async function atomicJson(p,data){const tmp=p+'.'+randomBytes(6).toString
 export async function sha256(p){const h=createHash('sha256');for await(const chunk of createReadStream(p))h.update(chunk);return h.digest('hex');}
 export function pgExe(c,name){return path.join(c.pgBin,name+(process.platform==='win32'?'.exe':''));}
 export function appDir(c,sha=c.active){if(!shaId(sha))throw Error('Invalid release commit');return path.join(home,'versions',sha);}
-export function pgEnv(c,admin=false){return {...process.env,PGHOST:'127.0.0.1',PGPORT:String(c.pgPort),PGUSER:admin?c.adminUser:c.appUser,PGPASSWORD:admin?c.adminPassword:c.appPassword,PGDATABASE:'postgres',PGSSLMODE:'disable',PGCONNECT_TIMEOUT:'5'};}
-export function pgUrl(c,db=c.database){if(!safeId(db))throw Error('Invalid local database');return 'postgresql://'+encodeURIComponent(c.appUser)+':'+encodeURIComponent(c.appPassword)+'@127.0.0.1:'+c.pgPort+'/'+db;}
+export function pgEnv(c,admin=false){const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!/^PG/i.test(k)));return {...env,PGHOST:'127.0.0.1',PGPORT:String(c.pgPort),PGUSER:admin?c.adminUser:c.appUser,PGPASSWORD:admin?c.adminPassword:c.appPassword,PGDATABASE:'postgres',PGSSLMODE:'disable',PGCONNECT_TIMEOUT:'5'};}
+export function pgUrl(c,db=c.database){if(!safeId(db))throw Error('Invalid local database');return 'postgresql://'+encodeURIComponent(c.appUser)+':'+encodeURIComponent(c.appPassword)+'@127.0.0.1:'+c.pgPort+'/'+db+'?sslmode=disable';}
 export function configCheck(c){
  if(c.format!==1||!shaId(c.active)||!safeId(c.database)||!safeId(c.adminUser)||!safeId(c.appUser)||c.adminUser===c.appUser)throw Error('Invalid installation config');
  for(const k of ['adminPassword','appPassword','controlToken'])if(!/^[a-f0-9]{64}$/.test(c[k]||''))throw Error('Invalid local credential');
@@ -52,14 +52,14 @@ export async function npm(c,args,cwd=appDir(c),onOutput){
  const exe=process.execPath,dir=path.dirname(exe);
  const candidates=[path.join(dir,'node_modules','npm','bin','npm-cli.js'),path.join(dir,'..','lib','node_modules','npm','bin','npm-cli.js'),'/usr/share/nodejs/npm/bin/npm-cli.js'];
  const entry=candidates.find(p=>existsSync(p));if(!entry)throw Error('npm-cli.js missing; install Node.js 22');
- return run(exe,[entry,...args],{cwd,timeout:15*60000,onOutput});
+ const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!/^(V\d+_|RENDER|LEGACY_|DATABASE_URL|PG|NODE_ENV|PORT)/i.test(k)));return run(exe,[entry,...args],{cwd,env,timeout:15*60000,onOutput});
 }
 export function childEnv(c,{db=c.database,port=c.gamePort,origin=c.origin,proxy=c.proxy,maintenance=true}={}){
  // Do not leak old Render configuration or test-only switches from parent shell.
- const env={...process.env};for(const k of Object.keys(env))if(/^(V4\d_|V40_|V42_|RENDER|LEGACY_|DATABASE_URL|PGPASSWORD|NODE_ENV|PORT)/.test(k))delete env[k];
+ const env={...process.env};for(const k of Object.keys(env))if(/^(V\d+_|RENDER|LEGACY_|DATABASE_URL|PG|NODE_ENV|PORT)/i.test(k))delete env[k];
  return {...env,NODE_ENV:'production',PORT:String(port),V40_ENABLED:'1',V42_ENABLED:'1',LEGACY_SELF_HOST:'1',LEGACY_PUBLIC_ORIGIN:origin,LEGACY_PROXY:proxy,LEGACY_MAINTENANCE:maintenance?'1':'0',DATABASE_URL:pgUrl(c,db),LEGACY_RELEASE_SECRET:c.releaseSecret};
 }
-export function redact(s,c){let text=String(s);for(const v of [c?.adminPassword,c?.appPassword,c?.controlToken,c?.releaseSecret].filter(Boolean))text=text.replaceAll(v,'[REDACTED]').replaceAll(encodeURIComponent(v),'[REDACTED]');return text.replace(/postgres(?:ql)?:\/\/[^\s"'<>]+/gi,'[REDACTED DATABASE URL]');}
+export function redact(s,c){let text=String(s);for(const v of [c?.adminPassword,c?.appPassword,c?.controlToken,c?.releaseSecret,c?.duckToken].filter(Boolean))text=text.replaceAll(v,'[REDACTED]').replaceAll(encodeURIComponent(v),'[REDACTED]');return text.replace(/postgres(?:ql)?:\/\/[^\s"'<>]+/gi,'[REDACTED DATABASE URL]');}
 export async function diskInfo(){try{const d=await fs.statfs(home,{bigint:true});return {freeBytes:Number(d.bavail*d.bsize),totalBytes:Number(d.blocks*d.bsize)};}catch{return null;}}
 export async function waitFor(fn,timeout=60000,interval=500){const end=Date.now()+timeout;let last;while(Date.now()<end){try{const x=await fn();if(x)return x;}catch(e){last=e;}await delay(interval);}throw Error('Timeout'+(last?' ('+last.message+')':''));}
 export function isApproved(c){return c.dataStatus==='approved'||c.dataStatus==='empty-approved';}

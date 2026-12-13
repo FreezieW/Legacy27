@@ -32,7 +32,7 @@ export function attachLocalControl({cfg,server,pool,gateway,stop,log}){
  if(!cfg.local)return;
  let last=performance.now(),cpu=process.cpuUsage(),frames=gateway?.frame||0,ticks=0,tickMs=0,db=null,busy=false;
  const counters=gateway.localMetrics={ticks:0,tickMs:0,wsSentBytes:0,wsReceivedBytes:0};
- let dbAt=0,draining=false,stopRequested=false,deadline=0;
+ let dbAt=0,draining=false,locked=true,stopRequested=false,deadline=0;
  const send=m=>{if(process.connected)process.send(m,()=>{});};
  const setMaintenance=value=>{
   draining=value;gateway.draining=value;
@@ -40,7 +40,8 @@ export function attachLocalControl({cfg,server,pool,gateway,stop,log}){
  };
  process.on('message',m=>{
   if(!m||typeof m!=='object')return;
-  if(m.type==='maintenance'&&!stopRequested)setMaintenance(m.enabled===true);
+  if(m.type==='activate'&&!stopRequested){locked=false;setMaintenance(m.maintenance===true);}
+  if(m.type==='maintenance'&&!stopRequested&&!locked)setMaintenance(m.enabled===true);
   if(m.type==='drain-stop'){setMaintenance(true);stopRequested=true;deadline=Date.now()+Math.min(15*60000,Math.max(10000,Number(m.timeoutMs)||10*60000));}
  });
  process.on('disconnect',()=>{setMaintenance(true);stopRequested=true;deadline=Date.now()+60000;});
@@ -52,7 +53,7 @@ export function attachLocalControl({cfg,server,pool,gateway,stop,log}){
    const now=performance.now(),elapsed=Math.max(1,now-last),used=process.cpuUsage(cpu);
    cpu=process.cpuUsage();last=now;
    const frame=gateway.frame,deltaTicks=counters.ticks-ticks,deltaMs=counters.tickMs-tickMs;
-   const metrics={type:'metrics',at:new Date().toISOString(),version:INFRA_VERSION,engine:'48.8.1',maintenance:draining,draining:stopRequested,uptimeSeconds:process.uptime(),cpuPercent:(used.user+used.system)/1000/elapsed*100,rssBytes:process.memoryUsage().rss,tickRate:(frame-frames)*1000/elapsed,processingMs:deltaTicks?deltaMs/deltaTicks:null,players:gateway.clients.size,matches:gateway.rooms.size,queue:gateway.registry.queue.size,maxMatches:gateway.config.matchmaking.maxMatches,wsSentBytes:counters.wsSentBytes,wsReceivedBytes:counters.wsReceivedBytes,db,pool:{total:pool.totalCount,idle:pool.idleCount,waiting:pool.waitingCount}};
+   const metrics={type:'metrics',at:new Date().toISOString(),version:INFRA_VERSION,engine:'48.8.1',maintenance:draining,locked,draining:stopRequested,uptimeSeconds:process.uptime(),cpuPercent:(used.user+used.system)/1000/elapsed*100,rssBytes:process.memoryUsage().rss,tickRate:(frame-frames)*1000/elapsed,processingMs:deltaTicks?deltaMs/deltaTicks:null,players:gateway.clients.size,matches:gateway.rooms.size,queue:gateway.registry.queue.size,maxMatches:gateway.config.matchmaking.maxMatches,wsSentBytes:counters.wsSentBytes,wsReceivedBytes:counters.wsReceivedBytes,db,pool:{total:pool.totalCount,idle:pool.idleCount,waiting:pool.waitingCount}};
    frames=frame;ticks=counters.ticks;tickMs=counters.tickMs;
    send(metrics);
    if(Date.now()-dbAt>=30000){
@@ -64,5 +65,5 @@ export function attachLocalControl({cfg,server,pool,gateway,stop,log}){
  interval.unref();
  // Parent sends this before making a release reachable; default safe maintenance.
  setMaintenance(process.env.LEGACY_MAINTENANCE==='1');
- return {get maintenance(){return draining;}};
+ return {get maintenance(){return draining;},get locked(){return locked;}};
 }

@@ -3,6 +3,7 @@
 import fs from 'node:fs/promises';
 import {existsSync,appendFileSync,statSync,renameSync,unlinkSync,createReadStream} from 'node:fs';
 import path from 'node:path';
+import {pathToFileURL} from 'node:url';
 import os from 'node:os';
 import http from 'node:http';
 import {spawn} from 'node:child_process';
@@ -53,7 +54,7 @@ async function initialize(source,pgBin){
 }
 function cpuSample(){let total=0,idle=0;for(const c of os.cpus()){idle+=c.times.idle;total+=Object.values(c.times).reduce((a,b)=>a+b,0);}return {total,idle};}
 function equalToken(a,b){if(typeof a!=='string')return false;const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y);}
-class Supervisor{
+export class Supervisor{
  constructor(c){
   this.c=c;this.log=logger(c);this.game=null;this.proxy=null;this.operation=null;this.lastOperation=null;this.lastError=null;this.db=null;this.health=null;this.publicCheck=null;this.release=null;this.backupInfo=null;this.sys=null;this.running=false;this.restarts=[];this.restartAt=0;this.nextDb=0;this.nextBackup=Date.now()+60000;this.nextHealth=0;this.nextPublic=0;this.nextDuck=0;this.cpu=cpuSample();this.tickBusy=false;this.publicBusy=false;this.healthFailures=0;this.suppressed=false;this.nextProxy=0;this.proxyFailures=0;
  }
@@ -307,4 +308,4 @@ async function main(){
  const r=await waitFor(async()=>{const s=await control(c,'/status');return s.lastOperation?.id===id?s.lastOperation:null;},90*60000,1000);
  if(!r.ok)throw Error(r.error);console.log(action+' completed');
 }
-main().catch(e=>{console.error('LEGACY 27: '+redact(e.message,{}));process.exitCode=1;});
+if(process.argv[1]&&pathToFileURL(path.resolve(process.argv[1])).href===import.meta.url)main().catch(e=>{console.error('LEGACY 27: '+redact(e.message,{}));process.exitCode=1;});

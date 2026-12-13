@@ -33,13 +33,13 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export class CompetitiveGateway{
  constructor({store,make,catalog,config,clock=()=>Date.now(),log=()=>{},minutes=2,customization=null}){
   this.customization=customization;this.store=store;this.make=make;this.catalog=catalog;this.config=config;this.clock=clock;this.log=log;this.minutes=minutes;
-  this.registry=new MatchRegistry(config.matchmaking,clock);this.clients=new Map();this.rooms=new Map();this.pumping=false;this.sweepBusy=false;this.frame=0;this.snapshotSlot=0;this.closed=false;this.transportMetrics=freshMetrics();this.spectators=new SpectatorHub(this,snapshotPayload);
+  this.registry=new MatchRegistry(config.matchmaking,clock);this.clients=new Map();this.rooms=new Map();this.pumping=false;this.sweepBusy=false;this.frame=0;this.snapshotSlot=0;this.closed=false;this.transportMetrics=freshMetrics();this.draining=false;this.pendingStarts=0;this.spectators=new SpectatorHub(this,snapshotPayload);
  }
  send(client,data,ephemeral=false,encoded=null){
   if(!client||client.socket.readyState!==1)return false;
   const queued=client.socket.bufferedAmount||0;if(queued>1024*1024){if(!ephemeral)client.socket.close(1013,'Backpressure');else this.transportMetrics.dropped++;return false;}
   const payload=encoded??(data.type==='snapshot'?snapshotPayload(data):JSON.stringify(data));if(ephemeral&&data.type==='snapshot'&&queued>Math.max(8192,2*Buffer.byteLength(payload))){this.transportMetrics.dropped++;return false;}
-  try{client.socket.send(payload);if(data.type==='snapshot')this.transportMetrics.sentBytes+=Buffer.byteLength(payload);return true;}catch{return false;}
+  try{client.socket.send(payload);if(this.localMetrics)this.localMetrics.wsSentBytes+=Buffer.byteLength(payload);if(data.type==='snapshot')this.transportMetrics.sentBytes+=Buffer.byteLength(payload);return true;}catch{return false;}
  }
  broadcast(room,data,ephemeral=false){const start=performance.now(),payload=data.type==='snapshot'?snapshotPayload(data):JSON.stringify(data);if(data.type==='snapshot'){this.transportMetrics.snapshots++;this.transportMetrics.bytes+=Buffer.byteLength(payload);this.transportMetrics.serializedMs+=performance.now()-start;}for(const id of room.record.users)this.send(this.clients.get(id),data,ephemeral,payload);}
  fail(c,error){this.send(c,{type:'error',message:String(error?.message||error).slice(0,160)});}
@@ -49,7 +49,7 @@ export class CompetitiveGateway{
   const c={id:user.id,name:user.name,socket,verify,last:now,verified:now,busy:false,parity:false,token:0,rateAt:now,rate:0,actionAt:now,actions:0,friends:[],invites:[]};
   if(old)this.spectators.disconnect(old);this.clients.set(c.id,c);if(old)old.socket.close(1000,'New connection');
   const matchId=this.registry.reconnect(c.id);
-  socket.on('message',raw=>this.receive(c,raw));
+  socket.on('message',raw=>{if(this.localMetrics)this.localMetrics.wsReceivedBytes+=raw.length;return this.receive(c,raw);});
   socket.on('close',()=>{if(this.clients.get(c.id)===c){this.spectators.disconnect(c);this.clients.delete(c.id);this.registry.disconnect(c.id);const r=this.rooms.get(this.registry.byAccount.get(c.id));if(r){const side=r.record.users.indexOf(c.id);r.authority.input(side,{type:'move',x:0,z:0,sprint:false});}}});
   socket.on('error',()=>{try{socket.close()}catch{}});
   this.send(c,{type:'hello',id:c.id,name:c.name,resume:matchId||null,config:{rivals:this.config.rivals,champions:this.config.champions}});
@@ -112,12 +112,16 @@ export class CompetitiveGateway{
     await this.store.prepareLineup?.(c.id,m.revision);await this.store.invite(c.id,m.target);await this.social(c);const other=this.clients.get(m.target);if(other)await this.social(other);return;
    }
    case 'inviteResponse':{
+    if(this.draining&&m.action==='accept')throw Error('Server in Wartung');
     if(m.action==='accept'&&this.rooms.size>=this.config.matchmaking.maxMatches)throw Error('Server match capacity reached');
     const invitation=c.invites.find(i=>i.id===m.id);if(!invitation)throw Error('Refresh invitations');
     if(m.action==='accept'&&(!this.clients.has(invitation.sender)||this.registry.status(invitation.sender).status!=='online'||this.registry.status(c.id).status!=='online'))throw Error('Friend unavailable');
+    this.pendingStarts++;try{
     if(m.action==='accept')await this.store.prepareLineup?.(c.id,m.revision);
-     const record=await this.store.respondInvite(c.id,m.id,m.action);
+    if(this.draining&&m.action==='accept')throw Error('Server in Wartung');
+    const record=await this.store.respondInvite(c.id,m.id,m.action);
     if(record)await this.launch(record);
+    }finally{this.pendingStarts--;}
     await this.social(c);const other=this.clients.get(invitation.sender===c.id?invitation.recipient:invitation.sender);if(other)await this.social(other);return;
    }
    case 'enter':await this.store.enter(c.id);return this.dashboard(c);
@@ -126,19 +130,20 @@ export class CompetitiveGateway{
     const result=await this.store.claim(c.id,m.kind,m.period,m.revision);this.send(c,{type:'claimed',result});return;
    }
    case 'queue':{
+    if(this.draining)throw Error('Server in Wartung');
     if(!MODES.has(m.mode)||this.registry.byAccount.has(c.id))throw Error('Invalid queue mode');
     const token=++c.token;await this.store.prepareLineup?.(c.id,m.revision);const d=await this.store.dashboard(c.id);
     if(!R.canPlay(m.mode,d.entry,d.period,this.config))throw Error('Mode unavailable');
     if(this.clients.get(c.id)!==c||token!==c.token)return;
-    this.registry.enqueue(c.id,m.mode,d.profile.division);this.send(c,{type:'queue',active:true,mode:m.mode});void this.pump();return;
+    if(this.draining)throw Error('Server in Wartung');this.registry.enqueue(c.id,m.mode,d.profile.division);this.send(c,{type:'queue',active:true,mode:m.mode});void this.pump();return;
    }
    default:throw Error('Unsupported request');
   }
  }
  async pump(){
-  if(this.pumping||this.closed)return;this.pumping=true;
+  if(this.pumping||this.closed||this.draining)return;this.pumping=true;
   try{
-   let pair;while((pair=this.registry.nextPair())){
+   let pair;while(!this.draining&&(pair=this.registry.nextPair())){
     const cs=pair.users.map(id=>this.clients.get(id));if(cs.some(x=>!x)){for(const id of pair.users)this.registry.cancel(id);continue;}
     const tokens=cs.map(x=>x.token);for(const id of pair.users)this.registry.cancel(id);
     try{
@@ -223,7 +228,7 @@ export class CompetitiveGateway{
     if(room.authority.result)this.finish(room);
    }catch(e){this.log('v40_engine_error',{code:e.name||'error'});this.finish(room,{abandon:true});}
   }
-  const elapsed=performance.now()-started,m=this.transportMetrics;m.ticks++;m.tickMs+=elapsed;m.maxTickMs=Math.max(m.maxTickMs,elapsed);if(elapsed>16.667)m.ticksOver16ms++;if(this.frame%3600===0&&m.snapshots){this.log('v4651_transport',{...m,rooms:this.rooms.size,meanSnapshotBytes:Math.round(m.bytes/m.snapshots),meanTickMs:m.tickMs/m.ticks});this.transportMetrics=freshMetrics();}if(emit)this.spectators.flush();
+  const elapsed=performance.now()-started,m=this.transportMetrics;if(this.localMetrics){this.localMetrics.ticks++;this.localMetrics.tickMs+=elapsed;}m.ticks++;m.tickMs+=elapsed;m.maxTickMs=Math.max(m.maxTickMs,elapsed);if(elapsed>16.667)m.ticksOver16ms++;if(this.frame%3600===0&&m.snapshots){this.log('v4651_transport',{...m,rooms:this.rooms.size,meanSnapshotBytes:Math.round(m.bytes/m.snapshots),meanTickMs:m.tickMs/m.ticks});this.transportMetrics=freshMetrics();}if(emit)this.spectators.flush();
  }
  async sweep(){
   if(this.sweepBusy||this.closed)return;this.sweepBusy=true;

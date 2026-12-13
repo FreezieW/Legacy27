@@ -23,7 +23,7 @@ export function launchGame(c,options={},log=()=>{},metrics=()=>{}){
 export async function awaitHealth(state,c,options={},timeout=150000){
  const port=options.port||c.gamePort,host=new URL(options.origin||c.origin).host;
  return waitFor(async()=>{
-  if(state.exited)throw Error('Game process exited during startup');
+  if(state.exited)throw Error('Game process exited during startup');if(!state.metrics||state.metrics.locked!==true)return null;
   const r=await requestLocal(port,host);
   if(r.status===200&&r.data?.status==='ok'&&r.data?.database===true)return r.data;
   return null;

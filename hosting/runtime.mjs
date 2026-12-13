@@ -22,12 +22,15 @@ export function launchGame(c,options={},log=()=>{},metrics=()=>{}){
 }
 export async function awaitHealth(state,c,options={},timeout=150000){
  const port=options.port||c.gamePort,host=new URL(options.origin||c.origin).host;
- return waitFor(async()=>{
-  if(state.exited)throw Error('Game process exited during startup');if(!state.metrics||state.metrics.locked!==true)return null;
-  const r=await requestLocal(port,host);
-  if(r.status===200&&r.data?.status==='ok'&&r.data?.database===true)return r.data;
-  return null;
- },timeout,750);
+ const until=Date.now()+timeout;
+ while(Date.now()<until){
+  if(state.exited)throw Error('Game process exited during startup: '+state.code);
+  if(state.metrics?.locked===true){
+   try{const r=await requestLocal(port,host);if(r.status===200&&r.data?.status==='ok'&&r.data?.database===true)return r.data;}catch{}
+  }
+  await delay(500);
+ }
+ throw Error('Game startup healthcheck deadline');
 }
 export async function stopGame(state,{timeoutMs=10*60000,isolated=false}={}){
  if(!state||state.exited)return;

@@ -34,18 +34,24 @@ export function configCheck(c){
 }
 export async function loadConfig(){return configCheck(await readJson(cfgPath));}
 export async function saveConfig(c){configCheck(c);await atomicJson(cfgPath,c);}
-export function run(exe,args,{cwd=home,env=process.env,timeout=120000,input,allowFailure=false,onOutput}={}){
- return new Promise((resolve,reject)=>{
-  const child=spawn(exe,args,{cwd,env,windowsHide:true,stdio:['pipe','pipe','pipe']});
+export async function run(exe,args,{cwd=home,env=process.env,timeout=120000,input,allowFailure=false,onOutput,outputFile}={}){
+ // A service launcher can exit while a long-lived descendant still holds its
+ // standard handles (notably pg_ctl on Windows). Never give such a launcher
+ // a parent-owned pipe: wait on the command with file-backed output instead.
+ // Ordinary short-lived commands keep captured stdout/stderr and stdin.
+ if(outputFile&&input!==undefined)throw Error('File-backed service commands do not accept stdin');
+ const output=outputFile?await fs.open(outputFile,'a',0o600):null;
+ try{return await new Promise((resolve,reject)=>{
+  const child=spawn(exe,args,{cwd,env,windowsHide:true,stdio:output?['ignore',output.fd,output.fd]:['pipe','pipe','pipe']});
   let stdout='',stderr='',settled=false;
   const finish=(err,result)=>{if(settled)return;settled=true;clearTimeout(timer);if(err)reject(err);else resolve(result);};
   const timer=setTimeout(()=>{child.kill();finish(Error(path.basename(exe)+' timed out'));},timeout);
   const collect=(kind,data)=>{const s=data.toString();if(kind==='out')stdout=(stdout+s).slice(-2000000);else stderr=(stderr+s).slice(-20000);onOutput?.(kind,s);};
-  child.stdout.on('data',d=>collect('out',d));child.stderr.on('data',d=>collect('err',d));
+  child.stdout?.on('data',d=>collect('out',d));child.stderr?.on('data',d=>collect('err',d));
   child.on('error',e=>finish(Error(path.basename(exe)+' launch failed: '+(e.code||'unknown'))));
   child.on('close',(code,signal)=>{if(code!==0&&!allowFailure)return finish(Error(path.basename(exe)+' exit '+(code??signal)+' (details in local operation log)'));finish(null,{code,stdout,stderr});});
-  child.stdin.on('error',()=>{});child.stdin.end(input);
- });
+  child.stdin?.on('error',()=>{});child.stdin?.end(input);
+ });}finally{await output?.close();}
 }
 export async function npm(c,args,cwd=appDir(c),onOutput){
  // No shell interpolation; run npm's JS entrypoint with the installed Node.

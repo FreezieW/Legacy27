@@ -46,7 +46,7 @@ jobs:
           V490_PGBIN: /usr/lib/postgresql/16/bin
   windows-local:
     runs-on: windows-2022
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
@@ -76,7 +76,29 @@ jobs:
           }
           if (!(Test-Path (Join-Path $bin 'initdb.exe'))) { throw 'PostgreSQL 16 binaries missing' }
           "V490_PGBIN=$bin" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-      - run: node scripts/test-v490-infrastructure.mjs
+      - name: Build and verify Windows installation ZIP from exact checkout
+        shell: powershell
+        run: |
+          python scripts/package-v490.py
+          if ($LASTEXITCODE -ne 0) { throw 'Package creation failed' }
+          $zip = Join-Path $PWD 'v490-package\legacy27-windows.zip'
+          $expected = ((Get-Content "$zip.sha256" -Raw).Trim() -split '\s+')[0]
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expected) { throw 'Package checksum mismatch' }
+          $target = Join-Path $env:RUNNER_TEMP 'Legacy27 setup package'
+          Expand-Archive -LiteralPath $zip -DestinationPath $target
+          "V490_PACKAGE_ROOT=$target" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Test extracted Windows installation package against real PostgreSQL
+        shell: powershell
+        run: |
+          Push-Location $env:V490_PACKAGE_ROOT
+          try {
+            npm ci --omit=dev
+            if ($LASTEXITCODE -ne 0) { throw 'Package npm ci failed' }
+            npm run build
+            if ($LASTEXITCODE -ne 0) { throw 'Package build failed' }
+            node scripts/test-v490-infrastructure.mjs
+            if ($LASTEXITCODE -ne 0) { throw 'Package infrastructure test failed' }
+          } finally { Pop-Location }
         env:
           V490_ISOLATED: '1'
       - run: node scripts/test-v490-load.mjs
@@ -117,7 +139,7 @@ jobs:
       - run: node scripts/test-v42-app.mjs --upgrade487
       - run: node scripts/test-v42-app.mjs --upgrade488
   candidate-package:
-    needs: [regression]
+    needs: [regression, linux-local, windows-local, existing-integration]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

@@ -9,7 +9,7 @@ import {randomBytes} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 const repo=fileURLToPath(new URL('../',import.meta.url));
 if(process.env.V490_ISOLATED!=='1'||!process.env.V490_PGBIN)throw Error('Explicit isolated test mode and PG16 binaries required');
-const temp=await fs.mkdtemp(path.join(os.tmpdir(),'legacy-v490-fixture-'));process.env.LEGACY_HOME=temp;
+const temp=await fs.mkdtemp(path.join(os.tmpdir(),'legacy v490 fixture-'));process.env.LEGACY_HOME=temp;
 const lib=await import('../hosting/lib.mjs'),db=await import('../hosting/database.mjs'),runtime=await import('../hosting/runtime.mjs'),{Supervisor}=await import('../hosting/manager.mjs');
 const a='a'.repeat(40),b='b'.repeat(40),bad='c'.repeat(40);
 const c={format:1,active:a,database:'legacy_setup',adminUser:'legacy_admin',appUser:'legacy_app',adminPassword:lib.secret(),appPassword:lib.secret(),controlToken:lib.secret(),releaseSecret:lib.secret(),pgBin:process.env.V490_PGBIN,pgData:path.join(temp,'postgres-data'),pgPort:55432,gamePort:49300,controlPort:49301,probePort:49302,origin:'http://127.0.0.1:49300',proxy:'none',dataStatus:'pending',desired:false,maintenance:false,retentionDays:30,externalBackup:null,previous:null,lastVerified:null};
@@ -35,8 +35,23 @@ async function control(config,route,body,token=config.controlToken){
 try{
  await fs.mkdir(path.join(temp,'logs'),{recursive:true});
  await fixture(a,'49.0.0');await fixture(b,'49.0.1');await fixture(bad,'49.0.2',true);
+ // Native launchers must return while their service child is still alive.
+ // A deterministic inherited-handle fixture reproduces the Windows failure
+ // mode without relying on PostgreSQL's logging implementation.
+ const launcherLog=path.join(temp,'logs','launcher-fixture.log');
+ const marker=path.join(temp,'launcher-child-finished');
+ const code="const {spawn}=require('node:child_process');const fs=require('node:fs');const child=spawn(process.execPath,['-e',"+JSON.stringify("setTimeout(()=>{require('node:fs').writeFileSync(process.argv[1],'done');console.log('child finished')},4000)")+",process.argv[1]],{stdio:'inherit',windowsHide:true});child.unref();console.log('launcher exited');";
+ const started=Date.now();
+ await lib.run(process.execPath,['-e',code,marker],{timeout:2500,outputFile:launcherLog});
+ assert(Date.now()-started<3500,'service launcher waited for descendant handles');
+ await assert.rejects(fs.access(marker),'service launcher should return before child completes');
+ await lib.waitFor(async()=>{try{return (await fs.readFile(marker,'utf8'))==='done';}catch{return false;}},10000,100);
+ assert.match(await fs.readFile(launcherLog,'utf8'),/launcher exited/);
+ console.log('V49.0 inherited service output handles: launcher returned before descendant exited');
  await lib.saveConfig(c);await db.initPostgres(c,log);
- console.log('V49.0 dedicated PostgreSQL 16 initdb, SCRAM and loopback verified');
+ assert.match(await fs.readFile(path.join(temp,'logs','pg-ctl-start.log'),'utf8'),/server started/i);
+ await db.ensurePostgres(c,log);
+ console.log('V49.0 dedicated PostgreSQL 16 initdb, SCRAM, loopback and native service launcher verified');
  await runtime.probeRelease(c,a,c.database,log);
  ctl=new Supervisor(c);
  await ctl.start();
@@ -66,7 +81,14 @@ try{
  assert.equal(ctl.c.active,a);assert.equal(ctl.c.database,active);assert.deepEqual(await users(ctl.c),['Fixture490A','Fixture490B']);
  assert.equal((await runtime.requestLocal(c.gamePort,new URL(c.origin).host)).status,200);
  console.log('V49.0 success update, code rollback preserving NEW accounts, failed candidate recovery and checksum rejection passed');
+ const restartConfig=ctl.c;
  await ctl.stop();ctl=null;
+ await lib.run(lib.pgExe(restartConfig,'pg_ctl'),['stop','-D',restartConfig.pgData,'-m','fast','-w','-t','30'],{timeout:45000});
+ const stopped=await lib.run(lib.pgExe(restartConfig,'pg_ctl'),['status','-D',restartConfig.pgData],{allowFailure:true,timeout:10000});
+ assert.notEqual(stopped.code,0,'PostgreSQL must actually stop');
+ await db.ensurePostgres(restartConfig,log);
+ assert.deepEqual(await users(restartConfig),['Fixture490A','Fixture490B']);
+ console.log('V49.0 actual PostgreSQL stop/restart preserves both accounts');
  // Real supervisor process and authenticated local API.
  daemon=spawn(process.execPath,[path.join(repo,'hosting','manager.mjs'),'daemon'],{cwd:temp,env:{...process.env,LEGACY_HOME:temp},stdio:['ignore','pipe','pipe'],windowsHide:true});
  daemon.stderr.on('data',d=>console.log(lib.redact(d,c).slice(0,300)));

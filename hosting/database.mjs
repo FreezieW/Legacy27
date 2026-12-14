@@ -17,15 +17,23 @@ export async function ensurePostgres(c,log=()=>{}){
  let stat=await run(pgExe(c,'pg_ctl'),['status','-D',c.pgData],{allowFailure:true,timeout:10000});
  if(stat.code!==0){
   log('Starting local PostgreSQL 16');
+  await fs.mkdir(path.join(home,'logs'),{recursive:true});
   const startupLog=path.join(home,'logs','postgres-start.log');
-  try{await run(pgExe(c,'pg_ctl'),['start','-D',c.pgData,'-l',startupLog,'-w','-t','60'],{timeout:80000,onOutput:(k,s)=>log(s)});}
+  const controllerLog=path.join(home,'logs','pg-ctl-start.log');
+  // pg_ctl starts a persistent child. Its inherited Windows handles must
+  // be files, not anonymous Node pipes that wait for postgres to exit.
+  // Keep the native wait/exit-code check, bounded timeout and SQL probe.
+  try{
+   await run(pgExe(c,'pg_ctl'),['start','-D',c.pgData,'-l',startupLog,'-w','-t','60'],{timeout:80000,outputFile:controllerLog});
+   log('PostgreSQL start command completed');
+  }
   catch(e){
-   const files=[startupLog];try{for(const name of await fs.readdir(path.join(c.pgData,'log')))if(name.endsWith('.log'))files.push(path.join(c.pgData,'log',name));}catch{}
+   const files=[controllerLog,startupLog];try{for(const name of await fs.readdir(path.join(c.pgData,'log')))if(name.endsWith('.log'))files.push(path.join(c.pgData,'log',name));}catch{}
    for(const file of files){try{log((await fs.readFile(file,'utf8')).slice(-8000));}catch{}}
    throw e;
   }
  }
- const conn=await connect(c,'postgres',true);try{const r=(await conn.query("SELECT current_setting('server_version_num') AS v,current_setting('listen_addresses') AS listen,inet_server_port() AS port")).rows[0];if(!r.v.startsWith('16')||r.listen!=='127.0.0.1'||r.port!==c.pgPort)throw Error('Unexpected database instance or unsafe listen address');}finally{await conn.end();}
+ const conn=await connect(c,'postgres',true);try{const r=(await conn.query("SELECT current_setting('server_version_num') AS v,current_setting('listen_addresses') AS listen,inet_server_port() AS port,current_setting('data_directory') AS data_dir")).rows[0];const normalize=p=>process.platform==='win32'?path.normalize(p).toLowerCase():path.normalize(p);if(!r.v.startsWith('16')||r.listen!=='127.0.0.1'||r.port!==c.pgPort||normalize(await fs.realpath(r.data_dir))!==normalize(await fs.realpath(c.pgData)))throw Error('Unexpected database instance or unsafe listen address');}finally{await conn.end();}
 }
 export async function initPostgres(c,log=()=>{}){
  await fs.mkdir(path.join(home,'logs'),{recursive:true});
